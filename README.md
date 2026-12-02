@@ -329,6 +329,30 @@ class EmployeeState(BaseModel):
 
 > Complete state/action design rationale: [State_Actions.md](State_Actions.md)
 
+### HTTP Endpoints
+
+Besides OpenEnv's standard routes (`POST /reset`, `POST /step`, `GET /state`, `GET /schema`, `GET /metadata`, `GET /health`, `WS /ws`, the Gradio UI at `/web`; interactive docs at `/docs`), the server adds:
+
+| Endpoint | Returns |
+|----------|---------|
+| `GET /tasks` | Every scenario once: canonical `task_id` and its `aliases`, `name`, `team_size`, `task_count` (including tasks added by events; `initial_task_count` without them), `total_days`, number of scheduled `events`, starting `budget` |
+| `GET /version` | Distribution `name`, `env_name`, package `version` and `scoring_version` (quote both versions next to any published score) |
+| `GET /dashboard` | Static Mission Control dashboard page |
+
+```console
+$ curl -s localhost:8000/tasks
+{"tasks": [{"task_id": "easy", "aliases": ["small_web_launch"], "name": "Small Web Launch",
+            "team_size": 3, "task_count": 5, "initial_task_count": 5, "total_days": 12,
+            "events": 0, "budget": 50000.0},
+           ...
+           {"task_id": "hard", "aliases": ["enterprise_migration_crisis"],
+            "name": "Enterprise Migration Crisis", "team_size": 5, "task_count": 17,
+            "initial_task_count": 15, "total_days": 22, "events": 6, "budget": 130000.0}]}
+$ curl -s localhost:8000/version
+{"name": "openenv-adaptive-project-manager", "env_name": "adaptive-project-manager",
+ "version": "0.1.0", "scoring_version": "2"}
+```
+
 ---
 
 ## Quick Start
@@ -451,6 +475,7 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 │   ├── names.py                     # Distribution, import, env and image names (see Names)
 │   ├── server/
 │   │   ├── app.py                   # FastAPI application (`apm_env.server.app:app`)
+│   │   ├── info.py                  # GET /tasks and GET /version
 │   │   ├── environment.py           # Environment class: constants, reset() and step() orchestration
 │   │   ├── engine/                  # Simulation mechanics, one mixin per concern
 │   │   │   ├── assignments.py       #   Assignments and reprioritization

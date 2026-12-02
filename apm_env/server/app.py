@@ -9,6 +9,9 @@ Endpoints:
     - POST /step: Execute an action
     - GET /state: Get current environment state
     - GET /schema: Get action/observation schemas
+    - GET /tasks: List the scenarios (see info.py)
+    - GET /version: Package and scoring versions (see info.py)
+    - GET /dashboard: Static dashboard page
     - WS /ws: WebSocket endpoint for persistent sessions
 
 Usage:
@@ -43,6 +46,7 @@ from ..models import ProjectAction, ProjectObservation
 from ..names import ENV_NAME
 from .custom_gradio_ui import build_gradio_ui
 from .environment import AdaptiveProjectManagerEnv
+from .info import TasksResponse, VersionResponse, tasks, version_info
 
 # Ensure README is visible in OpenEnv web panel during local development.
 # OpenEnv checks ENV_README_PATH; default lookup does not include repo-root README.md.
@@ -112,6 +116,16 @@ def build_app(
         env_name=ENV_NAME,
         max_concurrent_envs=max_concurrent_envs,
         gradio_builder=build_gradio_ui,  # Use custom NASA-inspired dashboard
+    )
+    application.add_api_route(
+        "/tasks", tasks, methods=["GET"], response_model=TasksResponse, tags=["Environment Info"]
+    )
+    application.add_api_route(
+        "/version",
+        version_info,
+        methods=["GET"],
+        response_model=VersionResponse,
+        tags=["Environment Info"],
     )
     application.add_api_route(
         "/dashboard",
