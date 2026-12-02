@@ -5,6 +5,7 @@ Simulates software project management under uncertainty.
 """
 
 import random
+import warnings
 from typing import Any, Dict, List, Optional, Tuple
 from uuid import uuid4
 
@@ -55,7 +56,7 @@ class AdaptiveProjectManagerEnv(Environment):
 
     Example:
         >>> env = AdaptiveProjectManagerEnv()
-        >>> obs = env.reset("easy")
+        >>> obs = env.reset(task_id="easy")
         >>> action = ProjectAction(assignments=[Assignment(employee_id="emp_1", task_id="task_1")])
         >>> obs = env.step(action)
     """
@@ -130,7 +131,8 @@ class AdaptiveProjectManagerEnv(Environment):
         Reset the environment with a specific task.
 
         Args:
-            seed: Random seed (ignored, we use task-specific seeds)
+            seed: Not supported yet: every scenario uses its own fixed seed, so
+                passing a seed has no effect and emits a UserWarning.
             episode_id: Episode identifier (ignored, we generate our own)
             task_id: Task identifier ("easy", "medium", "hard" or aliases)
             **kwargs: Additional arguments (ignored)
@@ -141,6 +143,13 @@ class AdaptiveProjectManagerEnv(Environment):
         Raises:
             ValueError: If the task is unknown or its scenario config is invalid.
         """
+        if seed is not None:
+            warnings.warn(
+                f"reset(seed={seed}) is ignored: each scenario uses its own fixed seed.",
+                UserWarning,
+                stacklevel=2,
+            )
+
         # Normalize task_id
         task_id_normalized = task_id.lower().strip()
 

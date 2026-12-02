@@ -474,7 +474,7 @@ The environment is designed to support questions such as:
 
 ## Limitations
 
-- **Fixed scenarios.** Three hand-authored scenarios with fixed seeds; the `seed` argument to `reset` is currently ignored, so generalization to unseen projects is not yet measured.
+- **Fixed scenarios.** Three hand-authored scenarios with fixed seeds; the `seed` argument to `reset` is currently ignored (passing one emits a `UserWarning`), so generalization to unseen projects is not yet measured.
 - **Deterministic disruptions.** Risks carry a probability field but always fire on their scheduled day.
 - **Reward-shaping loopholes.** Duplicate assignments in a single action each earn the skill-match bonus, reprioritization to critical is unbounded, and emergency funding can be requested repeatedly. Fixes will ship as a versioned scoring update so that results remain comparable.
 - **Baselines.** The LLM baseline uses a single model and prompt; heuristic and random ranges are approximate.
