@@ -21,7 +21,7 @@ from models import EmployeeState, RiskState, TaskState
 def get_hard_task() -> Dict[str, Any]:
     """
     Generate the hard task configuration: Enterprise Migration Crisis.
-    
+
     A complex project with multiple disruptions and dynamic challenges.
     """
     return {

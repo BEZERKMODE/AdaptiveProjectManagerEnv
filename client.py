@@ -24,9 +24,7 @@ except ImportError:
     )
 
 
-class AdaptiveProjectManagerClient(
-    EnvClient[ProjectAction, ProjectObservation, State]
-):
+class AdaptiveProjectManagerClient(EnvClient[ProjectAction, ProjectObservation, State]):
     """
     Client for the Adaptive Project Manager Environment.
 
@@ -80,22 +78,16 @@ class AdaptiveProjectManagerClient(
             StepResult with ProjectObservation
         """
         obs_data = payload.get("observation", {})
-        
+
         # Parse tasks
-        tasks = [
-            TaskState(**t) for t in obs_data.get("tasks", [])
-        ]
-        
+        tasks = [TaskState(**t) for t in obs_data.get("tasks", [])]
+
         # Parse employees
-        employees = [
-            EmployeeState(**e) for e in obs_data.get("employees", [])
-        ]
-        
+        employees = [EmployeeState(**e) for e in obs_data.get("employees", [])]
+
         # Parse risks
-        risks = [
-            RiskState(**r) for r in obs_data.get("risks", [])
-        ]
-        
+        risks = [RiskState(**r) for r in obs_data.get("risks", [])]
+
         observation = ProjectObservation(
             day=obs_data.get("day", 1),
             days_remaining=obs_data.get("days_remaining", 0),
@@ -135,4 +127,3 @@ class AdaptiveProjectManagerClient(
             episode_id=payload.get("episode_id"),
             step_count=payload.get("step_count", 0),
         )
-

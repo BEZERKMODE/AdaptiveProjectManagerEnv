@@ -109,7 +109,9 @@ def generate_heuristic_log() -> str:
                 log_step(
                     day=obs.day,
                     action={
-                        "assignments": [{"e": a.employee_id, "t": a.task_id} for a in action.assignments],
+                        "assignments": [
+                            {"e": a.employee_id, "t": a.task_id} for a in action.assignments
+                        ],
                         "contingency": action.contingency_action,
                     },
                     reward=obs.reward or 0.0,
@@ -119,7 +121,9 @@ def generate_heuristic_log() -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--log", type=Path, help="Saved output of inference.py to check")
     args = parser.parse_args()
 

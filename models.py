@@ -13,8 +13,10 @@ from pydantic import BaseModel, Field
 # State Models
 # ============================================================================
 
+
 class TaskState(BaseModel):
     """State of a single task in the project."""
+
     id: str = Field(..., description="Unique task identifier")
     name: str = Field(default="", description="Human-readable task name")
     priority: Literal["low", "medium", "high", "critical"] = Field(
@@ -27,15 +29,26 @@ class TaskState(BaseModel):
         default="todo", description="Current status"
     )
     is_critical_path: bool = Field(default=False, description="Whether task is on critical path")
-    assigned_employees: List[str] = Field(default_factory=list, description="IDs of currently assigned employees")
-    mutually_exclusive_with: Optional[str] = Field(default=None, description="Task ID that this task bypasses/cancels if completed (Buy vs Build)")
-    fixed_cost: float = Field(default=0.0, description="Upfront financial cost required to complete this task (e.g. software licenses)")
-    dependencies: List[str] = Field(default_factory=list, description="IDs of tasks this depends on")
+    assigned_employees: List[str] = Field(
+        default_factory=list, description="IDs of currently assigned employees"
+    )
+    mutually_exclusive_with: Optional[str] = Field(
+        default=None,
+        description="Task ID that this task bypasses/cancels if completed (Buy vs Build)",
+    )
+    fixed_cost: float = Field(
+        default=0.0,
+        description="Upfront financial cost required to complete this task (e.g. software licenses)",
+    )
+    dependencies: List[str] = Field(
+        default_factory=list, description="IDs of tasks this depends on"
+    )
     deadline_day: Optional[int] = Field(default=None, description="Deadline day (if any)")
 
 
 class EmployeeState(BaseModel):
     """State of a single employee."""
+
     id: str = Field(..., description="Unique employee identifier")
     name: str = Field(default="", description="Human-readable employee name")
     skills: List[str] = Field(default_factory=list, description="List of skills this employee has")
@@ -44,12 +57,18 @@ class EmployeeState(BaseModel):
     workload: float = Field(default=0.0, description="Current workload (0-1)")
     burnout: float = Field(default=0.0, description="Current burnout level (0-1)")
     productivity_modifier: float = Field(default=1.0, description="Productivity modifier")
-    unavailable_until: Optional[int] = Field(default=None, description="Day when employee becomes available again")
-    days_on_current_task: int = Field(default=0, description="Days spent on current task (0 = just assigned, used for ramp-up cost)")
+    unavailable_until: Optional[int] = Field(
+        default=None, description="Day when employee becomes available again"
+    )
+    days_on_current_task: int = Field(
+        default=0,
+        description="Days spent on current task (0 = just assigned, used for ramp-up cost)",
+    )
 
 
 class RiskState(BaseModel):
     """State of a risk event."""
+
     id: str = Field(..., description="Unique risk identifier")
     name: str = Field(default="", description="Risk description")
     probability: float = Field(default=0.0, description="Probability of occurrence (0-1)")
@@ -61,6 +80,7 @@ class RiskState(BaseModel):
 
 class ProjectState(BaseModel):
     """Complete project state."""
+
     day: int = Field(default=1, description="Current project day")
     total_days: int = Field(default=30, description="Total project days allowed")
     budget_total: float = Field(default=100000.0, description="Total project budget")
@@ -71,8 +91,12 @@ class ProjectState(BaseModel):
     completed_tasks: List[str] = Field(default_factory=list, description="IDs of completed tasks")
     overtime_active: bool = Field(default=False, description="Whether overtime is currently active")
     contractor_hired: bool = Field(default=False, description="Whether a contractor has been hired")
-    low_priority_deferred: bool = Field(default=False, description="Whether low priority work is deferred")
-    stakeholder_satisfaction: float = Field(default=1.0, description="Stakeholder satisfaction (0-1)")
+    low_priority_deferred: bool = Field(
+        default=False, description="Whether low priority work is deferred"
+    )
+    stakeholder_satisfaction: float = Field(
+        default=1.0, description="Stakeholder satisfaction (0-1)"
+    )
     task_id: str = Field(default="", description="Current task/scenario ID")
 
 
@@ -80,28 +104,29 @@ class ProjectState(BaseModel):
 # Action Models
 # ============================================================================
 
+
 class Assignment(BaseModel):
     """A single employee-to-task assignment."""
+
     employee_id: str = Field(..., description="ID of the employee to assign")
     task_id: str = Field(..., description="ID of the task to assign to")
 
 
 class ProjectAction(Action):
     """Action for the Adaptive Project Manager environment."""
+
     assignments: List[Assignment] = Field(
-        default_factory=list, 
-        description="List of employee-task assignments"
+        default_factory=list, description="List of employee-task assignments"
     )
     reprioritized_tasks: List[str] = Field(
-        default_factory=list, 
-        description="List of task IDs to reprioritize to critical"
+        default_factory=list, description="List of task IDs to reprioritize to critical"
     )
     contingency_action: Literal[
         "none",
         "request_overtime",
         "hire_contractor",
         "defer_low_priority_work",
-        "request_emergency_funding"
+        "request_emergency_funding",
     ] = Field(default="none", description="Contingency action to take")
 
 
@@ -109,12 +134,16 @@ class ProjectAction(Action):
 # Observation Model
 # ============================================================================
 
+
 class ProjectObservation(Observation):
     """Observation from the Adaptive Project Manager environment."""
+
     day: int = Field(default=1, description="Current project day")
     days_remaining: int = Field(default=30, description="Days remaining until deadline")
     budget_remaining: float = Field(default=100000.0, description="Remaining budget")
-    project_completion: float = Field(default=0.0, description="Project completion percentage (0-1)")
+    project_completion: float = Field(
+        default=0.0, description="Project completion percentage (0-1)"
+    )
     blocked_tasks: int = Field(default=0, description="Number of blocked tasks")
     overdue_tasks: int = Field(default=0, description="Number of overdue tasks")
     average_burnout: float = Field(default=0.0, description="Average team burnout (0-1)")
@@ -124,4 +153,6 @@ class ProjectObservation(Observation):
     message: str = Field(default="", description="Status message about recent events")
     critical_path_progress: float = Field(default=0.0, description="Critical path completion (0-1)")
     # Final score field - populated when episode ends (workaround for OpenEnv metadata serialization)
-    final_score: Optional[float] = Field(default=None, description="Final graded score (0-1) when episode ends")
+    final_score: Optional[float] = Field(
+        default=None, description="Final graded score (0-1) when episode ends"
+    )

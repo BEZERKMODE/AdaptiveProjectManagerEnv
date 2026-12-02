@@ -17,7 +17,7 @@ from models import EmployeeState, RiskState, TaskState
 def get_medium_task() -> Dict[str, Any]:
     """
     Generate the medium task configuration: Startup MVP Crunch.
-    
+
     A more complex project with scheduled disruptions.
     """
     return {
