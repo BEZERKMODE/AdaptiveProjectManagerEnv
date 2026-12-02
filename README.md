@@ -236,7 +236,7 @@ The agent receives `R`; the unscaled `R_raw` is reported too, as the observation
 
 Every observation reports the components separately in `reward_breakdown` (also in `metadata["reward_breakdown"]`), keyed `completion`, `unblock`, `critical_path_bonus`, `skill_match`, `time_cost`, `overdue`, `burnout` and `reassignment`. Penalties are negative and the components sum to `raw_reward`.
 
-The values above are the constants in `server/environment.py` (the reward itself is computed in `server/engine/rewards.py`). Known loopholes in the current shaping are listed under [Limitations](#limitations).
+The values above are the tuning defaults in `tasks/sim_config.py`, exposed as class constants on `AdaptiveProjectManagerEnv` in `server/environment.py` (the reward itself is computed in `server/engine/rewards.py`). Known loopholes in the current shaping are listed under [Limitations](#limitations).
 
 ### Terminal Score (Grader)
 
@@ -447,7 +447,10 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 ├── tasks/
 │   ├── easy.py                      # Web Launch scenario (seed 42)
 │   ├── medium.py                    # MVP Crunch scenario (seed 1337)
-│   └── hard.py                      # Enterprise Migration scenario (seed 9001)
+│   ├── hard.py                      # Enterprise Migration scenario (seed 9001)
+│   ├── sim_config.py                # SimConfig: tuning constants, overridable per scenario
+│   ├── skills.py                    # Skill matching and related skills
+│   └── validation.py                # Scenario validation
 └── graders/
     ├── base_grader.py               # Shared multi-dimensional scoring
     ├── easy_grader.py               # Easy task grader

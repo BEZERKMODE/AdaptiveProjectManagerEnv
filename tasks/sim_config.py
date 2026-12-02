@@ -1,0 +1,152 @@
+"""
+Tuning constants of the simulation, as one validated model.
+
+SimConfig holds every number that tunes the simulation's mechanics (burnout,
+productivity, rewards, technical debt, ...). Its defaults are the values the
+shipped benchmark uses; AdaptiveProjectManagerEnv exposes each field as an
+upper-case class constant (``burnout_work_rate`` -> ``BURNOUT_WORK_RATE``),
+which the simulation engine reads.
+
+A scenario can override any field with an optional ``sim_config`` mapping,
+e.g. ``"sim_config": {"burnout_work_rate": 0.2}``; the override applies to
+that scenario's episodes only. validate_scenario checks it against this model
+(unknown fields, wrong types and out-of-range values are errors).
+
+This lives in tasks/ rather than server/ because it is part of the scenario
+schema: tasks/validation.py checks it, and tasks/ must not import server/
+(server imports tasks).
+"""
+
+from typing import Any, Dict, Mapping, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class SimConfig(BaseModel):
+    """The simulation's tuning constants. Defaults are the benchmark's values."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    # Burnout mechanics
+    burnout_work_rate: float = Field(0.15, ge=0, description="Burnout increase per day of work")
+    burnout_recovery_rate: float = Field(0.05, ge=0, description="Burnout decrease per day of rest")
+    burnout_overtime_rate: float = Field(
+        0.10, ge=0, description="Additional burnout per day of overtime"
+    )
+    burnout_productivity_threshold: float = Field(
+        0.8, ge=0, le=1, description="Burnout above which productivity is penalized"
+    )
+    burnout_productivity_penalty: float = Field(
+        0.5, ge=0, le=1, description="Productivity multiplier when burned out"
+    )
+    burnout_collapse_threshold: float = Field(
+        0.9, ge=0, le=1, description="Burnout level considered collapsed"
+    )
+
+    # Productivity mechanics
+    coordination_overhead: float = Field(
+        0.15, ge=0, description="Coordination penalty per extra employee on a task"
+    )
+    overtime_productivity_boost: float = Field(
+        1.2, gt=0, description="Productivity multiplier on overtime days"
+    )
+    overtime_productivity_cap: float = Field(
+        1.5, gt=0, description="Maximum productivity modifier with overtime"
+    )
+    contractor_productivity: float = Field(
+        0.8, gt=0, description="Contractor productivity relative to full-time staff"
+    )
+    ramp_up_penalty: float = Field(
+        0.5, ge=0, le=1, description="Productivity multiplier on an employee's first day on a task"
+    )
+    effort_uncertainty_min: float = Field(
+        0.8, gt=0, description="Minimum effort multiplier revealed when a task starts"
+    )
+    effort_uncertainty_max: float = Field(
+        1.4, gt=0, description="Maximum effort multiplier revealed when a task starts"
+    )
+
+    # Reward shaping (penalties are magnitudes; they are subtracted)
+    reward_critical_task: float = Field(5.0, ge=0, description="Completing a critical task")
+    reward_normal_task: float = Field(2.0, ge=0, description="Completing any other task")
+    reward_unblock: float = Field(1.0, ge=0, description="Per task unblocked")
+    reward_critical_path_bonus: float = Field(
+        1.5, ge=0, description="Per downstream task unblocked by completing a blocker"
+    )
+    reward_skill_match: float = Field(
+        0.5, ge=0, description="Per accepted exact-skill assignment to a new task"
+    )
+    penalty_time_cost: float = Field(0.25, ge=0, description="Per day")
+    penalty_overdue_critical: float = Field(
+        3.0, ge=0, description="Per overdue critical task per day"
+    )
+    penalty_burnout_threshold: float = Field(
+        0.6, ge=0, le=1, description="Burnout above which the burnout penalty applies"
+    )
+    penalty_burnout_multiplier: float = Field(
+        2.0, ge=0, description="Burnout penalty per unit of burnout above the threshold"
+    )
+    penalty_reassignment: float = Field(
+        0.5, ge=0, description="Per accepted reassignment off an unfinished task"
+    )
+    # reward = clip(raw / reward_normalize_factor, -1, 1); see Reward_Design.md
+    # and the note on REWARD_NORMALIZE_FACTOR in server/environment.py.
+    reward_normalize_factor: float = Field(
+        40.0, gt=0, description="Divisor that scales the raw step reward"
+    )
+
+    # Technical debt mechanics (medium/hard only)
+    tech_debt_quality_threshold: float = Field(
+        0.5, ge=0, description="Skill-match quality below which a finished task spawns a bug"
+    )
+    tech_debt_overtime_penalty: float = Field(
+        0.7, ge=0, le=1, description="Quality multiplier on overtime days"
+    )
+    tech_debt_bug_effort_ratio: float = Field(
+        0.4, gt=0, description="Bug effort as a fraction of the original task's effort"
+    )
+    tech_debt_min_delay: int = Field(2, ge=1, description="Minimum days before a bug appears")
+    tech_debt_max_delay: int = Field(4, ge=1, description="Maximum days before a bug appears")
+
+    # Emergency funding (once per episode)
+    emergency_funding_amount: float = Field(
+        20000.0, ge=0, description="Budget added by emergency funding"
+    )
+    emergency_funding_satisfaction_cost: float = Field(
+        0.15, ge=0, le=1, description="Stakeholder satisfaction lost by emergency funding"
+    )
+
+    # Escalation
+    max_reprioritizations: int = Field(
+        3, ge=0, description="Tasks the agent may escalate to critical per episode"
+    )
+
+    # Scheduled-event effects
+    burnout_check_default_duration: int = Field(
+        4, ge=1, description="Days a burnout_check penalty lasts if the event omits it"
+    )
+
+    @model_validator(mode="after")
+    def _check_ranges(self) -> "SimConfig":
+        if self.effort_uncertainty_min > self.effort_uncertainty_max:
+            raise ValueError("effort_uncertainty_min must not exceed effort_uncertainty_max")
+        if self.tech_debt_min_delay > self.tech_debt_max_delay:
+            raise ValueError("tech_debt_min_delay must not exceed tech_debt_max_delay")
+        return self
+
+    @staticmethod
+    def constant_name(field: str) -> str:
+        """The environment class constant for a field (``x_y`` -> ``X_Y``)."""
+        return field.upper()
+
+    @classmethod
+    def overrides(cls, sim_config: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+        """
+        Validate a scenario's ``sim_config`` and return only the fields it sets.
+
+        Raises:
+            pydantic.ValidationError (a ValueError): if it is invalid.
+        """
+        if sim_config is None:
+            return {}
+        return cls.model_validate(sim_config).model_dump(exclude_unset=True)
