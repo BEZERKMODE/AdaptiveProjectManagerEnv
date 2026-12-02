@@ -6,13 +6,7 @@ from openenv.core import EnvClient
 from openenv.core.client_types import StepResult
 from openenv.core.env_server.types import State
 
-from .models import (
-    EmployeeState,
-    ProjectAction,
-    ProjectObservation,
-    RiskState,
-    TaskState,
-)
+from .models import ProjectAction, ProjectObservation
 
 
 class AdaptiveProjectManagerClient(EnvClient[ProjectAction, ProjectObservation, State]):
@@ -69,37 +63,16 @@ class AdaptiveProjectManagerClient(EnvClient[ProjectAction, ProjectObservation, 
             StepResult with ProjectObservation
         """
         obs_data = payload.get("observation", {})
-
-        # Parse tasks
-        tasks = [TaskState(**t) for t in obs_data.get("tasks", [])]
-
-        # Parse employees
-        employees = [EmployeeState(**e) for e in obs_data.get("employees", [])]
-
-        # Parse risks
-        risks = [RiskState(**r) for r in obs_data.get("risks", [])]
-
-        observation = ProjectObservation(
-            day=obs_data.get("day", 1),
-            days_remaining=obs_data.get("days_remaining", 0),
-            budget_remaining=obs_data.get("budget_remaining", 0.0),
-            project_completion=obs_data.get("project_completion", 0.0),
-            blocked_tasks=obs_data.get("blocked_tasks", 0),
-            overdue_tasks=obs_data.get("overdue_tasks", 0),
-            average_burnout=obs_data.get("average_burnout", 0.0),
-            tasks=tasks,
-            employees=employees,
-            risks=risks,
-            message=obs_data.get("message", ""),
-            critical_path_progress=obs_data.get("critical_path_progress", 0.0),
-            done=payload.get("done", False),
-            reward=payload.get("reward"),
-            raw_reward=obs_data.get("raw_reward", 0.0),
-            reward_breakdown=obs_data.get("reward_breakdown") or {},
-            metadata=obs_data.get("metadata", {}),
-            final_score=obs_data.get("final_score"),  # Direct field for final score
-            scoring_version=obs_data.get("scoring_version"),
-        )
+        # Validate every field the model declares, so a field added to
+        # ProjectObservation reaches the client without touching this method.
+        # Keys this client does not know (a newer server) are dropped, as
+        # before, instead of failing the model's extra="forbid" check.
+        fields = {k: v for k, v in obs_data.items() if k in ProjectObservation.model_fields}
+        # The server sends done and reward next to the observation, not in it
+        # (openenv.core.env_server.serialization.serialize_observation).
+        fields["done"] = payload.get("done", False)
+        fields["reward"] = payload.get("reward")
+        observation = ProjectObservation.model_validate(fields)
 
         return StepResult(
             observation=observation,
