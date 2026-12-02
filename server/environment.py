@@ -179,6 +179,7 @@ class AdaptiveProjectManagerEnv(Environment):
         )
 
         self._refresh_productivity_modifiers()
+        self._sync_blocked_statuses()
 
         # Initial message
         self._messages = [
@@ -508,7 +509,9 @@ class AdaptiveProjectManagerEnv(Environment):
             # Effort estimation uncertainty: when a task starts for the first time,
             # reveal that the actual effort differs from the estimate.
             # This models the real-world fact that effort estimates are never perfect.
-            if task.status == "todo":
+            # A not-yet-started task is "todo", or still "blocked" if its last
+            # dependency was finished outside the normal step flow.
+            if task.status in ("todo", "blocked"):
                 effort_multiplier = self._rng.uniform(
                     self.EFFORT_UNCERTAINTY_MIN, self.EFFORT_UNCERTAINTY_MAX
                 )
@@ -538,6 +541,27 @@ class AdaptiveProjectManagerEnv(Environment):
             if dep_task and dep_task.status != "done":
                 return True
         return False
+
+    def _sync_blocked_statuses(self) -> List[str]:
+        """
+        Keep not-yet-started tasks' status in line with their dependencies.
+
+        A "todo" or "blocked" task becomes "blocked" while it has unmet
+        dependencies and "todo" once it has none. Started and resolved tasks
+        (in_progress, done, cancelled) are left alone.
+
+        Returns:
+            IDs of tasks that went from blocked to todo.
+        """
+        unblocked = []
+        for task in self._project_state.tasks:
+            if task.status not in ("todo", "blocked"):
+                continue
+            is_blocked = self._has_unmet_dependencies(task)
+            if task.status == "blocked" and not is_blocked:
+                unblocked.append(task.id)
+            task.status = "blocked" if is_blocked else "todo"
+        return unblocked
 
     def _count_downstream_blocked(self, completed_task_id: str) -> int:
         """
@@ -647,7 +671,6 @@ class AdaptiveProjectManagerEnv(Environment):
         """Progress work on all in-progress tasks. Returns (completed, unblocked) task IDs."""
         ps = self._project_state
         newly_completed = []
-        newly_unblocked = []
 
         for task in ps.tasks:
             if task.status != "in_progress":
@@ -707,19 +730,10 @@ class AdaptiveProjectManagerEnv(Environment):
                             emp.days_on_current_task = 0
                 task.assigned_employees = []
 
-                # Check for newly unblocked tasks
-                for other_task in ps.tasks:
-                    if other_task.status == "blocked" or (
-                        other_task.status == "todo" and other_task.dependencies
-                    ):
-                        if task.id in other_task.dependencies or (
-                            task.mutually_exclusive_with
-                            and task.mutually_exclusive_with in other_task.dependencies
-                        ):
-                            if not self._has_unmet_dependencies(other_task):
-                                if other_task.status == "blocked":
-                                    other_task.status = "todo"
-                                    newly_unblocked.append(other_task.id)
+        # Re-derive blocked/todo from dependencies: tasks whose last dependency
+        # finished today are unblocked, and tasks added today by events start
+        # out blocked if they need to.
+        newly_unblocked = self._sync_blocked_statuses()
 
         return newly_completed, newly_unblocked
 
