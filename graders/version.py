@@ -20,6 +20,8 @@ Version history:
          - emergency funding can be granted once per episode
          - the budget score is measured against the original budget, so
            emergency funding never raises it
+         - an employee made unavailable by an event comes back with no
+           workload, so they recover from burnout when left idle
 """
 
 SCORING_VERSION = "2"

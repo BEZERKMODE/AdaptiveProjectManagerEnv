@@ -385,7 +385,9 @@ class AdaptiveProjectManagerEnv(Environment):
                     if emp.id == emp_id:
                         emp.available = False
                         emp.unavailable_until = ps.day + duration
-                        # Unassign from current task
+                        # Unassign from current task and clear the assignment
+                        # state, so they come back idle (and recover) unless
+                        # given new work
                         if emp.assigned_task_id:
                             for task in ps.tasks:
                                 if task.id == emp.assigned_task_id:
@@ -393,6 +395,8 @@ class AdaptiveProjectManagerEnv(Environment):
                                         e for e in task.assigned_employees if e != emp_id
                                     ]
                             emp.assigned_task_id = None
+                        emp.workload = 0.0
+                        emp.days_on_current_task = 0
                         self._messages.append(event["message"])
 
             elif event_type == "task_effort_increase":
