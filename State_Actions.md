@@ -120,9 +120,13 @@ class TaskState(BaseModel):
 
 ```python
 class RiskState(BaseModel):
-    type: str
-    severity: float
-    days_remaining: int
+    id: str
+    name: str
+    probability: float  # reserved, not used yet
+    impact: str
+    triggered: bool
+    trigger_day: Optional[int]
+    mitigated: bool  # reserved, not used yet
 ```
 
 Typical risk types:
@@ -132,7 +136,16 @@ Typical risk types:
 - urgent requirement,
 - burnout escalation.
 
-Risk state allows proactive decisions instead of purely reactive ones.
+Risk state allows proactive decisions instead of purely reactive ones: the agent sees every risk, its `impact` and its `trigger_day` from day 0.
+
+Current behaviour: a risk is a forecast of one of the scenario's scheduled events. The event itself does the damage; the risk only reports it. `triggered` becomes `true` on `trigger_day`, when that day's scheduled event fires. Every risk fires deterministically on its day.
+
+**Reserved fields.** `probability` and `mitigated` are part of the schema but nothing reads them yet:
+
+- `probability` does not make a risk random. A risk with `probability: 0.0` still triggers on its `trigger_day`. The shipped scenarios set it to `1.0`.
+- `mitigated` is never set by the environment and does not prevent a risk.
+
+Stochastic risks that use `probability` (plan #94) and mitigation actions that set `mitigated` (plan #95) are planned. `tests/test_risks.py` pins the current behaviour until then.
 
 ---
 
