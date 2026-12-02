@@ -19,6 +19,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from apm_env.client import AdaptiveProjectManagerClient  # noqa: E402
 from apm_env.models import Assignment, ProjectAction  # noqa: E402
+from apm_env.names import DEFAULT_IMAGE  # noqa: E402
 
 
 async def debug_scoring():
@@ -28,7 +29,7 @@ async def debug_scoring():
     print("DEBUG: Final Score Investigation")
     print("=" * 80)
 
-    env = await AdaptiveProjectManagerClient.from_docker_image("adaptive-project-manager:latest")
+    env = await AdaptiveProjectManagerClient.from_docker_image(DEFAULT_IMAGE)
 
     try:
         result = await env.reset(task_id="easy")

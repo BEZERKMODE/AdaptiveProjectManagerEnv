@@ -18,13 +18,14 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from apm_env.client import AdaptiveProjectManagerClient  # noqa: E402
 from apm_env.models import Assignment, ProjectAction  # noqa: E402
+from apm_env.names import DEFAULT_IMAGE  # noqa: E402
 
 
 async def quick_test():
     print("Starting new container from image...")
 
     # Start fresh container from the new image
-    env = await AdaptiveProjectManagerClient.from_docker_image("adaptive-project-manager:latest")
+    env = await AdaptiveProjectManagerClient.from_docker_image(DEFAULT_IMAGE)
 
     try:
         result = await env.reset(task_id="easy")
