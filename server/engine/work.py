@@ -55,7 +55,7 @@ class WorkMixin(EngineState):
         if avg_skill < self.TECH_DEBT_QUALITY_THRESHOLD:
             # Task was rushed or done poorly. Spawn a bug!
             bug_effort = max(1.0, task.original_effort * self.TECH_DEBT_BUG_EFFORT_RATIO)
-            delay = self._rng.randint(self.TECH_DEBT_MIN_DELAY, self.TECH_DEBT_MAX_DELAY)
+            delay = self._tech_debt_rng.randint(self.TECH_DEBT_MIN_DELAY, self.TECH_DEBT_MAX_DELAY)
 
             # Use original ID to generate deterministic bug ID
             bug_id = f"bug_{task.id}_{ps.day}"

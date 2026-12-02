@@ -164,7 +164,7 @@ This forces a planning decision: concentrate people on one blocker, or distribut
 | Mechanic | Behaviour |
 |----------|-----------|
 | Ramp-up cost | An employee works at 50% productivity on their first day on a new task (context switching). |
-| Effort uncertainty | When a task starts, its true effort is revealed as 0.8×–1.4× the estimate, drawn from the scenario's seeded RNG. |
+| Effort uncertainty | When a task starts, its true effort is revealed as 0.8×–1.4× the estimate, drawn from a random stream seeded from the scenario's seed (each random mechanic has its own stream). |
 | Technical debt (medium, hard) | A task finished by one person with no skill match, or with only a partial match while overtime is active, spawns a bug-fix task 2–4 days later. |
 | Pair-programming immunity | Tasks completed by two or more people never spawn technical-debt bugs, offsetting the coordination overhead. |
 | Buy vs. build (hard) | Two mutually exclusive tasks offer alternative paths; completing one cancels the other and rewires downstream dependencies. |

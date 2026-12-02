@@ -53,6 +53,7 @@ from .engine import (
     TerminationMixin,
     WorkMixin,
 )
+from .engine.base import stream_rng
 
 # Default tuning values; the class constants below alias them.
 _DEFAULTS = SimConfig()
@@ -179,7 +180,8 @@ class AdaptiveProjectManagerEnv(
         self._state = State(episode_id=str(uuid4()), step_count=0)
         self._project_state: Optional[ProjectState] = None
         self._task_config: Dict[str, Any] = {}
-        self._rng: Optional[random.Random] = None
+        self._effort_rng: Optional[random.Random] = None
+        self._tech_debt_rng: Optional[random.Random] = None
         self._previous_assignments: Dict[str, str] = {}  # employee_id -> task_id
         self._messages: List[str] = []
         self._cumulative_reward: float = 0.0
@@ -259,8 +261,11 @@ class AdaptiveProjectManagerEnv(
         validate_scenario(self._task_config, contractor_skills=self.CONTRACTOR_SKILLS)
         self._apply_sim_config(self._task_config.get("sim_config"))
 
-        # Initialize RNG with task seed for reproducibility
-        self._rng = random.Random(self._task_config["seed"])
+        # One random stream per mechanic, derived from the scenario seed, so a
+        # draw in one mechanic never shifts another's numbers
+        seed = self._task_config["seed"]
+        self._effort_rng = stream_rng(seed, "effort")
+        self._tech_debt_rng = stream_rng(seed, "tech_debt")
 
         # Reset state
         self._state = State(episode_id=str(uuid4()), step_count=0)
