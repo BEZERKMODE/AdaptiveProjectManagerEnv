@@ -255,7 +255,7 @@ Contingency actions model strategic interventions with delayed consequences.
 | `request_overtime` | Increase short-term productivity; increase burnout risk |
 | `hire_contractor` | Add temporary capacity; reduce budget |
 | `defer_low_priority_work` | Reduce optional scope pressure; may lower stakeholder satisfaction |
-| `request_emergency_funding` | Grants +$20,000 instantly but slashes stakeholder satisfaction heavily |
+| `request_emergency_funding` | Grants +$20,000 instantly (once per episode) but slashes stakeholder satisfaction heavily |
 
 These are high-impact choices and often dominate long-term return.
 

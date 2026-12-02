@@ -103,6 +103,10 @@ class AdaptiveProjectManagerEnv(Environment):
     TECH_DEBT_MIN_DELAY = 2  # Min days before bug appears
     TECH_DEBT_MAX_DELAY = 4  # Max days before bug appears
 
+    # Emergency funding (one-time per episode)
+    EMERGENCY_FUNDING_AMOUNT = 20000.0
+    EMERGENCY_FUNDING_SATISFACTION_COST = 0.15
+
     # Escalation: tasks the agent may raise to critical per episode
     MAX_REPRIORITIZATIONS = 3
 
@@ -489,12 +493,21 @@ class AdaptiveProjectManagerEnv(Environment):
                 self._messages.append("Low priority work deferred to focus on critical tasks")
 
         elif contingency == "request_emergency_funding":
-            # Large budget injection at a permanent cost to stakeholder satisfaction
-            ps.budget_total += 20000.0
-            ps.stakeholder_satisfaction = max(0.0, ps.stakeholder_satisfaction - 0.15)
-            self._messages.append(
-                "Emergency funding requested - Budget +$20k, but Stakeholders are unhappy!"
-            )
+            # One-time budget injection at a permanent cost to stakeholder
+            # satisfaction; later requests are refused at no cost.
+            if not ps.emergency_funding_used:
+                ps.emergency_funding_used = True
+                ps.budget_total += self.EMERGENCY_FUNDING_AMOUNT
+                ps.stakeholder_satisfaction = max(
+                    0.0, ps.stakeholder_satisfaction - self.EMERGENCY_FUNDING_SATISFACTION_COST
+                )
+                self._messages.append(
+                    "Emergency funding requested - Budget +$20k, but Stakeholders are unhappy!"
+                )
+            else:
+                self._messages.append(
+                    "Emergency funding already used this episode - request refused"
+                )
 
     def _process_reprioritization(self, task_ids: List[str]):
         """
