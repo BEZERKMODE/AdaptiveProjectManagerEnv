@@ -156,3 +156,136 @@ def test_scenario_contractor_skills_override_the_default():
     config["contractor_skills"] = []
     with pytest.raises(ValueError, match="requires skill 'frontend'"):
         validate_scenario(config, contractor_skills=CONTRACTOR_SKILLS)
+
+
+# --- Event types -------------------------------------------------------------
+
+
+def test_unknown_event_type():
+    event = {"day": 3, "type": "meteor_strike", "message": ""}
+    assert "meteor_strike event on day 3 has unknown type" in _errors(_config(events=[event]))
+
+
+def test_event_without_type():
+    event = {"day": 3, "message": ""}
+    assert "<untyped> event on day 3 has unknown type" in _errors(_config(events=[event]))
+
+
+# --- Dependency cycles -------------------------------------------------------
+
+
+def test_dependency_cycle():
+    config = _config(tasks=[_task("t1", dependencies=["t2"]), _task("t2", dependencies=["t1"])])
+    message = _errors(config)
+    assert "dependency cycle: t1 -> t2 -> t1" in message
+    assert message.count("dependency cycle") == 1
+
+
+def test_self_dependency_is_a_cycle():
+    config = _config(tasks=[_task("t1", dependencies=["t1"])])
+    assert "dependency cycle: t1 -> t1" in _errors(config)
+
+
+def test_dependency_cycle_through_task_added_by_event():
+    event = {
+        "day": 3,
+        "type": "add_task",
+        "task": _task("t9", dependencies=["t1"]).model_dump(),
+        "message": "",
+    }
+    config = _config(tasks=[_task("t1", dependencies=["t9"])], events=[event])
+    assert "dependency cycle: t1 -> t9 -> t1" in _errors(config)
+
+
+def test_diamond_dependencies_are_not_a_cycle():
+    tasks = [
+        _task("t1"),
+        _task("t2", dependencies=["t1"]),
+        _task("t3", dependencies=["t1"]),
+        _task("t4", dependencies=["t2", "t3"]),
+    ]
+    validate_scenario(_config(tasks=tasks), contractor_skills=CONTRACTOR_SKILLS)
+
+
+# --- burnout_check fields ----------------------------------------------------
+
+
+def _burnout_check(**overrides):
+    event = {
+        "day": 3,
+        "type": "burnout_check",
+        "threshold": 0.6,
+        "affected_skills": ["qa"],
+        "productivity_penalty": 0.5,
+        "message": "",
+    }
+    event.update(overrides)
+    return {k: v for k, v in event.items() if v is not None}
+
+
+@pytest.mark.parametrize("duration", [None, 1, 4])
+def test_valid_burnout_check(duration):
+    event = _burnout_check(duration=duration)
+    validate_scenario(_config(events=[event]), contractor_skills=CONTRACTOR_SKILLS)
+
+
+@pytest.mark.parametrize("duration", [0, -2, 2.5, "4", True])
+def test_burnout_check_duration_must_be_a_positive_int(duration):
+    message = _errors(_config(events=[_burnout_check(duration=duration)]))
+    assert "burnout_check event on day 3 has invalid 'duration'" in message
+
+
+@pytest.mark.parametrize("skills", [[], "qa", ["qa", 3], [""]])
+def test_burnout_check_affected_skills_must_be_a_non_empty_list_of_skills(skills):
+    message = _errors(_config(events=[_burnout_check(affected_skills=skills)]))
+    assert "burnout_check event on day 3 has invalid 'affected_skills'" in message
+
+
+@pytest.mark.parametrize("field", ["threshold", "affected_skills", "productivity_penalty"])
+def test_burnout_check_required_fields(field):
+    event = _burnout_check()
+    del event[field]
+    assert f"burnout_check event on day 3 is missing '{field}'" in _errors(_config(events=[event]))
+
+
+@pytest.mark.parametrize("field, value", [("threshold", 1.5), ("productivity_penalty", -0.1)])
+def test_burnout_check_numbers_must_be_in_range(field, value):
+    message = _errors(_config(events=[_burnout_check(**{field: value})]))
+    assert f"burnout_check event on day 3 has invalid '{field}'" in message
+
+
+# --- Other event fields ------------------------------------------------------
+
+
+@pytest.mark.parametrize("duration", [0, 1.5])
+def test_employee_unavailable_duration_must_be_a_positive_int(duration):
+    event = {"day": 3, "type": "employee_unavailable", "employee_id": "e1", "duration": duration}
+    message = _errors(_config(events=[event]))
+    assert "employee_unavailable event on day 3 has invalid 'duration'" in message
+
+
+def test_task_effort_increase_must_be_positive():
+    event = {"day": 3, "type": "task_effort_increase", "task_id": "t1", "effort_increase": 0}
+    message = _errors(_config(events=[event]))
+    assert "task_effort_increase event on day 3 has invalid 'effort_increase'" in message
+
+
+def test_add_task_needs_a_task():
+    event = {"day": 3, "type": "add_task", "message": ""}
+    assert "add_task event on day 3 is missing 'task'" in _errors(_config(events=[event]))
+
+
+# --- contractor_skills -------------------------------------------------------
+
+
+@pytest.mark.parametrize("skills", [[], "backend", ["backend", None], None])
+def test_contractor_skills_must_be_a_non_empty_list_of_skills(skills):
+    config = _config()
+    config["contractor_skills"] = skills
+    assert "contractor_skills must be a non-empty list of skills" in _errors(config)
+
+
+def test_valid_contractor_skills():
+    config = _config()
+    config["contractor_skills"] = ["backend", "qa"]
+    validate_scenario(config, contractor_skills=CONTRACTOR_SKILLS)
