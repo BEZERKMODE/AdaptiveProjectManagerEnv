@@ -211,6 +211,10 @@ class AdaptiveProjectManagerEnv(Environment):
         # 1. Process scheduled events for this day
         self._process_scheduled_events()
 
+        # 1.5 Overtime only lasts for the day it is requested: clear yesterday's
+        # overtime (and its productivity boost) before today's contingency runs.
+        self._end_overtime()
+
         # 2. Apply contingency actions
         self._apply_contingency(action.contingency_action)
 
@@ -780,8 +784,14 @@ class AdaptiveProjectManagerEnv(Environment):
 
             emp.burnout = max(0.0, min(1.0, emp.burnout + delta))
 
-            # Reset productivity modifier if overtime ends
-            if not ps.overtime_active and emp.productivity_modifier > 1.0:
+    def _end_overtime(self):
+        """Turn overtime off and remove its productivity boost."""
+        ps = self._project_state
+        if not ps.overtime_active:
+            return
+        ps.overtime_active = False
+        for emp in ps.employees:
+            if emp.productivity_modifier > 1.0:
                 emp.productivity_modifier = 1.0
 
     def _update_budget(self):
