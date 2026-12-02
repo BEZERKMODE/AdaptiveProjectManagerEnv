@@ -393,6 +393,13 @@ uv run server                                     # console script -> apm_env.se
 uv run uvicorn apm_env.server.app:app --port 8000 # same app, run by uvicorn directly
 ```
 
+**Concurrent sessions.** Each WebSocket session (one per `AdaptiveProjectManagerClient`) gets its own environment instance, and instances share no state. The server accepts one session at a time by default; set `APM_MAX_CONCURRENT_ENVS` to allow more (a whole number, at least 1; anything else stops the server at startup). A connection beyond the limit gets a `CAPACITY_REACHED` error.
+
+```bash
+APM_MAX_CONCURRENT_ENVS=8 uv run server
+docker run -p 8000:8000 -e APM_MAX_CONCURRENT_ENVS=8 adaptive-project-manager:latest
+```
+
 ### Docker
 
 ```bash
