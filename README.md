@@ -224,7 +224,7 @@ R     = clip(R_raw / 10, −1, 1)
 | Critical-path bonus | +1.5 × downstream task count | Unblock deep dependencies first |
 | Skill-matched assignment | +0.5 | Reward good resource allocation |
 | Time cost per day | −0.25 | Discourage stalling |
-| Unfinished critical task late in the project | −3.0 each, after 80% of the timeline | Penalize missed deadlines |
+| Overdue critical-path task | −3.0 each, every day it is unresolved after its `deadline_day` (the project deadline if it has none) | Penalize missed deadlines |
 | Burnout penalty | −(avg − 0.6) × 2 when average burnout > 0.6 | Protect team sustainability |
 | Reassignment away from an unfinished task | −0.5 | Discourage thrashing |
 
@@ -277,7 +277,7 @@ class ProjectObservation(BaseModel):
     budget_remaining: float  # Remaining budget
     project_completion: float  # Overall completion (0.0–1.0)
     blocked_tasks: int  # Tasks that cannot proceed
-    overdue_tasks: int  # Tasks past internal deadline
+    overdue_tasks: int  # Unresolved tasks whose deadline_day has passed
     average_burnout: float  # Team health (0.0–1.0)
     tasks: List[TaskState]  # Full task details
     employees: List[EmployeeState]  # Full employee details

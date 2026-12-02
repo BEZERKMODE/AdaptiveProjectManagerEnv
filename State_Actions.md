@@ -56,7 +56,7 @@ class Observation(BaseModel):
 | `budget_remaining` | Remaining available budget |
 | `project_completion` | Fraction of total effort completed |
 | `blocked_tasks` | Number of tasks that cannot start yet |
-| `overdue_tasks` | Number of critical tasks currently late |
+| `overdue_tasks` | Unresolved tasks whose `deadline_day` has passed (critical-path tasks without one use the project deadline, `total_days`) |
 | `average_burnout` | Mean burnout across employees |
 
 These fields give the agent a compact view of urgency, schedule pressure, and overall project health.

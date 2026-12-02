@@ -76,7 +76,8 @@ def test_cancelled_alternative_does_not_lower_completion_or_deadline_score():
 def test_cancelled_critical_task_does_not_cost_satisfaction_or_reward(easy_env):
     _finish_all_but_cancel(easy_env, "task_5")  # critical-path task
     state = easy_env.get_project_state()
-    state.day = state.total_days - 1  # late in the project: overdue penalty applies
+    state.day = state.total_days - 1
+    _task(easy_env, "task_5").deadline_day = 1  # would be overdue if it weren't cancelled
     state.stakeholder_satisfaction = 0.5
 
     obs = easy_env.step(ProjectAction())
