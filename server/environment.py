@@ -257,7 +257,7 @@ class AdaptiveProjectManagerEnv(Environment):
         self._process_reprioritization(action.reprioritized_tasks)
 
         # 4. Process assignments
-        self._process_assignments(action.assignments)
+        accepted_assignments = self._process_assignments(action.assignments)
 
         # 5. Progress work on tasks
         newly_completed, newly_unblocked = self._progress_work()
@@ -276,6 +276,7 @@ class AdaptiveProjectManagerEnv(Environment):
             newly_completed=newly_completed,
             newly_unblocked=newly_unblocked,
             action=action,
+            accepted_assignments=accepted_assignments,
             prev_assignments=prev_assignments,
         )
         self._cumulative_reward += reward
@@ -502,16 +503,23 @@ class AdaptiveProjectManagerEnv(Environment):
                     task.priority = "critical"
                     task.is_critical_path = True
 
-    def _process_assignments(self, assignments: List[Assignment]):
+    def _process_assignments(self, assignments: List[Assignment]) -> Dict[str, str]:
         """
         Process employee-task assignments.
 
         Assignments that can't be carried out are skipped, and each distinct
         rejection is reported in the observation message so the agent can learn
         from it.
+
+        Returns:
+            The accepted assignments that took effect, as employee_id -> task_id.
+            Each employee appears once: repeating an assignment adds nothing,
+            and if an employee is listed on several tasks the last accepted
+            one wins.
         """
         ps = self._project_state
         rejections: List[str] = []
+        accepted: Dict[str, str] = {}
 
         def reject(emp_id: str, task_id: str, reason: str) -> None:
             entry = f"{emp_id}->{task_id} ({reason})"
@@ -594,9 +602,11 @@ class AdaptiveProjectManagerEnv(Environment):
 
             task.status = "in_progress"
             emp.workload = 1.0  # Full workload when assigned
+            accepted[emp_id] = task_id
 
         if rejections:
             self._messages.append("Assignments rejected: " + "; ".join(rejections))
+        return accepted
 
     def _is_overdue(self, task: TaskState) -> bool:
         """
@@ -965,10 +975,14 @@ class AdaptiveProjectManagerEnv(Environment):
         newly_completed: List[str],
         newly_unblocked: List[str],
         action: ProjectAction,
+        accepted_assignments: Dict[str, str],
         prev_assignments: Dict[str, Optional[str]],
     ) -> float:
         """
         Calculate step reward.
+
+        Assignment-based terms only look at accepted_assignments (see
+        _process_assignments): rejected and repeated assignments earn nothing.
 
         reward = (
             5 * newly_completed_critical_tasks
@@ -1002,11 +1016,11 @@ class AdaptiveProjectManagerEnv(Environment):
             if downstream > 0:
                 reward += self.REWARD_CRITICAL_PATH_BONUS * downstream
 
-        # Reward for good skill matches in assignments
+        # Reward for good skill matches, once per accepted assignment
         skill_match_count = 0
-        for assignment in action.assignments:
-            emp = next((e for e in ps.employees if e.id == assignment.employee_id), None)
-            task = next((t for t in ps.tasks if t.id == assignment.task_id), None)
+        for emp_id, task_id in accepted_assignments.items():
+            emp = next((e for e in ps.employees if e.id == emp_id), None)
+            task = next((t for t in ps.tasks if t.id == task_id), None)
             if emp and task and task.required_skill in emp.skills:
                 skill_match_count += 1
         reward += self.REWARD_SKILL_MATCH * skill_match_count

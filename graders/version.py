@@ -10,6 +10,8 @@ Version history:
          before it was published:
          - simulator-correctness fixes (overtime, burnout, budget, timeline,
            task status and deadline handling)
+         - the skill-match bonus counts each accepted assignment once
+           (duplicates and rejected assignments earn nothing)
 """
 
 SCORING_VERSION = "2"
