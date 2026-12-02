@@ -411,6 +411,8 @@ uv run ruff check . && uv run ruff format --check .
 uvx pre-commit install  # optional: run ruff and whitespace checks on every commit
 ```
 
+`tests/test_golden.py` replays a fixed action script per scenario and compares every step reward and the final state and score with `tests/golden/*.json`, so any change to the simulation or scoring fails until it is announced. After an intended change, run `python scripts/regen_golden.py` to see what moved, then `python scripts/regen_golden.py --write` to update the files (nothing is written without `--write`), and say so in the commit. Property-based tests (`tests/test_properties.py`, hypothesis) check bounds, the reward breakdown and determinism on random action sequences.
+
 All graders verified for bound compliance: scores always in [0.0, 1.0]. Deterministic seeds ensure reproducible results across runs.
 
 > Full test results and performance data: [docs/RESULTS.md](docs/RESULTS.md)
@@ -445,6 +447,7 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 │   ├── quick_test.py                # Smoke-tests one episode against the Docker image
 │   ├── debug_score.py               # Traces episode termination and final score (Docker)
 │   ├── reward_distribution.py       # Measures raw step rewards over many rollouts
+│   ├── regen_golden.py              # Checks or (with --write) regenerates tests/golden/
 │   └── validate_deployment.sh/.ps1  # Checks the HF Space, Docker build and `openenv validate`
 ├── tests/                           # pytest suite (`uv run pytest`)
 └── docs/
