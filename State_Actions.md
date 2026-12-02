@@ -51,8 +51,8 @@ class Observation(BaseModel):
 
 | Field | Meaning |
 | --- | --- |
-| `day` | Current simulated day |
-| `days_remaining` | Remaining days before deadline |
+| `day` | Last working day completed (0 right after `reset()`; the first step works day 1) |
+| `days_remaining` | Working days left before the deadline (`total_days - day`) |
 | `budget_remaining` | Remaining available budget |
 | `project_completion` | Fraction of total effort completed |
 | `blocked_tasks` | Number of tasks that cannot start yet |

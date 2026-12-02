@@ -102,7 +102,9 @@ Three difficulty levels, each modeling a real software delivery scenario. Diffic
 |------|----------|------|-------|------|------|-------------|
 | `easy` | Web Launch | 3 | 5 | 12 | 42 | None |
 | `medium` | MVP Crunch | 4 | 9 | 18 | 1337 | Employee illness (day 6), scope change (day 10) |
-| `hard` | Enterprise Migration | 5 | 14+ | 22 | 9001 | Illness (day 5), production incident (day 7), compliance task (day 9), vendor delay (day 12), burnout cascade (day 15), key person risk (day 18) |
+| `hard` | Enterprise Migration | 5 | 15+ | 22 | 9001 | Illness (day 5), production incident (day 7), compliance task (day 9), vendor delay (day 12), burnout cascade (day 15), key person risk (day 18) |
+
+Each `step()` is one working day. After `reset()` the project is at day 0; the first step works day 1, so a project of N days gives the agent at most N steps, and a disruption listed for day d happens at the start of day d, before that day's work. Observations report the day just worked and `days_remaining = total_days - day`. An employee who is unavailable for N days misses exactly N working days.
 
 ### What Each Level Tests
 
@@ -270,8 +272,8 @@ class Assignment(BaseModel):
 
 ```python
 class ProjectObservation(BaseModel):
-    day: int  # Current project day
-    days_remaining: int  # Days until deadline
+    day: int  # Last working day completed (0 right after reset)
+    days_remaining: int  # Working days left: total_days - day
     budget_remaining: float  # Remaining budget
     project_completion: float  # Overall completion (0.0–1.0)
     blocked_tasks: int  # Tasks that cannot proceed

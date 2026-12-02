@@ -83,7 +83,7 @@ def test_overtime_boost_does_not_compound_with_penalties():
     env.reset(task_id="hard")
     env._task_config["scheduled_events"] = [
         {
-            "day": 2,
+            "day": 1,
             "type": "burnout_check",
             "threshold": -1.0,  # always fires
             "affected_skills": ["qa"],

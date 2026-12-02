@@ -85,9 +85,9 @@ def validate_scenario(config: Dict[str, Any], contractor_skills: Iterable[str] =
         day = event.get("day")
         label = f"{event.get('type', '<untyped>')} event on day {day}"
 
-        # The first step moves the project to day 2, so day-1 events would never fire.
-        if not isinstance(day, int) or not 2 <= day <= total_days:
-            errors.append(f"{label} is outside the project timeline (days 2..{total_days})")
+        # Working days are 1..total_days; a day-d event fires at the start of day d.
+        if not isinstance(day, int) or not 1 <= day <= total_days:
+            errors.append(f"{label} is outside the project timeline (days 1..{total_days})")
 
         if "employee_id" in event and event["employee_id"] not in employee_ids:
             errors.append(f"{label} refers to unknown employee '{event['employee_id']}'")

@@ -9,8 +9,8 @@ class TestReset:
         obs = AdaptiveProjectManagerEnv().reset(task_id="easy")
 
         assert isinstance(obs, ProjectObservation)
-        assert obs.day == 1
-        assert obs.days_remaining == 11  # 12 - 1
+        assert obs.day == 0
+        assert obs.days_remaining == 12
         assert len(obs.tasks) == 5
         assert len(obs.employees) == 3
         assert obs.project_completion == 0.0
@@ -19,16 +19,16 @@ class TestReset:
     def test_reset_medium(self):
         obs = AdaptiveProjectManagerEnv().reset(task_id="medium")
 
-        assert obs.day == 1
-        assert obs.days_remaining == 17  # 18 - 1
+        assert obs.day == 0
+        assert obs.days_remaining == 18
         assert len(obs.tasks) == 9
         assert len(obs.employees) == 4
 
     def test_reset_hard(self):
         obs = AdaptiveProjectManagerEnv().reset(task_id="hard")
 
-        assert obs.day == 1
-        assert obs.days_remaining == 21  # 22 - 1
+        assert obs.day == 0
+        assert obs.days_remaining == 22
         assert len(obs.tasks) == 15
         assert len(obs.employees) == 5
 
@@ -45,15 +45,15 @@ class TestStep:
         action = ProjectAction(assignments=[Assignment(employee_id=emp.id, task_id=task.id)])
         obs = env.step(action)
 
-        assert obs.day == 2
-        assert obs.days_remaining == 10
+        assert obs.day == 1
+        assert obs.days_remaining == 11
         task_state = next(t for t in obs.tasks if t.id == task.id)
         assert task_state.status == "in_progress"
 
     def test_step_no_action(self, easy_env):
         obs = easy_env.step(ProjectAction(assignments=[]))
 
-        assert obs.day == 2
+        assert obs.day == 1
 
     def test_task_completion(self):
         env = AdaptiveProjectManagerEnv()

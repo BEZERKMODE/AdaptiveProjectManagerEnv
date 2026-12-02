@@ -47,6 +47,12 @@ class AdaptiveProjectManagerEnv(Environment):
     - Balance workload to prevent burnout
     - Complete critical path tasks before deadline
 
+    Time: each step() is one working day. reset() leaves the project at day 0
+    (nothing worked yet); the first step works day 1, and a project of
+    total_days days ends after at most total_days steps. Observations report
+    the day just worked and days_remaining = total_days - day. A scheduled
+    event for day d fires at the start of day d, before that day's work.
+
     Example:
         >>> env = AdaptiveProjectManagerEnv()
         >>> obs = env.reset("easy")
@@ -158,8 +164,9 @@ class AdaptiveProjectManagerEnv(Environment):
         self._productivity_penalties = []
 
         # Create project state from task config
+        # Day 0: nothing has been worked yet; the first step works day 1.
         self._project_state = ProjectState(
-            day=1,
+            day=0,
             total_days=self._task_config["total_days"],
             budget_total=self._task_config["budget_total"],
             budget_spent=0.0,
@@ -190,7 +197,8 @@ class AdaptiveProjectManagerEnv(Environment):
 
         # Initial message
         self._messages = [
-            f"Project '{self._task_config['name']}' started. Day 1 of {self._project_state.total_days}."
+            f"Project '{self._task_config['name']}' started. "
+            f"{self._project_state.total_days} working days until the deadline."
         ]
 
         return self._create_observation()
@@ -217,7 +225,8 @@ class AdaptiveProjectManagerEnv(Environment):
         # Store previous assignments for reassignment penalty
         prev_assignments = {e.id: e.assigned_task_id for e in self._project_state.employees}
 
-        # 0. Advance day first (events trigger on the new day)
+        # 0. Start the next working day (day 1 on the first step); its events
+        # trigger before any work is done
         self._project_state.day += 1
 
         # 0.5 Process any pending bug tasks from technical debt
@@ -249,6 +258,9 @@ class AdaptiveProjectManagerEnv(Environment):
 
         # 7. Update budget
         self._update_budget()
+
+        # 7.5 Employees whose absence ends today are back for tomorrow
+        self._return_employees()
 
         # 8. Calculate reward
         reward = self._calculate_reward(
@@ -832,11 +844,6 @@ class AdaptiveProjectManagerEnv(Environment):
         ps = self._project_state
 
         for emp in ps.employees:
-            # Check if employee becomes available again
-            if emp.unavailable_until and ps.day >= emp.unavailable_until:
-                emp.available = True
-                emp.unavailable_until = None
-
             if not emp.available:
                 # Time away (sick leave, emergencies) is rest: recover at the rest rate.
                 emp.burnout = max(0.0, emp.burnout - self.BURNOUT_RECOVERY_RATE)
@@ -863,6 +870,21 @@ class AdaptiveProjectManagerEnv(Environment):
                 p for p in self._productivity_penalties if day < p["until_day"]
             ]
             self._messages.append("Burnout productivity penalty has worn off")
+
+    def _return_employees(self):
+        """
+        Make employees available again once their absence is over.
+
+        An employee with unavailable_until = d is away up to and including
+        day d - 1 and works again on day d, so an "unavailable for N days"
+        event starting on day s costs exactly days s .. s + N - 1. Runs at the
+        end of the step so the observation already shows them as available.
+        """
+        ps = self._project_state
+        for emp in ps.employees:
+            if emp.unavailable_until is not None and ps.day + 1 >= emp.unavailable_until:
+                emp.available = True
+                emp.unavailable_until = None
 
     def _refresh_productivity_modifiers(self):
         """
