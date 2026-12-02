@@ -942,8 +942,8 @@ class AdaptiveProjectManagerEnv(Environment):
         """Check if episode should terminate."""
         ps = self._project_state
 
-        # Check if all tasks are done
-        all_done = all(t.status == "done" for t in ps.tasks)
+        # Check if all tasks are resolved (done, or cancelled as the losing alternative)
+        all_done = all(t.is_resolved for t in ps.tasks)
         if all_done:
             self._done = True
             self._messages.append("All tasks completed!")

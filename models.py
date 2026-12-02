@@ -13,6 +13,10 @@ from pydantic import BaseModel, Field, model_validator
 # State Models
 # ============================================================================
 
+# Task statuses that need no further work: the task was delivered ("done") or
+# dropped ("cancelled", the losing buy-vs-build alternative).
+RESOLVED_TASK_STATUSES = frozenset({"done", "cancelled"})
+
 
 class TaskState(BaseModel):
     """State of a single task in the project."""
@@ -44,6 +48,11 @@ class TaskState(BaseModel):
         default_factory=list, description="IDs of tasks this depends on"
     )
     deadline_day: Optional[int] = Field(default=None, description="Deadline day (if any)")
+
+    @property
+    def is_resolved(self) -> bool:
+        """True if no further work is expected on this task (see RESOLVED_TASK_STATUSES)."""
+        return self.status in RESOLVED_TASK_STATUSES
 
 
 class EmployeeState(BaseModel):
