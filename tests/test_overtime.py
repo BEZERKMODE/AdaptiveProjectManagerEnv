@@ -100,3 +100,19 @@ def test_overtime_boost_does_not_compound_with_penalties():
         assert _emp(env, "emp_4").productivity_modifier == pytest.approx(0.5 * boost)
     env.step(NO_ACTION)
     assert _emp(env, "emp_4").productivity_modifier == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize("overtime_days", [1, 3])
+def test_contractor_keeps_base_productivity_after_overtime(easy_env, overtime_days):
+    contractor_base = AdaptiveProjectManagerEnv.CONTRACTOR_PRODUCTIVITY
+    easy_env.step(ProjectAction(contingency_action="hire_contractor"))
+    assert _emp(easy_env, "contractor_1").productivity_modifier == pytest.approx(contractor_base)
+
+    for _ in range(overtime_days):
+        easy_env.step(OVERTIME)
+
+    for _ in range(2):
+        easy_env.step(NO_ACTION)
+        contractor = _emp(easy_env, "contractor_1")
+        assert contractor.productivity_modifier == pytest.approx(contractor_base)
+        assert contractor.base_productivity == pytest.approx(contractor_base)
