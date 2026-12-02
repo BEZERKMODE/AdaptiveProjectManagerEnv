@@ -69,3 +69,11 @@ def test_project_observation():
     )
     assert obs.day == 5
     assert obs.project_completion == 0.3
+
+
+def test_employee_base_productivity_defaults():
+    assert EmployeeState(id="e").base_productivity == 1.0
+    # Configs that only set productivity_modifier keep it as their base productivity.
+    assert EmployeeState(id="e", productivity_modifier=0.9).base_productivity == 0.9
+    explicit = EmployeeState(id="e", base_productivity=0.8, productivity_modifier=0.96)
+    assert explicit.base_productivity == 0.8

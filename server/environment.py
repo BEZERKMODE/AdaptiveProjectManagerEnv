@@ -173,6 +173,8 @@ class AdaptiveProjectManagerEnv(Environment):
             task_id=task_id_normalized,
         )
 
+        self._refresh_productivity_modifiers()
+
         # Initial message
         self._messages = [
             f"Project '{self._task_config['name']}' started. Day 1 of {self._project_state.total_days}."
@@ -211,12 +213,11 @@ class AdaptiveProjectManagerEnv(Environment):
         # 1. Process scheduled events for this day
         self._process_scheduled_events()
 
-        # 1.5 Overtime only lasts for the day it is requested: clear yesterday's
-        # overtime (and its productivity boost) before today's contingency runs.
-        self._end_overtime()
-
-        # 2. Apply contingency actions
+        # 2. Apply contingency actions. Overtime only lasts for the day it is
+        # requested, so clear yesterday's before today's contingency runs.
+        self._project_state.overtime_active = False
         self._apply_contingency(action.contingency_action)
+        self._refresh_productivity_modifiers()
 
         # 3. Process task reprioritization
         self._process_reprioritization(action.reprioritized_tasks)
@@ -374,7 +375,7 @@ class AdaptiveProjectManagerEnv(Environment):
                     penalty = event["productivity_penalty"]
                     for emp in ps.employees:
                         if any(skill in emp.skills for skill in affected_skills):
-                            emp.productivity_modifier *= penalty
+                            emp.base_productivity *= penalty
                     self._messages.append(event["message"])
 
             # Mark associated risk as triggered
@@ -387,14 +388,9 @@ class AdaptiveProjectManagerEnv(Environment):
         ps = self._project_state
 
         if contingency == "request_overtime":
+            # Overtime increases productivity (see _refresh_productivity_modifiers)
+            # but also burnout and cost
             ps.overtime_active = True
-            # Overtime increases productivity but also burnout
-            for emp in ps.employees:
-                if emp.available:
-                    emp.productivity_modifier = min(
-                        emp.productivity_modifier * self.OVERTIME_PRODUCTIVITY_BOOST,
-                        self.OVERTIME_PRODUCTIVITY_CAP,
-                    )
             self._messages.append(
                 "Overtime requested - productivity +20%, burnout increases faster"
             )
@@ -410,6 +406,7 @@ class AdaptiveProjectManagerEnv(Environment):
                     available=True,
                     workload=0.0,
                     burnout=0.0,
+                    base_productivity=self.CONTRACTOR_PRODUCTIVITY,
                     productivity_modifier=self.CONTRACTOR_PRODUCTIVITY,
                 )
                 ps.employees.append(contractor)
@@ -784,15 +781,22 @@ class AdaptiveProjectManagerEnv(Environment):
 
             emp.burnout = max(0.0, min(1.0, emp.burnout + delta))
 
-    def _end_overtime(self):
-        """Turn overtime off and remove its productivity boost."""
+    def _refresh_productivity_modifiers(self):
+        """
+        Recompute each employee's effective productivity modifier for today.
+
+        The modifier is derived from the stored base productivity rather than
+        accumulated, so the overtime boost is a flat +20% on overtime days and
+        disappears on other days.
+        """
         ps = self._project_state
-        if not ps.overtime_active:
-            return
-        ps.overtime_active = False
         for emp in ps.employees:
-            if emp.productivity_modifier > 1.0:
-                emp.productivity_modifier = 1.0
+            modifier = emp.base_productivity
+            if ps.overtime_active and emp.available:
+                modifier = min(
+                    modifier * self.OVERTIME_PRODUCTIVITY_BOOST, self.OVERTIME_PRODUCTIVITY_CAP
+                )
+            emp.productivity_modifier = modifier
 
     def _update_budget(self):
         """Update budget based on daily burn rate and active employees."""
