@@ -136,6 +136,3 @@ class AdaptiveProjectManagerClient(
             step_count=payload.get("step_count", 0),
         )
 
-
-# Legacy alias
-HustlersEnv = AdaptiveProjectManagerClient

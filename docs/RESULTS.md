@@ -362,7 +362,7 @@ tasks:
 [END] task=easy score=0.85
 ```
 
-**Status:** ✅ Compliant with OpenEnv stdout format requirements
+**Status:** ✅ Matches the structured log format parsed by `scripts/local_verify.py`
 
 ---
 
@@ -408,9 +408,9 @@ tasks:
 
 ## 14. Conclusion
 
-The AdaptiveProjectManagerEnv successfully implements all required OpenEnv specifications:
+The AdaptiveProjectManagerEnv provides the following properties:
 
-| Requirement | Status |
+| Property | Status |
 |-------------|--------|
 | Typed Pydantic models | ✅ |
 | reset(), step(), state() methods | ✅ |

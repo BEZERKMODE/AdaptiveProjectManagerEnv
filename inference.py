@@ -2,8 +2,10 @@
 Inference Script for Adaptive Project Manager Environment
 =========================================================
 
-MANDATORY:
-- Ensure the following variables are defined in your environment configuration:
+Runs an LLM agent (any OpenAI-compatible endpoint) on the easy, medium and
+hard scenarios and prints a structured log of every episode.
+
+Configuration (environment variables or a local .env file):
     API_BASE_URL   The API endpoint for the LLM.
     MODEL_NAME     The model identifier to use for inference.
     HF_TOKEN       Your Hugging Face / API key.

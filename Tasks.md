@@ -294,9 +294,9 @@ Agents must plan several steps ahead rather than maximize immediate reward.
 
 ---
 
-## Alignment with Evaluation Criteria
+## Design Rationale
 
-### Real-World Utility
+### Realism
 
 The tasks mirror realistic software delivery contexts:
 
@@ -304,7 +304,7 @@ The tasks mirror realistic software delivery contexts:
 - startup MVP crunch,
 - enterprise migration crisis.
 
-### Task and Grader Quality
+### Scoring
 
 Each task has:
 
@@ -312,7 +312,7 @@ Each task has:
 - deterministic scoring,
 - a meaningful easy → medium → hard progression.
 
-### RL Suitability
+### Suitability for Reinforcement Learning
 
 Across tasks, the environment includes:
 

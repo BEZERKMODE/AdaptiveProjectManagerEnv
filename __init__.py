@@ -6,16 +6,14 @@
 
 """Adaptive Project Manager Environment."""
 
-from .client import AdaptiveProjectManagerClient, HustlersEnv
+from .client import AdaptiveProjectManagerClient
 from .models import (
     ProjectAction, ProjectObservation, ProjectState,
     TaskState, EmployeeState, RiskState, Assignment,
-    HustlersAction, HustlersObservation,
 )
-from .server.hustlers_env_environment import AdaptiveProjectManagerEnv
+from .server.environment import AdaptiveProjectManagerEnv
 
 __all__ = [
-    # Main exports
     "AdaptiveProjectManagerEnv",
     "AdaptiveProjectManagerClient",
     "ProjectAction",
@@ -25,8 +23,4 @@ __all__ = [
     "EmployeeState",
     "RiskState",
     "Assignment",
-    # Legacy exports
-    "HustlersAction",
-    "HustlersObservation",
-    "HustlersEnv",
 ]

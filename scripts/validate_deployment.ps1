@@ -1,4 +1,4 @@
-# prevalidation.ps1 — Adaptive Project Manager Deployment Checks
+# validate_deployment.ps1 — Adaptive Project Manager deployment checks
 #
 # Checks that your HF Space is live, Docker image builds, and openenv validate passes.
 #
@@ -7,15 +7,15 @@
 #   - Python with openenv-core installed: pip install openenv-core
 #
 # Run:
-#   .\prevalidation.ps1 -PingUrl "https://virustechhacks-adaptive-project-management.hf.space" [-RepoDir "."]
+#   .\scripts\validate_deployment.ps1 -PingUrl "https://virustechhacks-adaptive-project-management.hf.space" [-RepoDir "."]
 #
 # Parameters:
 #   PingUrl    Your HuggingFace Space URL
 #   RepoDir    Path to your repo (default: current directory)
 #
 # Examples:
-#   .\prevalidation.ps1 -PingUrl "https://virustechhacks-adaptive-project-management.hf.space"
-#   .\prevalidation.ps1 -PingUrl "https://virustechhacks-adaptive-project-management.hf.space" -RepoDir "C:\path\to\repo"
+#   .\scripts\validate_deployment.ps1 -PingUrl "https://virustechhacks-adaptive-project-management.hf.space"
+#   .\scripts\validate_deployment.ps1 -PingUrl "https://virustechhacks-adaptive-project-management.hf.space" -RepoDir "C:\path\to\repo"
 
 param(
     [Parameter(Mandatory=$true, HelpMessage="Your HuggingFace Space URL")]

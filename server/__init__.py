@@ -6,6 +6,6 @@
 
 """Adaptive Project Manager environment server components."""
 
-from .hustlers_env_environment import AdaptiveProjectManagerEnv, HustlersEnvironment
+from .environment import AdaptiveProjectManagerEnv
 
-__all__ = ["AdaptiveProjectManagerEnv", "HustlersEnvironment"]
+__all__ = ["AdaptiveProjectManagerEnv"]

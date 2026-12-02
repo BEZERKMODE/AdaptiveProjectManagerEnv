@@ -19,7 +19,7 @@ from models import (
     ProjectAction, ProjectObservation, Assignment,
     TaskState, EmployeeState, RiskState, ProjectState,
 )
-from server.hustlers_env_environment import AdaptiveProjectManagerEnv
+from server.environment import AdaptiveProjectManagerEnv
 from graders import grade_easy, grade_medium, grade_hard, compute_final_score
 from tasks import get_easy_task, get_medium_task, get_hard_task
 

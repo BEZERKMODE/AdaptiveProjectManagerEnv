@@ -23,7 +23,7 @@ except ImportError:
     USE_LLM = False
     print("OpenAI not installed - using heuristic only")
 
-from server.hustlers_env_environment import AdaptiveProjectManagerEnv
+from server.environment import AdaptiveProjectManagerEnv
 from models import ProjectAction, Assignment
 
 

@@ -42,11 +42,11 @@ from fastapi.responses import HTMLResponse
 
 try:
     from ..models import ProjectAction, ProjectObservation
-    from .hustlers_env_environment import AdaptiveProjectManagerEnv
+    from .environment import AdaptiveProjectManagerEnv
     from .custom_gradio_ui import build_gradio_ui
 except ImportError:
     from models import ProjectAction, ProjectObservation
-    from server.hustlers_env_environment import AdaptiveProjectManagerEnv
+    from server.environment import AdaptiveProjectManagerEnv
     from server.custom_gradio_ui import build_gradio_ui
 
 
@@ -89,7 +89,7 @@ def main(host: str = "0.0.0.0", port: int = 8000):
     This function enables running the server without Docker:
         uv run --project . server
         uv run --project . server --port 8001
-        python -m hustlers_env.server.app
+        python -m server.app
 
     Args:
         host: Host address to bind to (default: "0.0.0.0")
@@ -97,7 +97,7 @@ def main(host: str = "0.0.0.0", port: int = 8000):
 
     For production deployments, consider using uvicorn directly with
     multiple workers:
-        uvicorn hustlers_env.server.app:app --workers 4
+        uvicorn server.app:app --workers 4
     """
     import uvicorn
 
@@ -115,4 +115,4 @@ if __name__ == "__main__":
     if args.port != 8000:
         main(port=args.port)
     else:
-        main()  # This line satisfies openenv validator which looks for "main()" string
+        main()  # `openenv validate` expects a literal main() call here

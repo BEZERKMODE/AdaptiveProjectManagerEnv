@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# prevalidation.sh — Adaptive Project Manager Deployment Checks
+# validate_deployment.sh — Adaptive Project Manager deployment checks
 #
 # Checks that your HF Space is live, Docker image builds, and openenv validate passes.
 #
@@ -10,15 +10,15 @@
 #   - curl (usually pre-installed)
 #
 # Run:
-#   ./prevalidation.sh <ping_url> [repo_dir]
+#   scripts/validate_deployment.sh <ping_url> [repo_dir]   (run from the repo root)
 #
 # Arguments:
 #   ping_url   Your HuggingFace Space URL (e.g. https://huggingface.co/spaces/virustechhacks/adaptive-project-management)
 #   repo_dir   Path to your repo (default: current directory)
 #
 # Examples:
-#   ./prevalidation.sh https://virustechhacks-adaptive-project-management.hf.space
-#   ./prevalidation.sh https://virustechhacks-adaptive-project-management.hf.space ./hustlers_env
+#   scripts/validate_deployment.sh https://virustechhacks-adaptive-project-management.hf.space
+#   scripts/validate_deployment.sh https://virustechhacks-adaptive-project-management.hf.space /path/to/repo
 #
 
 set -uo pipefail

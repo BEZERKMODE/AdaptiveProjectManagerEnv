@@ -22,7 +22,6 @@ try:
     from ..models import (
         ProjectAction, ProjectObservation, ProjectState,
         TaskState, EmployeeState, RiskState, Assignment,
-        HustlersAction, HustlersObservation,
     )
     from ..tasks import TASK_REGISTRY
     from ..graders import GRADER_REGISTRY
@@ -30,7 +29,6 @@ except ImportError:
     from models import (
         ProjectAction, ProjectObservation, ProjectState,
         TaskState, EmployeeState, RiskState, Assignment,
-        HustlersAction, HustlersObservation,
     )
     from tasks import TASK_REGISTRY
     from graders import GRADER_REGISTRY
@@ -400,7 +398,7 @@ class AdaptiveProjectManagerEnv(Environment):
                 self._messages.append("Low priority work deferred to focus on critical tasks")
                 
         elif contingency == "request_emergency_funding":
-            # Massive budget influx, but permanently damages stakeholder satisfaction
+            # Large budget injection at a permanent cost to stakeholder satisfaction
             ps.budget_total += 20000.0
             ps.stakeholder_satisfaction = max(0.0, ps.stakeholder_satisfaction - 0.15)
             self._messages.append("Emergency funding requested - Budget +$20k, but Stakeholders are unhappy!")
@@ -919,6 +917,3 @@ class AdaptiveProjectManagerEnv(Environment):
             )
             return
 
-
-# Legacy alias for backward compatibility
-HustlersEnvironment = AdaptiveProjectManagerEnv

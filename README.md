@@ -24,9 +24,15 @@ tags:
 [![License](https://img.shields.io/badge/License-BSD--3-green.svg)](LICENSE)
 [![HF Space](https://img.shields.io/badge/HuggingFace-Live-yellow)](https://huggingface.co/spaces/virustechhacks/adaptive-project-management)
 
-[Quick Start](#quick-start) · [How It Works](#how-it-works) · [Tasks](#tasks) · [Reward System](#reward-system) · [API Reference](#api-reference) · [Documentation](#documentation-map)
+[Quick Start](#quick-start) · [How It Works](#how-it-works) · [Tasks](#tasks) · [Reward System](#reward-system) · [API Reference](#api-reference) · [Research Questions](#research-questions) · [Citation](#citation)
 
 </div>
+
+---
+
+## Abstract
+
+We present the Adaptive Project Manager Environment, a reinforcement learning benchmark that casts software project management as a sequential decision problem under uncertainty. At each step an agent allocates a team to a dependency graph of tasks while facing skill mismatches, effort-estimation error, coordination overhead, cumulative burnout, technical debt and scheduled disruptions such as illness, scope change and production incidents. Episodes are scored by a multi-objective grader that combines delivery, deadline adherence, budget, team health and stakeholder satisfaction. Three scenarios of increasing difficulty separate simple heuristics from long-horizon planning: a heuristic policy that performs well on the easy scenario degrades sharply on the hard one, and an LLM agent (Qwen 2.5-72B) reaches 0.30 on the hard scenario, leaving substantial headroom for learned policies.
 
 ---
 
@@ -113,7 +119,7 @@ Three difficulty levels, each modeling a real software delivery scenario. Diffic
 | LLM Agent (Qwen 2.5-72B) | **0.91** | **0.65** | **0.30** |
 | Strong Agent Target | 0.95+ | 0.75–0.85 | 0.55–0.70 |
 
-The hard task baseline of **0.30** demonstrates the massive complexity of overlapping crises, technical debt, and delayed consequences. The gap between current frontier models (~0.30) and the theoretical ceiling provides a huge optimization curve for RL and Agentic solvers.
+On the hard scenario the LLM agent scores **0.30**, close to the heuristic range. Overlapping disruptions, technical debt and delayed burnout effects reward planning ahead, which neither a reactive heuristic nor a zero-shot LLM agent does reliably. The gap to the strong-agent target is the headroom this benchmark is designed to measure.
 
 > Full task specifications: [Tasks.md](Tasks.md)
 
@@ -151,6 +157,17 @@ productivity = Σ(skill_scores) × 1 / (1 + 0.15 × (n_assigned − 1))
 
 This forces a planning decision: concentrate people on one blocker, or distribute them across multiple tasks?
 
+### Additional Mechanics
+
+| Mechanic | Behaviour |
+|----------|-----------|
+| Ramp-up cost | An employee works at 50% productivity on their first day on a new task (context switching). |
+| Effort uncertainty | When a task starts, its true effort is revealed as 0.8×–1.4× the estimate, drawn from the scenario's seeded RNG. |
+| Technical debt (medium, hard) | A task finished by one person with no skill match, or with only a partial match while overtime is active, spawns a bug-fix task 2–4 days later. |
+| Pair-programming immunity | Tasks completed by two or more people never spawn technical-debt bugs, offsetting the coordination overhead. |
+| Buy vs. build (hard) | Two mutually exclusive tasks offer alternative paths; completing one cancels the other and rewires downstream dependencies. |
+| Early termination | Episodes end early on budget exhaustion, full-team burnout collapse (all available employees ≥ 0.9) or deadlock. |
+
 ### Scheduled Events
 
 Medium and hard tasks include deterministic disruptions at specific days:
@@ -177,6 +194,7 @@ Beyond task assignments, the agent can take strategic actions with long-term con
 | `request_overtime` | +20% productivity | Increases burnout faster |
 | `hire_contractor` | Adds versatile employee | Depletes budget |
 | `defer_low_priority_work` | Blocks low-priority tasks | May lower stakeholder satisfaction |
+| `request_emergency_funding` | Adds $20,000 to the budget | Stakeholder satisfaction −0.15 |
 
 These are high-impact choices. Using overtime early may prevent a delay, but the accumulated burnout can trigger cascade failures later. Hiring a contractor saves time but consumes budget that affects the final score.
 
@@ -189,21 +207,23 @@ The reward has two components: **dense step rewards** that shape daily behavior,
 ### Step Reward
 
 ```
-R = 5·Ccrit + 2·Cnorm + 1.5·Dblocked + 0.5·Umatch − 0.25 − 3·Overdue − Pburnout − Preassign
+R_raw = 5·Ccrit + 2·Cnorm + 1·Unblocked + 1.5·Downstream + 0.5·Umatch − 0.25 − 3·Overdue − Pburnout − 0.5·Reassign
+R     = clip(R_raw / 10, −1, 1)
 ```
 
 | Component | Value | Purpose |
 |-----------|-------|---------|
 | Complete critical task | +5.0 | Prioritize the critical path |
 | Complete normal task | +2.0 | Reward general progress |
-| Clear a blocker (critical path bonus) | +1.5 × downstream count | Teach: unblock dependencies first |
+| Unblock a task | +1.0 per task | Reward clearing dependencies |
+| Critical-path bonus | +1.5 × downstream task count | Unblock deep dependencies first |
 | Skill-matched assignment | +0.5 | Reward good resource allocation |
 | Time cost per day | −0.25 | Discourage stalling |
-| Overdue critical task | −3.0 | Penalize missed deadlines |
-| Burnout penalty | −(avg − 0.7) × 4 | Protect team sustainability |
-| Unnecessary reassignment | −0.5 | Discourage thrashing |
+| Unfinished critical task late in the project | −3.0 each, after 80% of the timeline | Penalize missed deadlines |
+| Burnout penalty | −(avg − 0.6) × 2 when average burnout > 0.6 | Protect team sustainability |
+| Reassignment away from an unfinished task | −0.5 | Discourage thrashing |
 
-**Anti-exploit measures:** The reward explicitly penalizes task-switching loops (+0.5 assignment reward is small enough that the −0.5 reassignment penalty makes farming impossible), idle employees when work exists (−2.0), and repeated useless assignments (−2.0).
+The values above are the constants in `server/environment.py`. Known loopholes in the current shaping are listed under [Limitations](#limitations).
 
 ### Terminal Score (Grader)
 
@@ -233,7 +253,8 @@ class ProjectAction(BaseModel):
         "none",
         "request_overtime",
         "hire_contractor",
-        "defer_low_priority_work"
+        "defer_low_priority_work",
+        "request_emergency_funding"
     ]
 
 class Assignment(BaseModel):
@@ -266,7 +287,7 @@ class ProjectObservation(BaseModel):
 class TaskState(BaseModel):
     id: str
     priority: Literal["low", "medium", "high", "critical"]
-    status: Literal["todo", "in_progress", "blocked", "done"]
+    status: Literal["todo", "in_progress", "blocked", "done", "cancelled"]
     required_skill: str
     remaining_effort: float       # Continuous: tracks long-running work
     dependencies: List[str]
@@ -322,7 +343,7 @@ MODEL_NAME=Qwen/Qwen2.5-72B-Instruct
 ### Run Locally (No Docker)
 
 ```python
-from server.hustlers_env_environment import AdaptiveProjectManagerEnv
+from server.environment import AdaptiveProjectManagerEnv
 from models import ProjectAction, Assignment
 
 env = AdaptiveProjectManagerEnv()
@@ -355,13 +376,12 @@ openenv push --repo-id your-username/adaptive-project-manager
 ## Testing
 
 ```bash
-uv run python -m pytest test_main.py -v          # Unit tests
-uv run python test_enhancements.py               # Feature tests
+uv run python -m pytest debug_scripts/test_main.py -v
 ```
 
 All graders verified for bound compliance: scores always in [0.0, 1.0]. Deterministic seeds ensure reproducible results across runs.
 
-> Full test results and performance data: [RESULTS.md](RESULTS.md)
+> Full test results and performance data: [docs/RESULTS.md](docs/RESULTS.md)
 
 ---
 
@@ -376,7 +396,7 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 ├── Dockerfile                       # Container definition
 ├── server/
 │   ├── app.py                       # FastAPI application
-│   ├── hustlers_env_environment.py  # Core environment logic (27KB)
+│   ├── environment.py               # Core simulation (transition, reward, termination)
 │   └── custom_gradio_ui.py          # Interactive dashboard
 ├── tasks/
 │   ├── easy.py                      # Web Launch scenario (seed 42)
@@ -387,25 +407,26 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
     ├── easy_grader.py               # Easy task grader
     ├── medium_grader.py             # Medium task grader (event-aware)
     └── hard_grader.py               # Hard task grader (crisis-aware)
+├── scripts/
+│   ├── local_verify.py              # Checks scenario configs and inference log format
+│   └── validate_deployment.sh/.ps1  # Checks the HF Space, Docker build and `openenv validate`
+└── docs/
+    └── RESULTS.md                   # Test results and episode traces
 ```
 
 ---
 
-## OpenEnv Spec Compliance
+## OpenEnv Interface
 
-| Requirement | Status | Evidence |
-|-------------|--------|----------|
-| `openenv validate` passes | Pass | Typed Pydantic models, correct YAML |
-| `reset()` returns clean initial state | Pass | Deterministic per-task seeds |
-| `step()` returns (observation, reward, done) | Pass | Structured response per spec |
-| `state()` returns current state | Pass | Full ProjectState serialization |
-| 3+ tasks with graders | Pass | easy, medium, hard with [0.0, 1.0] scores |
-| Scores deterministic and reproducible | Pass | Fixed seeds, explicit transition equations |
-| Baseline `inference.py` reproduces | Pass | Scores: 0.96, 0.66, 0.52 |
-| Dockerfile builds and runs | Pass | `docker build && docker run` verified |
-| HF Space deploys and responds | Pass | [Live Space](https://huggingface.co/spaces/virustechhacks/adaptive-project-management) |
-| Runtime < 20 min | Pass | Inference completes in < 5 min |
-| Uses OpenAI client | Pass | Reads `API_BASE_URL`, `MODEL_NAME`, `HF_TOKEN` |
+The environment implements the standard OpenEnv server interface, so any OpenEnv client or training loop can drive it.
+
+| Endpoint / method | Behaviour |
+|-------------------|-----------|
+| `reset(task_id)` | Returns the initial observation for `easy`, `medium` or `hard`; each scenario has a fixed seed |
+| `step(action)` | Advances one project day and returns observation, reward and `done`; the final observation carries `final_score` |
+| `state()` | Returns the episode id and step count |
+| HTTP / WebSocket | Served by FastAPI (`server/app.py`) and packaged with the provided Dockerfile |
+| Hosted instance | [Hugging Face Space](https://huggingface.co/spaces/virustechhacks/adaptive-project-management) |
 
 ---
 
@@ -418,13 +439,48 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 | [Reward_Design.md](Reward_Design.md) | Complete reward function derivation, weight rationale, anti-exploit defenses, discount factor analysis |
 | [State_Actions.md](State_Actions.md) | Observation and action space design, long-running task model, productivity formula, contingency action semantics |
 | [Tasks.md](Tasks.md) | Full task specifications, team compositions, dependency graphs, scheduled events, expected performance ranges |
-| [RESULTS.md](RESULTS.md) | Unit test results, episode traces, grader verification, performance benchmarks, reward distribution analysis |
+| [docs/RESULTS.md](docs/RESULTS.md) | Unit test results, episode traces, grader verification, performance benchmarks, reward distribution analysis |
+
+---
+
+## Research Questions
+
+The environment is designed to support questions such as:
+
+1. **Long-horizon credit assignment.** Can an agent learn that overtime on day 3 causes a productivity collapse on day 15, when the reward for the extra throughput arrives immediately?
+2. **Planning under disruption.** How well do policies recover when key staff become unavailable or scope grows mid-project, and does anticipating scheduled risk help?
+3. **Multi-objective trade-offs.** How do agents balance delivery, budget, team health and stakeholder satisfaction, and do they over-optimize any single component of the grader?
+4. **LLM agents versus learned policies.** Where do zero-shot language-model agents fall short of policies trained with reinforcement learning, and does structured state (dependency graphs, critical path) narrow the gap?
+5. **Reward-shaping robustness.** Do dense step rewards align with the terminal score, or can agents exploit the shaping?
+
+---
+
+## Limitations
+
+- **Fixed scenarios.** Three hand-authored scenarios with fixed seeds; the `seed` argument to `reset` is currently ignored, so generalization to unseen projects is not yet measured.
+- **Deterministic disruptions.** Risks carry a probability field but always fire on their scheduled day.
+- **Reward-shaping loopholes.** Duplicate assignments in a single action each earn the skill-match bonus, reprioritization to critical is unbounded, and emergency funding can be requested repeatedly. Fixes will ship as a versioned scoring update so that results remain comparable.
+- **Baselines.** The LLM baseline uses a single model and prompt; heuristic and random ranges are approximate.
+
+---
+
+## Citation
+
+If you use this environment in your research, please cite:
+
+```bibtex
+@software{adaptive_project_manager_env,
+  title  = {Adaptive Project Manager Environment: A Reinforcement Learning Benchmark for Software Project Management under Uncertainty},
+  author = {{VirusHacks}},
+  year   = {2026},
+  url    = {https://github.com/VirusHacks/AdaptiveProjectManagerEnv}
+}
+```
 
 ---
 
 <div align="center">
 
-
-[Problem](Problem.md) · [Architecture](Architecture.md) · [Rewards](Reward_Design.md) · [Tasks](Tasks.md) · [Results](/docs/RESULTS.md)
+[Problem](Problem.md) · [Architecture](Architecture.md) · [Rewards](Reward_Design.md) · [Tasks](Tasks.md) · [Results](docs/RESULTS.md)
 
 </div>

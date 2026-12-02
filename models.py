@@ -131,18 +131,3 @@ class ProjectObservation(Observation):
     critical_path_progress: float = Field(default=0.0, description="Critical path completion (0-1)")
     # Final score field - populated when episode ends (workaround for OpenEnv metadata serialization)
     final_score: Optional[float] = Field(default=None, description="Final graded score (0-1) when episode ends")
-    
-
-# ============================================================================
-# Legacy compatibility (keep old classes for any existing code)
-# ============================================================================
-
-class HustlersAction(Action):
-    """Action for the Hustlers Env environment - just a message to echo."""
-    message: str = Field(..., description="Message to echo back")
-
-
-class HustlersObservation(Observation):
-    """Observation from the Hustlers Env environment - the echoed message."""
-    echoed_message: str = Field(default="", description="The echoed message")
-    message_length: int = Field(default=0, description="Length of the echoed message")
