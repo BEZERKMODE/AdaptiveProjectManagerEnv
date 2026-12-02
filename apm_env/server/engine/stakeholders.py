@@ -17,14 +17,14 @@ class StakeholdersMixin(EngineState):
         judged on all in-scope tasks the same way. Cancelled alternatives are
         out of scope; deferred tasks count as undelivered.
         """
-        scope = [t for t in self._project_state.tasks if t.in_scope]
+        scope = [t for t in self._project.tasks if t.in_scope]
         tracked = [t for t in scope if t.original_is_critical_path] or scope
         total = sum(t.original_effort for t in tracked)
         if total <= 0:
             return 1.0
         return sum(t.original_effort for t in tracked if t.status == "done") / total
 
-    def _update_stakeholder_satisfaction(self):
+    def _update_stakeholder_satisfaction(self) -> None:
         """
         Move stakeholder satisfaction with progress against the schedule.
 
@@ -33,7 +33,7 @@ class StakeholdersMixin(EngineState):
         satisfaction rises by 0.02 (up to 1.0); behind it, it falls by 0.1 x
         the gap.
         """
-        ps = self._project_state
+        ps = self._project
         expected_progress = ps.day / ps.total_days
         actual_progress = self._stakeholder_progress()
 

@@ -57,7 +57,7 @@ class AdaptiveProjectManagerEnv(
     RewardsMixin,
     StakeholdersMixin,
     TerminationMixin,
-    Environment,
+    Environment[ProjectAction, ProjectObservation, State],
 ):
     """
     Adaptive Project Manager Environment.
@@ -161,13 +161,15 @@ class AdaptiveProjectManagerEnv(
         "reassignment",
     )
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the environment."""
         self._state = State(episode_id=str(uuid4()), step_count=0)
         self._project_state: Optional[ProjectState] = None
         self._task_config: Dict[str, Any] = {}
-        self._effort_rng: Optional[random.Random] = None
-        self._tech_debt_rng: Optional[random.Random] = None
+        # One random stream per mechanic; reset() seeds them from the scenario,
+        # so these placeholders are never drawn from (step() needs a reset()).
+        self._effort_rng: random.Random = random.Random()
+        self._tech_debt_rng: random.Random = random.Random()
         self._previous_assignments: Dict[str, str] = {}  # employee_id -> task_id
         self._messages: List[str] = []
         self._cumulative_reward: float = 0.0
@@ -211,7 +213,7 @@ class AdaptiveProjectManagerEnv(
         seed: Optional[int] = None,
         episode_id: Optional[str] = None,
         task_id: str = "easy",
-        **kwargs,
+        **kwargs: Any,
     ) -> ProjectObservation:
         """
         Reset the environment with a specific task.
@@ -303,7 +305,9 @@ class AdaptiveProjectManagerEnv(
 
         return self._create_observation()
 
-    def step(self, action: ProjectAction) -> ProjectObservation:
+    # Narrower than Environment.step(action, timeout_s=None, **kwargs) on purpose:
+    # OpenEnv's server passes step() only the keyword arguments it declares.
+    def step(self, action: ProjectAction) -> ProjectObservation:  # type: ignore[override]
         """
         Execute one step (one project day).
 

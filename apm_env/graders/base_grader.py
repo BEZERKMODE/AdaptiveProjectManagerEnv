@@ -11,7 +11,7 @@ Final score formula:
     )
 """
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Dict, Optional
 
 if TYPE_CHECKING:
     from ..models import ProjectState
@@ -70,7 +70,9 @@ def _compute_completion_score(state: "ProjectState") -> float:
     if not state.tasks:
         return 0.0
 
-    priority_weights = {
+    # Keyed by Optional[str]: original_priority is typed Optional (filled in by
+    # TaskState's validator), and .get(None) just falls back to 1.0.
+    priority_weights: Dict[Optional[str], float] = {
         "critical": 4.0,
         "high": 3.0,
         "medium": 2.0,

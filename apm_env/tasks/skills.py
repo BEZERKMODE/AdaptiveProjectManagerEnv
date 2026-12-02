@@ -11,7 +11,7 @@ symmetric). A skill that isn't listed, e.g. one a custom scenario introduces,
 only matches exactly.
 """
 
-from typing import Dict, FrozenSet, Iterable, Tuple
+from typing import Dict, FrozenSet, Iterable, Set, Tuple
 
 # Match scores: the share of a full working day an employee contributes
 # before productivity modifiers (burnout, ramp-up, overtime, ...).
@@ -57,7 +57,7 @@ KNOWN_SKILLS: FrozenSet[str] = frozenset(
 
 
 def _build_related(pairs: Iterable[Tuple[str, str]]) -> Dict[str, FrozenSet[str]]:
-    related: Dict[str, set] = {skill: set() for skill in KNOWN_SKILLS}
+    related: Dict[str, Set[str]] = {skill: set() for skill in KNOWN_SKILLS}
     for a, b in pairs:
         related.setdefault(a, set()).add(b)
         related.setdefault(b, set()).add(a)

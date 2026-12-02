@@ -1,9 +1,9 @@
 """Adaptive Project Manager Environment Client."""
 
-from typing import Dict
+from typing import Any, Dict
 
-from openenv.core import EnvClient
 from openenv.core.client_types import StepResult
+from openenv.core.env_client import EnvClient
 from openenv.core.env_server.types import State
 
 from .models import ProjectAction, ProjectObservation
@@ -38,7 +38,7 @@ class AdaptiveProjectManagerClient(EnvClient[ProjectAction, ProjectObservation, 
         ...     client.close()
     """
 
-    def _step_payload(self, action: ProjectAction) -> Dict:
+    def _step_payload(self, action: ProjectAction) -> Dict[str, Any]:
         """
         Convert ProjectAction to JSON payload for step message.
 
@@ -52,7 +52,7 @@ class AdaptiveProjectManagerClient(EnvClient[ProjectAction, ProjectObservation, 
         # This includes the metadata field from the Action base class
         return action.model_dump()
 
-    def _parse_result(self, payload: Dict) -> StepResult[ProjectObservation]:
+    def _parse_result(self, payload: Dict[str, Any]) -> StepResult[ProjectObservation]:
         """
         Parse server response into StepResult[ProjectObservation].
 
@@ -80,7 +80,7 @@ class AdaptiveProjectManagerClient(EnvClient[ProjectAction, ProjectObservation, 
             done=payload.get("done", False),
         )
 
-    def _parse_state(self, payload: Dict) -> State:
+    def _parse_state(self, payload: Dict[str, Any]) -> State:
         """
         Parse server response into State object.
 

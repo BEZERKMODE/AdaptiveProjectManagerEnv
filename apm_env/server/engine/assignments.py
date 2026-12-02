@@ -9,7 +9,7 @@ from .base import EngineState
 class AssignmentsMixin(EngineState):
     """The agent's assignment and reprioritization decisions."""
 
-    def _process_reprioritization(self, task_ids: List[str]):
+    def _process_reprioritization(self, task_ids: List[str]) -> None:
         """
         Escalate tasks to critical priority (and onto the critical path).
 
@@ -20,7 +20,7 @@ class AssignmentsMixin(EngineState):
         escalated; already-critical tasks and repeats are no-ops and don't use
         up the limit. Rejections are reported in the observation message.
         """
-        ps = self._project_state
+        ps = self._project
         escalated: List[str] = []
         rejections: List[str] = []
 
@@ -70,7 +70,7 @@ class AssignmentsMixin(EngineState):
             and if an employee is listed on several tasks the last accepted
             one wins.
         """
-        ps = self._project_state
+        ps = self._project
         rejections: List[str] = []
         accepted: Dict[str, str] = {}
 

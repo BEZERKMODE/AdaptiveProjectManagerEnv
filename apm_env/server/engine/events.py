@@ -24,7 +24,7 @@ def _message(event: Dict[str, Any], default: str) -> str:
 
 def _employee_unavailable(env: "EventsMixin", event: Dict[str, Any]) -> None:
     """Take an employee off work for event["duration"] days, starting today."""
-    ps = env._project_state
+    ps = env._project
     emp_id = event["employee_id"]
     duration = event["duration"]
     emp = env._employees_by_id().get(emp_id)
@@ -63,7 +63,7 @@ def _task_effort_increase(env: "EventsMixin", event: Dict[str, Any]) -> None:
 
 def _add_task(env: "EventsMixin", event: Dict[str, Any]) -> None:
     """Add event["task"] (a TaskState or its dict) to the project."""
-    ps = env._project_state
+    ps = env._project
     new_task_data = event["task"]
     new_task = TaskState(**new_task_data) if isinstance(new_task_data, dict) else new_task_data
     # A buy-vs-build alternative cancelled before this task arrived was already
@@ -86,7 +86,7 @@ def _burnout_check(env: "EventsMixin", event: Dict[str, Any]) -> None:
     _refresh_productivity_modifiers). duration defaults to
     BURNOUT_CHECK_DEFAULT_DURATION.
     """
-    ps = env._project_state
+    ps = env._project
     avg_burnout = sum(e.burnout for e in ps.employees) / len(ps.employees) if ps.employees else 0
     if avg_burnout <= event["threshold"]:
         return
@@ -121,7 +121,7 @@ EVENT_HANDLERS: Dict[str, EventHandler] = {
 class EventsMixin(EngineState):
     """Scheduled scenario events and employee availability."""
 
-    def _process_scheduled_events(self):
+    def _process_scheduled_events(self) -> None:
         """
         Process any scheduled events for the current day, in scenario order.
 
@@ -129,7 +129,7 @@ class EventsMixin(EngineState):
             ValueError: If an event has a type with no handler in
                 EVENT_HANDLERS (validate_scenario rejects these at reset).
         """
-        ps = self._project_state
+        ps = self._project
         events = self._task_config.get("scheduled_events", [])
 
         for event in events:
@@ -150,7 +150,7 @@ class EventsMixin(EngineState):
                 if risk.trigger_day == ps.day and not risk.triggered:
                     risk.triggered = True
 
-    def _return_employees(self):
+    def _return_employees(self) -> None:
         """
         Make employees available again once their absence is over.
 
@@ -159,7 +159,7 @@ class EventsMixin(EngineState):
         event starting on day s costs exactly days s .. s + N - 1. Runs at the
         end of the step so the observation already shows them as available.
         """
-        ps = self._project_state
+        ps = self._project
         for emp in ps.employees:
             if emp.unavailable_until is not None and ps.day + 1 >= emp.unavailable_until:
                 emp.available = True

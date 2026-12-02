@@ -18,7 +18,7 @@ class TaskStatusMixin(EngineState):
         has passed once day d has been worked (ps.day > d). Tasks without a
         deadline that aren't on the critical path are never overdue.
         """
-        ps = self._project_state
+        ps = self._project
         deadline = task.deadline_day
         if deadline is None and task.is_critical_path:
             deadline = ps.total_days
@@ -53,7 +53,7 @@ class TaskStatusMixin(EngineState):
         """
         unblocked = []
         tasks_by_id = self._tasks_by_id()
-        for task in self._project_state.tasks:
+        for task in self._project.tasks:
             if task.status not in ("todo", "blocked"):
                 continue
             is_blocked = self._has_unmet_dependencies(task, tasks_by_id)

@@ -2,7 +2,7 @@
 
 import hashlib
 import random
-from typing import Any, Dict, Iterable, List, Optional, TypeVar
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple, TypeVar
 
 from ...models import EmployeeState, ProjectState, TaskState
 
@@ -44,14 +44,14 @@ class EngineState:
     SimConfig fields, tasks/sim_config.py) the mixins read through ``self``,
     so a constant overridden on the class or an instance (as a scenario's
     sim_config does) applies everywhere. The annotations here only document the
-    shared state; they assign nothing.
+    shared state and let the type checker see it; they assign nothing.
     """
 
     _project_state: Optional[ProjectState]
     _task_config: Dict[str, Any]
-    # Random streams, one per mechanic (see stream_rng)
-    _effort_rng: Optional[random.Random]  # Effort uncertainty when a task starts
-    _tech_debt_rng: Optional[random.Random]  # Delay before a tech-debt bug appears
+    # Random streams, one per mechanic (see stream_rng); reset() seeds them
+    _effort_rng: random.Random  # Effort uncertainty when a task starts
+    _tech_debt_rng: random.Random  # Delay before a tech-debt bug appears
     _messages: List[str]
     _cumulative_reward: float
     _done: bool
@@ -60,10 +60,67 @@ class EngineState:
     # Temporary productivity penalties: {"employee_id", "factor", "until_day"}
     _productivity_penalties: List[Dict[str, Any]]
 
+    # Tuning constants (SimConfig fields), set on AdaptiveProjectManagerEnv
+    BURNOUT_WORK_RATE: float
+    BURNOUT_RECOVERY_RATE: float
+    BURNOUT_OVERTIME_RATE: float
+    BURNOUT_PRODUCTIVITY_THRESHOLD: float
+    BURNOUT_PRODUCTIVITY_PENALTY: float
+    BURNOUT_COLLAPSE_THRESHOLD: float
+    COORDINATION_OVERHEAD: float
+    OVERTIME_PRODUCTIVITY_BOOST: float
+    OVERTIME_PRODUCTIVITY_CAP: float
+    CONTRACTOR_PRODUCTIVITY: float
+    RAMP_UP_PENALTY: float
+    EFFORT_UNCERTAINTY_MIN: float
+    EFFORT_UNCERTAINTY_MAX: float
+    REWARD_CRITICAL_TASK: float
+    REWARD_NORMAL_TASK: float
+    REWARD_UNBLOCK: float
+    REWARD_CRITICAL_PATH_BONUS: float
+    REWARD_SKILL_MATCH: float
+    PENALTY_TIME_COST: float
+    PENALTY_OVERDUE_CRITICAL: float
+    PENALTY_BURNOUT_THRESHOLD: float
+    PENALTY_BURNOUT_MULTIPLIER: float
+    PENALTY_REASSIGNMENT: float
+    REWARD_NORMALIZE_FACTOR: float
+    TECH_DEBT_QUALITY_THRESHOLD: float
+    TECH_DEBT_OVERTIME_PENALTY: float
+    TECH_DEBT_BUG_EFFORT_RATIO: float
+    TECH_DEBT_MIN_DELAY: int
+    TECH_DEBT_MAX_DELAY: int
+    EMERGENCY_FUNDING_AMOUNT: float
+    EMERGENCY_FUNDING_SATISFACTION_COST: float
+    MAX_REPRIORITIZATIONS: int
+    BURNOUT_CHECK_DEFAULT_DURATION: int
+    # Other constants
+    CONTRACTOR_SKILLS: Tuple[str, ...]
+    REWARD_COMPONENTS: Tuple[str, ...]
+
+    if TYPE_CHECKING:
+        # Defined by TaskStatusMixin and called from other mixins. Declared
+        # for the type checker only, so nothing here shadows the real methods.
+        def _is_overdue(self, task: TaskState) -> bool: ...
+
+        def _has_unmet_dependencies(
+            self, task: TaskState, tasks_by_id: Optional[Dict[str, TaskState]] = None
+        ) -> bool: ...
+
+        def _sync_blocked_statuses(self) -> List[str]: ...
+
+    @property
+    def _project(self) -> ProjectState:
+        """The current episode's project state; the engine only runs after reset()."""
+        project = self._project_state
+        if project is None:
+            raise RuntimeError("Environment not initialized. Call reset() first.")
+        return project
+
     def _tasks_by_id(self) -> Dict[str, TaskState]:
         """Index of the current tasks by id (see index_by_id)."""
-        return index_by_id(self._project_state.tasks)
+        return index_by_id(self._project.tasks)
 
     def _employees_by_id(self) -> Dict[str, EmployeeState]:
         """Index of the current employees by id (see index_by_id)."""
-        return index_by_id(self._project_state.employees)
+        return index_by_id(self._project.employees)

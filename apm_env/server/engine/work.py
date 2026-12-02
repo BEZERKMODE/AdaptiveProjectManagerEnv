@@ -12,7 +12,7 @@ class WorkMixin(EngineState):
 
     def _check_task_quality(
         self, task: TaskState, employees_by_id: Optional[Dict[str, EmployeeState]] = None
-    ):
+    ) -> None:
         """
         Check if a completed task was rushed or done with poor skill match.
         If so, schedule a bug task to spawn later via technical debt.
@@ -20,7 +20,7 @@ class WorkMixin(EngineState):
 
         Callers can pass a prebuilt employees_by_id index.
         """
-        ps = self._project_state
+        ps = self._project
 
         if not task.assigned_employees:
             return
@@ -73,9 +73,9 @@ class WorkMixin(EngineState):
                 }
             )
 
-    def _process_pending_bugs(self):
+    def _process_pending_bugs(self) -> None:
         """Add any triggered bugs to the task list."""
-        ps = self._project_state
+        ps = self._project
         still_pending = []
         for bug_info in self._pending_bugs:
             if ps.day >= bug_info["trigger_day"]:
@@ -90,7 +90,7 @@ class WorkMixin(EngineState):
 
     def _progress_work(self) -> Tuple[List[str], List[str]]:
         """Progress work on all in-progress tasks. Returns (completed, unblocked) task IDs."""
-        ps = self._project_state
+        ps = self._project
         newly_completed = []
         # Working adds no tasks or employees (bugs from technical debt are only
         # scheduled), so one index of each serves the whole loop
@@ -205,9 +205,9 @@ class WorkMixin(EngineState):
 
         return sum(skill_scores) * coordination_factor
 
-    def _expire_productivity_penalties(self):
+    def _expire_productivity_penalties(self) -> None:
         """Drop timed productivity penalties whose last day has passed."""
-        day = self._project_state.day
+        day = self._project.day
         expired = [p for p in self._productivity_penalties if day >= p["until_day"]]
         if expired:
             self._productivity_penalties = [
@@ -215,7 +215,7 @@ class WorkMixin(EngineState):
             ]
             self._messages.append("Burnout productivity penalty has worn off")
 
-    def _refresh_productivity_modifiers(self):
+    def _refresh_productivity_modifiers(self) -> None:
         """
         Recompute each employee's effective productivity modifier for today.
 
@@ -224,7 +224,7 @@ class WorkMixin(EngineState):
         multiplied in, and the overtime boost is a flat +20% on overtime days.
         Both disappear once they no longer apply.
         """
-        ps = self._project_state
+        ps = self._project
         # Active penalty factors per employee, in the order they were imposed
         factors: Dict[str, List[float]] = {}
         for penalty in self._productivity_penalties:

@@ -6,7 +6,7 @@ from .base import EngineState
 class BudgetMixin(EngineState):
     """Daily running costs."""
 
-    def _update_budget(self):
+    def _update_budget(self) -> None:
         """
         Charge today's running costs.
 
@@ -17,7 +17,7 @@ class BudgetMixin(EngineState):
         contractor costs a flat 50% of daily_burn_rate per day, and overtime
         adds a 30% premium on today's staff cost.
         """
-        ps = self._project_state
+        ps = self._project
         daily_rate = self._task_config.get("daily_burn_rate", 3000.0)
         team_size = max(1, len(self._task_config.get("employees", [])))
         per_employee_rate = daily_rate / team_size

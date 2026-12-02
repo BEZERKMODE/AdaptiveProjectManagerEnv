@@ -6,9 +6,9 @@ from .base import EngineState
 class TerminationMixin(EngineState):
     """End-of-episode checks."""
 
-    def _check_termination(self):
+    def _check_termination(self) -> None:
         """Check if episode should terminate."""
-        ps = self._project_state
+        ps = self._project
 
         # Check if all tasks are resolved (done, cancelled as the losing
         # alternative, or deferred by the agent)

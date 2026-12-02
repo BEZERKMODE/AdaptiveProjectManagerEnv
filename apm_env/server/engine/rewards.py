@@ -22,7 +22,7 @@ class RewardsMixin(EngineState):
         """
         # Reverse dependency edges: task id -> tasks that depend on it
         dependents: Dict[str, List[TaskState]] = {}
-        for task in self._project_state.tasks:
+        for task in self._project.tasks:
             for dep_id in task.dependencies:
                 dependents.setdefault(dep_id, []).append(task)
 
@@ -70,7 +70,7 @@ class RewardsMixin(EngineState):
             (raw_reward, breakdown), where breakdown maps every name in
             REWARD_COMPONENTS to its value and raw_reward is their sum.
         """
-        ps = self._project_state
+        ps = self._project
         breakdown = dict.fromkeys(self.REWARD_COMPONENTS, 0.0)
         tasks_by_id = self._tasks_by_id()
         employees_by_id = self._employees_by_id()

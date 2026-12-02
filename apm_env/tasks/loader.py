@@ -21,7 +21,7 @@ anywhere in them are errors, so a typo can't silently fall back to a default.
 import copy
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Type, Union
+from typing import Any, Dict, List, Optional, Type, Union
 
 import yaml
 from pydantic import BaseModel, ValidationError
@@ -72,7 +72,9 @@ def _models(data: Any, model: Type[BaseModel], where: str, errors: List[str]) ->
     return built
 
 
-def _model(entry: Any, model: Type[BaseModel], where: str, errors: List[str]):
+def _model(
+    entry: Any, model: Type[BaseModel], where: str, errors: List[str]
+) -> Optional[BaseModel]:
     if not isinstance(entry, dict):
         errors.append(f"{where} must be a mapping, not {type(entry).__name__}")
         return None

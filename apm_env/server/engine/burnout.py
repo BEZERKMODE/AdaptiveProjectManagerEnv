@@ -6,9 +6,9 @@ from .base import EngineState
 class BurnoutMixin(EngineState):
     """Daily burnout accumulation and recovery."""
 
-    def _update_burnout(self):
+    def _update_burnout(self) -> None:
         """Update burnout levels for all employees."""
-        ps = self._project_state
+        ps = self._project
 
         for emp in ps.employees:
             if not emp.available:

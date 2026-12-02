@@ -20,13 +20,13 @@ def _request_overtime(env: "ContingencyMixin") -> None:
     """Work overtime today: more productivity, but more burnout and cost."""
     # Overtime increases productivity (see _refresh_productivity_modifiers)
     # but also burnout and cost
-    env._project_state.overtime_active = True
+    env._project.overtime_active = True
     env._messages.append("Overtime requested - productivity +20%, burnout increases faster")
 
 
 def _hire_contractor(env: "ContingencyMixin") -> None:
     """Add a contractor to the team (once per episode)."""
-    ps = env._project_state
+    ps = env._project
     if ps.contractor_hired:
         return
     ps.contractor_hired = True
@@ -50,7 +50,7 @@ def _hire_contractor(env: "ContingencyMixin") -> None:
 
 def _defer_low_priority_work(env: "ContingencyMixin") -> None:
     """Defer every unfinished low-priority task for good (once per episode)."""
-    ps = env._project_state
+    ps = env._project
     if ps.low_priority_deferred:
         return
     ps.low_priority_deferred = True
@@ -77,7 +77,7 @@ def _request_emergency_funding(env: "ContingencyMixin") -> None:
     A one-time budget injection at a permanent cost to stakeholder
     satisfaction; later requests are refused at no cost.
     """
-    ps = env._project_state
+    ps = env._project
     if not ps.emergency_funding_used:
         ps.emergency_funding_used = True
         ps.budget_total += env.EMERGENCY_FUNDING_AMOUNT
@@ -107,7 +107,7 @@ CONTINGENCY_HANDLERS: Dict[str, ContingencyHandler] = {
 class ContingencyMixin(EngineState):
     """Contingency actions (overtime, contractor, deferral, funding)."""
 
-    def _apply_contingency(self, contingency: str):
+    def _apply_contingency(self, contingency: str) -> None:
         """
         Apply contingency action effects.
 
