@@ -8,15 +8,27 @@ version = "0.1.0"
 description = "Adaptive Project Manager environment for OpenEnv - simulates software project management under uncertainty"
 requires-python = ">=3.10,<3.15"
 dependencies = [
-    # Core OpenEnv runtime (provides FastAPI server + HTTP client types)
+    # Every third-party package imported by apm_env is declared here, even
+    # when openenv-core already pulls it in, so a change to openenv-core's
+    # dependencies can't break an install.
+    # OpenEnv runtime: Environment/EnvClient types and create_app (apm_env)
     "openenv-core[core]>=0.2.2",
-    "openai>=1.0.0",
-    # Environment-specific dependencies
+    # Models and scenario validation (apm_env.models, apm_env.tasks)
     "pydantic>=2.0.0",
-    # Scenario definitions are YAML files (tasks/scenarios/)
+    # Scenario definitions are YAML files (apm_env/tasks/scenarios/)
     "pyyaml>=6.0",
-    # Web interface dependencies
+    # HTTP server (apm_env.server.app); the console script runs uvicorn
+    "fastapi>=0.104.0",
+    "uvicorn>=0.24.0",
+    # Mission Control dashboard at /web (apm_env.server.custom_gradio_ui). The
+    # server builds it at startup, so these are runtime, not an optional extra.
+    "gradio>=4.0.0",
+    "pandas>=2.0.0",
     "plotly>=5.0.0",
+    # LLM client for the baseline script inference.py, which runs from the
+    # checkout (`uv run python inference.py`), so it is a default dependency
+    # rather than an extra. openenv-core requires it anyway.
+    "openai>=1.0.0",
 ]
 
 [project.optional-dependencies]
