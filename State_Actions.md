@@ -95,7 +95,7 @@ Example:
 class TaskState(BaseModel):
     id: str
     priority: Literal["low", "medium", "high", "critical"]
-    status: Literal["todo", "in_progress", "blocked", "done"]
+    status: Literal["todo", "in_progress", "blocked", "done", "cancelled", "deferred"]
     required_skill: str
     remaining_effort: float
     dependencies: list[str]
@@ -106,7 +106,7 @@ class TaskState(BaseModel):
 | --- | --- |
 | `id` | Unique task identifier |
 | `priority` | Business importance |
-| `status` | Current task status |
+| `status` | Current task status: `blocked` = waiting on unfinished dependencies; `cancelled` = the buy-vs-build alternative not taken (out of scope); `deferred` = dropped by `defer_low_priority_work` (counts as undelivered) |
 | `required_skill` | Skill needed for efficient completion |
 | `remaining_effort` | Work remaining (in day-equivalent effort units) |
 | `fixed_cost` | Fixed financial cost to begin execution (e.g., license purchase) |
