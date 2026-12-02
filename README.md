@@ -228,7 +228,7 @@ The agent receives `R`; the unscaled `R_raw` is reported too, as the observation
 | Complete normal task | +2.0 | Reward general progress |
 | Unblock a task | +1.0 per task | Reward clearing dependencies |
 | Critical-path bonus | +1.5 × downstream task count | Unblock deep dependencies first |
-| Skill-matched assignment | +0.5 per accepted assignment; rejected and repeated assignments earn nothing, and an employee listed on several tasks counts once (the last accepted assignment takes effect) | Reward good resource allocation |
+| Skill-matched assignment | +0.5 per accepted assignment that puts an employee on a new task (or gives an idle employee work); rejected, repeated and restated assignments (keeping an employee on their current task) earn nothing, and an employee listed on several tasks counts once (the last accepted assignment takes effect) | Reward good resource allocation |
 | Time cost per day | −0.25 | Discourage stalling |
 | Overdue critical-path task | −3.0 each, every day it is unresolved after its `deadline_day` (the project deadline if it has none) | Penalize missed deadlines |
 | Burnout penalty | −(avg − 0.6) × 2 when average burnout > 0.6 | Protect team sustainability |
@@ -500,7 +500,7 @@ The environment is designed to support questions such as:
 - **Fixed scenarios.** Three hand-authored scenarios with fixed seeds; the `seed` argument to `reset` is currently ignored (passing one emits a `UserWarning`), so generalization to unseen projects is not yet measured.
 - **Deterministic disruptions.** Risks carry a probability field but always fire on their scheduled day.
 - **Scoring changes.** Reward and grader fixes change scores, so results are only comparable within one `scoring_version` (see [Scoring Version](#scoring-version)); scores published before versioning used the implicit version 1.
-- **Reward shaping gaps.** Known loopholes in the step reward, such as re-sending a standing assignment to collect the skill-match bonus again every day, are listed under [Known Gaps](Reward_Design.md#known-gaps) in Reward_Design.md. None of them affects the final score.
+- **Reward shaping gaps.** Known weaknesses of the step reward, such as the lack of a penalty for idle capacity, are listed under [Known Gaps](Reward_Design.md#known-gaps) in Reward_Design.md. None of them affects the final score.
 - **Baselines.** The LLM baseline uses a single model and prompt; heuristic and random ranges are approximate.
 
 ---

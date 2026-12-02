@@ -28,6 +28,9 @@ Version history:
          - stakeholder satisfaction tracks the effort-weighted delivery of
            the scenario's original critical path (all tasks if it has
            none), not the count of done critical tasks
+         - the skill-match bonus only counts accepted assignments that change
+           an employee's task (or give an idle employee work); restating a
+           standing assignment earns nothing (final scores unchanged)
 """
 
 SCORING_VERSION = "2"

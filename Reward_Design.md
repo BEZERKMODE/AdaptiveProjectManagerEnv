@@ -160,17 +160,18 @@ $$
 R_{\text{efficiency}} = 0.5\, M
 $$
 
-where $M$ is the number of employees whose **accepted** assignment today is to a task whose `required_skill` is one of their skills (an exact match).
+where $M$ is the number of employees whose **accepted** assignment today puts them on a new task (or gives an idle employee work) whose `required_skill` is one of their skills (an exact match).
 
 | Assignment Type                             | Reward |
 | ------------------------------------------- | ------ |
-| Accepted, exact skill match                 | +0.5   |
+| Accepted, exact skill match, new task       | +0.5   |
+| Accepted, employee's current task (restated) | 0     |
 | Accepted, partial or no match               | 0      |
 | Rejected (unknown, unavailable, blocked, finished task, ...) | 0 |
 
-Each employee counts at most once per step: listing the same assignment several times adds nothing, and if an employee is listed on several tasks only the last accepted one takes effect and counts. Skill match also drives productivity (exact 1.0, partial 0.5, none 0.0), which is where partial matches pay off.
+Each employee counts at most once per step: listing the same assignment several times adds nothing, and if an employee is listed on several tasks only the last accepted one takes effect and counts. The bonus rewards new allocation only: an assignment that keeps an employee on the task they were already working on at the start of the day is accepted but earns nothing, so re-sending standing assignments every day is worth exactly as much as sending only changes. Skill match also drives productivity (exact 1.0, partial 0.5, none 0.0), which is where partial matches pay off.
 
-The reward is intentionally small. If it were large, the agent could farm it instead of delivering work (see [Known Gaps](#known-gaps)).
+The reward is intentionally small. If it were large, the agent could farm it instead of delivering work (see [Risk 2](#risk-2-constant-reassignment)).
 
 ---
 
@@ -397,11 +398,9 @@ An agent may repeatedly move employees between tasks to farm assignment rewards.
 
 Defense:
 
-- the skill-match bonus is small and counts each employee once per step; duplicate and rejected assignments earn nothing,
+- the skill-match bonus is small and counts each employee once per step; duplicate, rejected and restated (unchanged) assignments earn nothing,
 - moving an employee off an unfinished task costs 0.5, which cancels the skill bonus the move could earn,
 - the new task's first day runs at half productivity (ramp-up).
-
-See [Known Gaps](#known-gaps) for a remaining loophole.
 
 ---
 
@@ -478,7 +477,6 @@ Defense:
 
 These are known weaknesses of the current shaping, documented rather than hidden:
 
-- **Restating a standing assignment earns the skill bonus again.** An assignment that keeps an employee on the task they are already working on is accepted, so it earns +0.5 every day for an exact match. A policy that re-sends its current assignments each day (as LLM agents often do) collects up to $0.5 \times$ team size more raw reward per day than one that sends only changes, for an identical project trajectory. The final score is unaffected.
 - **No idle-capacity penalty.** Leaving employees idle while workable tasks exist costs nothing directly; it only shows up as slower progress (and as burnout recovery).
 - **Overdue penalty without explicit deadlines.** Critical-path tasks without a `deadline_day` can't become overdue before the episode ends, so the -3 penalty only applies to tasks with explicit deadlines.
 
