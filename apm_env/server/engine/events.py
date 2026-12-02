@@ -13,12 +13,8 @@ back to a default message built from the event's fields.
 
 from typing import Any, Callable, Dict
 
+from ...models import TaskState
 from .base import EngineState
-
-try:
-    from ...models import TaskState
-except ImportError:
-    from models import TaskState
 
 
 def _message(event: Dict[str, Any], default: str) -> str:

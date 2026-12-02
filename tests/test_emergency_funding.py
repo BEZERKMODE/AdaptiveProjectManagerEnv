@@ -2,7 +2,7 @@
 
 import pytest
 
-from models import ProjectAction
+from apm_env.models import ProjectAction
 
 FUNDING = ProjectAction(contingency_action="request_emergency_funding")
 NO_ACTION = ProjectAction()
@@ -40,7 +40,7 @@ def test_original_budget_is_recorded_at_reset(env):
 
 
 def test_funding_does_not_raise_the_budget_score(make_env):
-    from graders.base_grader import _compute_budget_score
+    from apm_env.graders.base_grader import _compute_budget_score
 
     funded = make_env("medium")
     unfunded = make_env("medium")
@@ -59,8 +59,8 @@ def test_funding_does_not_raise_the_budget_score(make_env):
 
 
 def test_budget_score_is_measured_against_the_original_budget():
-    from graders.base_grader import _compute_budget_score
-    from models import ProjectState
+    from apm_env.graders.base_grader import _compute_budget_score
+    from apm_env.models import ProjectState
 
     # Spent the whole original $80k, with $20k of emergency funding on top.
     state = ProjectState(budget_total=100000.0, budget_original=80000.0, budget_spent=80000.0)

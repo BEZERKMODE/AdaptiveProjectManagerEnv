@@ -143,7 +143,7 @@ This creates a fundamental tradeoff: pushing the team harder today risks lower o
 
 ### Skill Matching and Coordination
 
-Each task requires a specific skill. Assigning an exact-match employee yields 1.0 productivity. An employee with a related skill (a partial match, e.g. `testing` for a `qa` task; the pairs are listed in `tasks/skills.py`) yields 0.5. No match yields 0.0.
+Each task requires a specific skill. Assigning an exact-match employee yields 1.0 productivity. An employee with a related skill (a partial match, e.g. `testing` for a `qa` task; the pairs are listed in `apm_env/tasks/skills.py`) yields 0.5. No match yields 0.0.
 
 Multiple employees can work on the same task, but coordination overhead applies:
 
@@ -236,7 +236,7 @@ The agent receives `R`; the unscaled `R_raw` is reported too, as the observation
 
 Every observation reports the components separately in `reward_breakdown` (also in `metadata["reward_breakdown"]`), keyed `completion`, `unblock`, `critical_path_bonus`, `skill_match`, `time_cost`, `overdue`, `burnout` and `reassignment`. Penalties are negative and the components sum to `raw_reward`.
 
-The values above are the tuning defaults in `tasks/sim_config.py`, exposed as class constants on `AdaptiveProjectManagerEnv` in `server/environment.py` (the reward itself is computed in `server/engine/rewards.py`). Known loopholes in the current shaping are listed under [Limitations](#limitations).
+The values above are the tuning defaults in `apm_env/tasks/sim_config.py`, exposed as class constants on `AdaptiveProjectManagerEnv` in `apm_env/server/environment.py` (the reward itself is computed in `apm_env/server/engine/rewards.py`). Known loopholes in the current shaping are listed under [Limitations](#limitations).
 
 ### Terminal Score (Grader)
 
@@ -252,7 +252,7 @@ The step reward and terminal grader are intentionally aligned: optimizing step r
 
 ### Scoring Version
 
-Every observation carries `scoring_version`, both as a top-level field (which survives the HTTP/WebSocket transport, where OpenEnv drops `metadata`) and in `metadata` (defined once as `SCORING_VERSION` in `graders/version.py`). Any change that alters step rewards or final scores bumps it, so results produced under different rules are never compared by mistake: report the version next to any score you publish. The scoring before versioning existed is implicitly version 1. Version 2 is the first versioned release and covers all the score-changing fixes made before it was published; `graders/version.py` lists them.
+Every observation carries `scoring_version`, both as a top-level field (which survives the HTTP/WebSocket transport, where OpenEnv drops `metadata`) and in `metadata` (defined once as `SCORING_VERSION` in `apm_env/graders/version.py`). Any change that alters step rewards or final scores bumps it, so results produced under different rules are never compared by mistake: report the version next to any score you publish. The scoring before versioning existed is implicitly version 1. Version 2 is the first versioned release and covers all the score-changing fixes made before it was published; `apm_env/graders/version.py` lists them.
 
 > Full reward rationale, edge cases, and anti-hacking analysis: [Reward_Design.md](Reward_Design.md)
 
@@ -371,8 +371,7 @@ MODEL_NAME=Qwen/Qwen2.5-72B-Instruct
 ### Run Locally (No Docker)
 
 ```python
-from server.environment import AdaptiveProjectManagerEnv
-from models import ProjectAction, Assignment
+from apm_env import AdaptiveProjectManagerEnv, Assignment, ProjectAction
 
 env = AdaptiveProjectManagerEnv()
 obs = env.reset(task_id="easy")
@@ -385,6 +384,13 @@ while not obs.done:
     print(
         f"Day {obs.day}: {obs.project_completion:.0%} complete, burnout={obs.average_burnout:.2f}"
     )
+```
+
+### Run the Server Locally
+
+```bash
+uv run server                                     # console script -> apm_env.server.app:main
+uv run uvicorn apm_env.server.app:app --port 8000 # same app, run by uvicorn directly
 ```
 
 ### Docker
@@ -422,44 +428,49 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 ## Project Structure
 
 ```
-├── models.py                        # Pydantic models (Action, Observation, State)
-├── client.py                        # Docker-based environment client
+├── apm_env/                         # The installable package (everything the wheel ships)
+│   ├── __init__.py                  # Re-exports the env, client and models
+│   ├── models.py                    # Pydantic models (Action, Observation, State)
+│   ├── client.py                    # HTTP/WebSocket environment client
+│   ├── server/
+│   │   ├── app.py                   # FastAPI application (`apm_env.server.app:app`)
+│   │   ├── environment.py           # Environment class: constants, reset() and step() orchestration
+│   │   ├── engine/                  # Simulation mechanics, one mixin per concern
+│   │   │   ├── assignments.py       #   Assignments and reprioritization
+│   │   │   ├── work.py              #   Work progress, productivity, technical debt
+│   │   │   ├── task_status.py       #   Dependencies, blocked status, deadlines
+│   │   │   ├── burnout.py           #   Burnout accumulation and recovery
+│   │   │   ├── budget.py            #   Daily running costs
+│   │   │   ├── events.py            #   Scheduled events and employee availability
+│   │   │   ├── contingency.py       #   Contingency actions
+│   │   │   ├── rewards.py           #   Shaped step reward
+│   │   │   ├── stakeholders.py      #   Stakeholder satisfaction
+│   │   │   ├── termination.py       #   End-of-episode checks
+│   │   │   └── observation.py       #   Observation building
+│   │   ├── custom_gradio_ui.py      # Interactive dashboard
+│   │   └── static/index.html        # Static dashboard served at /dashboard
+│   ├── tasks/
+│   │   ├── scenarios/               # Scenario definitions as YAML data
+│   │   │   ├── easy.yaml            #   Web Launch scenario (seed 42)
+│   │   │   ├── medium.yaml          #   MVP Crunch scenario (seed 1337)
+│   │   │   └── hard.yaml            #   Enterprise Migration scenario (seed 9001)
+│   │   ├── loader.py                # Loads and validates scenario files
+│   │   ├── easy.py, medium.py, hard.py  # get_*_task(): load the matching scenario file
+│   │   ├── sim_config.py            # SimConfig: tuning constants, overridable per scenario
+│   │   ├── skills.py                # Skill matching and related skills
+│   │   └── validation.py            # Scenario validation
+│   └── graders/
+│       ├── base_grader.py           # Shared multi-dimensional scoring
+│       ├── easy_grader.py           # Easy task grader
+│       ├── medium_grader.py         # Medium task grader (event-aware)
+│       ├── hard_grader.py           # Hard task grader (crisis-aware)
+│       └── version.py               # SCORING_VERSION and its history
+├── server/app.py                    # Shim: re-exports apm_env.server.app (`openenv validate` looks here)
+├── models.py, client.py             # Shims: re-export apm_env.models / apm_env.client for old imports
 ├── inference.py                     # LLM baseline inference script
 ├── openenv.yaml                     # OpenEnv spec configuration
 ├── pyproject.toml                   # Dependencies (uv-managed)
 ├── Dockerfile                       # Container definition
-├── server/
-│   ├── app.py                       # FastAPI application
-│   ├── environment.py               # Environment class: constants, reset() and step() orchestration
-│   ├── engine/                      # Simulation mechanics, one mixin per concern
-│   │   ├── assignments.py           #   Assignments and reprioritization
-│   │   ├── work.py                  #   Work progress, productivity, technical debt
-│   │   ├── task_status.py           #   Dependencies, blocked status, deadlines
-│   │   ├── burnout.py               #   Burnout accumulation and recovery
-│   │   ├── budget.py                #   Daily running costs
-│   │   ├── events.py                #   Scheduled events and employee availability
-│   │   ├── contingency.py           #   Contingency actions
-│   │   ├── rewards.py               #   Shaped step reward
-│   │   ├── stakeholders.py          #   Stakeholder satisfaction
-│   │   ├── termination.py           #   End-of-episode checks
-│   │   └── observation.py           #   Observation building
-│   └── custom_gradio_ui.py          # Interactive dashboard
-├── tasks/
-│   ├── scenarios/                   # Scenario definitions as YAML data
-│   │   ├── easy.yaml                #   Web Launch scenario (seed 42)
-│   │   ├── medium.yaml              #   MVP Crunch scenario (seed 1337)
-│   │   └── hard.yaml                #   Enterprise Migration scenario (seed 9001)
-│   ├── loader.py                    # Loads and validates scenario files
-│   ├── easy.py, medium.py, hard.py  # get_*_task(): load the matching scenario file
-│   ├── sim_config.py                # SimConfig: tuning constants, overridable per scenario
-│   ├── skills.py                    # Skill matching and related skills
-│   └── validation.py                # Scenario validation
-└── graders/
-    ├── base_grader.py               # Shared multi-dimensional scoring
-    ├── easy_grader.py               # Easy task grader
-    ├── medium_grader.py             # Medium task grader (event-aware)
-    ├── hard_grader.py               # Hard task grader (crisis-aware)
-    └── version.py                   # SCORING_VERSION and its history
 ├── scripts/
 │   ├── local_verify.py              # Checks scenario configs and inference log format
 │   ├── quick_test.py                # Smoke-tests one episode against the Docker image
@@ -472,6 +483,8 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
     └── RESULTS.md                   # Test results and episode traces
 ```
 
+The code is one package, `apm_env`; import from it (`from apm_env import AdaptiveProjectManagerEnv, ProjectAction`). The top-level `models.py`, `client.py` and `server/app.py` are thin re-exports kept for older imports and for OpenEnv's tooling; they are not part of the wheel.
+
 ---
 
 ## OpenEnv Interface
@@ -483,7 +496,7 @@ The environment implements the standard OpenEnv server interface, so any OpenEnv
 | `reset(task_id)` | Returns the initial observation for `easy`, `medium` or `hard`; each scenario has a fixed seed |
 | `step(action)` | Advances one project day and returns observation, reward and `done`; the final observation carries `final_score` |
 | `state()` | Returns the episode id and step count |
-| HTTP / WebSocket | Served by FastAPI (`server/app.py`) and packaged with the provided Dockerfile |
+| HTTP / WebSocket | Served by FastAPI (`apm_env/server/app.py`) and packaged with the provided Dockerfile |
 | Hosted instance | [Hugging Face Space](https://huggingface.co/spaces/virustechhacks/adaptive-project-management) |
 
 ---

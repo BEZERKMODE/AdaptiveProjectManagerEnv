@@ -2,14 +2,9 @@
 
 from typing import Dict, List, Optional, Tuple
 
+from ...models import EmployeeState, TaskState
+from ...tasks.skills import skill_match
 from .base import EngineState
-
-try:
-    from ...models import EmployeeState, TaskState
-    from ...tasks.skills import skill_match
-except ImportError:
-    from models import EmployeeState, TaskState
-    from tasks.skills import skill_match
 
 
 class WorkMixin(EngineState):

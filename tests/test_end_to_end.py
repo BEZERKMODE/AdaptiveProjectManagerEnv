@@ -2,9 +2,9 @@
 
 import pytest
 
-from graders import GRADER_REGISTRY, grade_easy
-from models import Assignment, ProjectAction
-from server.environment import AdaptiveProjectManagerEnv
+from apm_env.graders import GRADER_REGISTRY, grade_easy
+from apm_env.models import Assignment, ProjectAction
+from apm_env.server.environment import AdaptiveProjectManagerEnv
 
 
 def test_easy_episode():

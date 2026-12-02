@@ -2,9 +2,9 @@
 
 import pytest
 
+from apm_env.models import Assignment, ProjectAction
+from apm_env.server.environment import AdaptiveProjectManagerEnv
 from inference import get_heuristic_action
-from models import Assignment, ProjectAction
-from server.environment import AdaptiveProjectManagerEnv
 
 # Cycle through every contingency so all their messages are produced.
 CONTINGENCIES = [

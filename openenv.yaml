@@ -2,7 +2,7 @@ spec_version: 1
 name: adaptive-project-manager
 type: space
 runtime: fastapi
-app: server.app:app
+app: apm_env.server.app:app
 port: 8000
 tasks:
   - easy

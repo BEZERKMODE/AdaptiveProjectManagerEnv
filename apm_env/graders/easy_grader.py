@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from .base_grader import compute_final_score
 
 if TYPE_CHECKING:
-    from models import ProjectState
+    from ..models import ProjectState
 
 
 def grade_easy(state: "ProjectState") -> float:

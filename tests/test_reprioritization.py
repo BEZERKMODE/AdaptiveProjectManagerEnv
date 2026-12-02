@@ -1,7 +1,7 @@
 """Tests for the per-episode limit on escalating tasks to critical."""
 
-from models import ProjectAction
-from server.environment import AdaptiveProjectManagerEnv
+from apm_env.models import ProjectAction
+from apm_env.server.environment import AdaptiveProjectManagerEnv
 
 LIMIT = AdaptiveProjectManagerEnv.MAX_REPRIORITIZATIONS
 

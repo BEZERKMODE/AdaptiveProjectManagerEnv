@@ -9,9 +9,9 @@ import pytest
 import yaml
 from pydantic import BaseModel
 
-from models import EmployeeState, RiskState, TaskState
-from tasks import TASK_REGISTRY
-from tasks.loader import (
+from apm_env.models import EmployeeState, RiskState, TaskState
+from apm_env.tasks import TASK_REGISTRY
+from apm_env.tasks.loader import (
     SCENARIO_DIR,
     build_scenario,
     load_scenario,
@@ -190,7 +190,7 @@ def test_load_scenario_file(tmp_path: Path):
 
 @pytest.mark.parametrize("ignore_file", [".dockerignore", ".hfignore"])
 def test_scenario_files_are_not_ignored_for_deployment(ignore_file):
-    """The Docker image and the HF Space need tasks/scenarios/*.yaml."""
+    """The Docker image and the HF Space need apm_env/tasks/scenarios/*.yaml."""
     root = Path(__file__).resolve().parent.parent
     patterns = [
         line.strip().rstrip("/")

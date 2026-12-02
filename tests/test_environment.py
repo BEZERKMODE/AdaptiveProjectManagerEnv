@@ -4,8 +4,8 @@ import warnings
 
 import pytest
 
-from models import Assignment, ProjectAction, ProjectObservation
-from server.environment import AdaptiveProjectManagerEnv
+from apm_env.models import Assignment, ProjectAction, ProjectObservation
+from apm_env.server.environment import AdaptiveProjectManagerEnv
 
 
 class TestReset:

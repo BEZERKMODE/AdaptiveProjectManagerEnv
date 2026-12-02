@@ -17,9 +17,9 @@ import math
 from pathlib import Path
 from typing import Any, Dict, List
 
-from graders import SCORING_VERSION
-from models import ProjectAction, ProjectObservation
-from server.environment import AdaptiveProjectManagerEnv
+from apm_env.graders import SCORING_VERSION
+from apm_env.models import ProjectAction, ProjectObservation
+from apm_env.server.environment import AdaptiveProjectManagerEnv
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 SCENARIOS = ("easy", "medium", "hard")

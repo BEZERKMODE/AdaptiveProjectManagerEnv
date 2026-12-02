@@ -2,8 +2,8 @@
 
 import pytest
 
-from models import ProjectAction
-from server.environment import AdaptiveProjectManagerEnv
+from apm_env.models import ProjectAction
+from apm_env.server.environment import AdaptiveProjectManagerEnv
 
 NO_ACTION = ProjectAction()
 

@@ -2,12 +2,8 @@
 
 from typing import Dict, List
 
+from ...models import Assignment
 from .base import EngineState
-
-try:
-    from ...models import Assignment
-except ImportError:
-    from models import Assignment
 
 
 class AssignmentsMixin(EngineState):

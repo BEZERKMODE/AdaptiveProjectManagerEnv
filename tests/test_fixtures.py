@@ -1,6 +1,6 @@
 """Sanity checks for the shared fixtures in conftest.py."""
 
-from server.environment import AdaptiveProjectManagerEnv
+from apm_env.server.environment import AdaptiveProjectManagerEnv
 
 
 def test_named_fixtures_reset_to_their_scenario(easy_env, medium_env, hard_env):

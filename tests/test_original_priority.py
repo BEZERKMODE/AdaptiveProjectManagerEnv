@@ -2,8 +2,8 @@
 
 import pytest
 
-from graders.base_grader import _compute_completion_score, _compute_deadline_score
-from models import Assignment, ProjectAction, ProjectState, TaskState
+from apm_env.graders.base_grader import _compute_completion_score, _compute_deadline_score
+from apm_env.models import Assignment, ProjectAction, ProjectState, TaskState
 
 
 def _task(task_id, status="todo", **kwargs):

@@ -2,8 +2,8 @@
 
 import pytest
 
-from models import Assignment, ProjectAction
-from server.environment import AdaptiveProjectManagerEnv
+from apm_env.models import Assignment, ProjectAction
+from apm_env.server.environment import AdaptiveProjectManagerEnv
 
 OVERTIME = ProjectAction(contingency_action="request_overtime")
 NO_ACTION = ProjectAction()

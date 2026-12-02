@@ -4,10 +4,7 @@ import hashlib
 import random
 from typing import Any, Dict, Iterable, List, Optional, TypeVar
 
-try:
-    from ...models import EmployeeState, ProjectState, TaskState
-except ImportError:
-    from models import EmployeeState, ProjectState, TaskState
+from ...models import EmployeeState, ProjectState, TaskState
 
 _Item = TypeVar("_Item", TaskState, EmployeeState)
 

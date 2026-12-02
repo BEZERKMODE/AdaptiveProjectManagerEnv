@@ -13,9 +13,9 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from models import Assignment, ProjectAction
-from server.environment import AdaptiveProjectManagerEnv
-from tasks import TASK_REGISTRY
+from apm_env.models import Assignment, ProjectAction
+from apm_env.server.environment import AdaptiveProjectManagerEnv
+from apm_env.tasks import TASK_REGISTRY
 
 SCENARIOS = ("easy", "medium", "hard")
 CONTINGENCIES = (

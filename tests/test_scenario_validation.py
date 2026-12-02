@@ -2,9 +2,9 @@
 
 import pytest
 
-from models import EmployeeState, TaskState
-from server.environment import AdaptiveProjectManagerEnv
-from tasks import TASK_REGISTRY, get_hard_task, validate_scenario
+from apm_env.models import EmployeeState, TaskState
+from apm_env.server.environment import AdaptiveProjectManagerEnv
+from apm_env.tasks import TASK_REGISTRY, get_hard_task, validate_scenario
 
 CONTRACTOR_SKILLS = AdaptiveProjectManagerEnv.CONTRACTOR_SKILLS
 

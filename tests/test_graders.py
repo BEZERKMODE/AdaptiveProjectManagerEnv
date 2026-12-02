@@ -2,9 +2,9 @@
 
 import pytest
 
-from graders import grade_easy, grade_hard, grade_medium
-from graders.base_grader import _compute_deadline_score
-from models import EmployeeState, ProjectState, TaskState
+from apm_env.graders import grade_easy, grade_hard, grade_medium
+from apm_env.graders.base_grader import _compute_deadline_score
+from apm_env.models import EmployeeState, ProjectState, TaskState
 
 
 def _task(i: int, status: str, effort: float = 2.0, **kwargs) -> TaskState:

@@ -71,7 +71,7 @@ def test_output_parsing(content: str, source: str) -> bool:
 def test_task_validation() -> bool:
     print("--- Testing Task Validation ---")
     try:
-        from tasks import TASK_REGISTRY
+        from apm_env.tasks import TASK_REGISTRY
     except Exception as e:
         print(f"[FAIL] Could not import TASK_REGISTRY: {e}")
         return False
@@ -88,8 +88,8 @@ def test_task_validation() -> bool:
 
 def generate_heuristic_log() -> str:
     """Run every scenario in-process with the heuristic policy and capture the log."""
+    from apm_env.server.environment import AdaptiveProjectManagerEnv
     from inference import TASKS, get_heuristic_action, log_end, log_start, log_step
-    from server.environment import AdaptiveProjectManagerEnv
 
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):

@@ -23,9 +23,9 @@ from typing import Callable, Dict, List
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+from apm_env.models import Assignment, ProjectAction, ProjectObservation  # noqa: E402
+from apm_env.server.environment import AdaptiveProjectManagerEnv  # noqa: E402
 from inference import get_heuristic_action  # noqa: E402
-from models import Assignment, ProjectAction, ProjectObservation  # noqa: E402
-from server.environment import AdaptiveProjectManagerEnv  # noqa: E402
 
 SCENARIOS = ("easy", "medium", "hard")
 CONTINGENCIES = (

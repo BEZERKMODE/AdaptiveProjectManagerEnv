@@ -3,12 +3,8 @@
 from collections import deque
 from typing import Dict, List, Optional, Tuple
 
+from ...models import TaskState
 from .base import EngineState
-
-try:
-    from ...models import TaskState
-except ImportError:
-    from models import TaskState
 
 
 class RewardsMixin(EngineState):

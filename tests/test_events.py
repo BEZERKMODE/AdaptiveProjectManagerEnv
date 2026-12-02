@@ -2,9 +2,9 @@
 
 import pytest
 
-from models import ProjectAction, TaskState
-from server.engine.events import EVENT_HANDLERS
-from tasks.validation import EVENT_TYPES
+from apm_env.models import ProjectAction, TaskState
+from apm_env.server.engine.events import EVENT_HANDLERS
+from apm_env.tasks.validation import EVENT_TYPES
 
 
 def test_every_validated_event_type_has_a_handler():

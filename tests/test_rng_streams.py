@@ -2,9 +2,9 @@
 
 import random
 
-from models import Assignment, ProjectAction
-from server.engine.base import stream_rng
-from server.environment import AdaptiveProjectManagerEnv
+from apm_env.models import Assignment, ProjectAction
+from apm_env.server.engine.base import stream_rng
+from apm_env.server.environment import AdaptiveProjectManagerEnv
 
 
 def test_stream_derivation_is_stable():
