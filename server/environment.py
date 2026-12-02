@@ -975,9 +975,9 @@ class AdaptiveProjectManagerEnv(Environment):
             )
             return
 
-        # Check for deadlock: remaining tasks exist but none can be worked on
-        remaining_tasks = [t for t in ps.tasks if t.status not in ("done", "blocked")]
-        blocked_or_done = [t for t in ps.tasks if t.status in ("done", "blocked")]  # noqa: F841
+        # Check for deadlock: unresolved tasks remain (all_done returned above) but
+        # every one of them is blocked. Resolved tasks (done or cancelled) don't count.
+        remaining_tasks = [t for t in ps.tasks if not t.is_resolved]
         workable_tasks = [
             t
             for t in ps.tasks
@@ -985,15 +985,15 @@ class AdaptiveProjectManagerEnv(Environment):
         ]
         available_workers = [e for e in ps.employees if e.available]
 
-        if not remaining_tasks and not all_done:
-            # All non-done tasks are blocked — deadlock
+        if all(t.status == "blocked" for t in remaining_tasks):
+            # All unresolved tasks are blocked — deadlock
             self._done = True
             self._messages.append(
                 "Project deadlock: all remaining tasks are blocked with no path to resolution."
             )
             return
 
-        if not workable_tasks and not available_workers and not all_done:
+        if not workable_tasks and not available_workers:
             # No one can work and nothing can be worked on
             self._done = True
             self._messages.append("Project stalled: no available employees and no workable tasks.")

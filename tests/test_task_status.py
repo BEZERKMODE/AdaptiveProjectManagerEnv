@@ -87,3 +87,21 @@ def test_cancelled_critical_task_does_not_cost_satisfaction_or_reward(easy_env):
     assert obs.reward == pytest.approx(
         -easy_env.PENALTY_TIME_COST / easy_env.REWARD_NORMALIZE_FACTOR
     )
+
+
+# --- #21: cancelled tasks don't hide a deadlock ------------------------------
+
+
+def test_deadlock_detected_when_only_cancelled_and_blocked_tasks_remain(easy_env):
+    _task(easy_env, "task_1").status = "cancelled"
+    _task(easy_env, "task_2").status = "done"
+    # task_3 and task_4 wait on each other, so nothing can ever proceed.
+    _task(easy_env, "task_3").dependencies = ["task_4"]
+    _task(easy_env, "task_4").dependencies = ["task_3"]
+    for task_id in ("task_3", "task_4", "task_5"):
+        _task(easy_env, task_id).status = "blocked"
+
+    obs = easy_env.step(ProjectAction())
+
+    assert obs.done
+    assert "deadlock" in obs.message.lower()
