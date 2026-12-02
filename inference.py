@@ -95,7 +95,8 @@ SYSTEM_PROMPT = textwrap.dedent("""
        - "none": Default.
     8. LONG-TERM THINKING: Overtime today causes burnout tomorrow. Rushed work results in
        Technical Debt (bugs appearing in backlog 2-4 days later).
-    9. Don't assign unavailable employees. Don't assign to blocked or done tasks.
+    9. Don't assign unavailable employees. Don't assign to blocked, done, cancelled or
+       deferred tasks.
 
     Reply ONLY with the JSON action, no other text.
 """).strip()
@@ -129,9 +130,14 @@ def build_user_prompt(
     # Format tasks
     task_lines = []
     for t in tasks:
-        status_char = {"todo": "[ ]", "in_progress": "[~]", "blocked": "[B]", "done": "[X]"}.get(
-            t.status, "[?]"
-        )
+        status_char = {
+            "todo": "[ ]",
+            "in_progress": "[~]",
+            "blocked": "[B]",
+            "done": "[X]",
+            "cancelled": "[C]",
+            "deferred": "[D]",
+        }.get(t.status, "[?]")
         deps = f" (depends on: {', '.join(t.dependencies)})" if t.dependencies else ""
         assigned = f" [assigned: {', '.join(t.assigned_employees)}]" if t.assigned_employees else ""
         mx = f" [exclusive_with: {t.mutually_exclusive_with}]" if t.mutually_exclusive_with else ""
@@ -231,10 +237,10 @@ def get_heuristic_action(
     # Sort tasks: critical path first, then by downstream unlock value, then priority
     priority_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
-    # Filter to workable tasks (not done, not blocked)
+    # Filter to workable tasks (not finished, cancelled, deferred or blocked)
     available_tasks = []
     for t in tasks:
-        if t.status in ["done", "blocked"]:
+        if t.status in ["done", "cancelled", "deferred", "blocked"]:
             continue
         # Check if dependencies are met
         deps_met = all(

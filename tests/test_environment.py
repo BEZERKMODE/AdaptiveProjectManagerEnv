@@ -129,4 +129,4 @@ class TestContingencies:
         low_tasks = [t for t in obs.tasks if t.priority == "low"]
         assert low_tasks
         for task in low_tasks:
-            assert task.status == "blocked"
+            assert task.status == "deferred"
