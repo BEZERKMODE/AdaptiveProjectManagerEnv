@@ -26,6 +26,7 @@ try:
     )
     from ..tasks import TASK_REGISTRY, validate_scenario
     from ..tasks.sim_config import SimConfig
+    from ..tasks.skills import DEFAULT_CONTRACTOR_SKILLS
 except ImportError:
     from models import (
         EmployeeState,
@@ -37,6 +38,7 @@ except ImportError:
     )
     from tasks import TASK_REGISTRY, validate_scenario
     from tasks.sim_config import SimConfig
+    from tasks.skills import DEFAULT_CONTRACTOR_SKILLS
 
 from .engine import (
     AssignmentsMixin,
@@ -159,7 +161,7 @@ class AdaptiveProjectManagerEnv(
 
     # --- Other constants (not tunable per scenario) ---
     # Default contractor skills; a scenario can override them with "contractor_skills"
-    CONTRACTOR_SKILLS = ("frontend", "backend", "testing")
+    CONTRACTOR_SKILLS = DEFAULT_CONTRACTOR_SKILLS
     # Components of the raw step reward, in the order they are reported.
     REWARD_COMPONENTS = (
         "completion",
