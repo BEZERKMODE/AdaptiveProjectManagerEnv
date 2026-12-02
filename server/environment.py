@@ -103,6 +103,9 @@ class AdaptiveProjectManagerEnv(Environment):
     TECH_DEBT_MIN_DELAY = 2  # Min days before bug appears
     TECH_DEBT_MAX_DELAY = 4  # Max days before bug appears
 
+    # Escalation: tasks the agent may raise to critical per episode
+    MAX_REPRIORITIZATIONS = 3
+
     # Scheduled-event effects
     BURNOUT_CHECK_DEFAULT_DURATION = 4  # Days a burnout_check penalty lasts if the event omits it
 
@@ -494,13 +497,50 @@ class AdaptiveProjectManagerEnv(Environment):
             )
 
     def _process_reprioritization(self, task_ids: List[str]):
-        """Process task reprioritization."""
+        """
+        Escalate tasks to critical priority (and onto the critical path).
+
+        Escalation is limited to MAX_REPRIORITIZATIONS tasks per episode, so it
+        is a way to flag a few tasks that matter now (and, for example, keep a
+        low-priority task from being deferred), not a way to make everything
+        critical. Only unresolved tasks that aren't critical yet can be
+        escalated; already-critical tasks and repeats are no-ops and don't use
+        up the limit. Rejections are reported in the observation message.
+        """
         ps = self._project_state
+        escalated: List[str] = []
+        rejections: List[str] = []
+
+        def reject(task_id: str, reason: str) -> None:
+            entry = f"{task_id} ({reason})"
+            if entry not in rejections:
+                rejections.append(entry)
+
         for task_id in task_ids:
-            for task in ps.tasks:
-                if task.id == task_id and task.priority != "critical":
-                    task.priority = "critical"
-                    task.is_critical_path = True
+            task = next((t for t in ps.tasks if t.id == task_id), None)
+            if task is None:
+                reject(task_id, "unknown task")
+                continue
+            if task.priority == "critical":
+                continue  # Nothing to escalate
+            if task.is_resolved:
+                reject(task_id, f"task is {task.status}")
+                continue
+            if ps.reprioritizations_used >= self.MAX_REPRIORITIZATIONS:
+                reject(task_id, f"escalation limit of {self.MAX_REPRIORITIZATIONS} reached")
+                continue
+            task.priority = "critical"
+            task.is_critical_path = True
+            ps.reprioritizations_used += 1
+            escalated.append(task_id)
+
+        if escalated:
+            left = self.MAX_REPRIORITIZATIONS - ps.reprioritizations_used
+            self._messages.append(
+                f"Escalated to critical: {', '.join(escalated)} ({left} escalation(s) left)"
+            )
+        if rejections:
+            self._messages.append("Reprioritization rejected: " + "; ".join(rejections))
 
     def _process_assignments(self, assignments: List[Assignment]) -> Dict[str, str]:
         """

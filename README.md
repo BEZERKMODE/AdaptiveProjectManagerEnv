@@ -203,6 +203,10 @@ These are high-impact choices. Using overtime early may prevent a delay, but the
 
 Deferring is an explicit scope cut. A `deferred` task can't be assigned or restarted, isn't counted as blocked or overdue, and doesn't keep the episode running: once everything else is done or cancelled, the episode ends early, which earns the deadline score's early-finish bonus and saves budget. The work is not forgiven, though. Deferred tasks stay in `project_completion` and in the grader's completion score as undone, so deferring never raises the completion score; it trades that task's completion credit for focus and an earlier finish. Tasks that depend on a deferred task stay blocked. (A `cancelled` task, the buy-vs-build alternative not taken, is different: it drops out of completion totals entirely.)
 
+### Escalating Tasks
+
+`reprioritized_tasks` raises tasks to `critical` priority and puts them on the critical path. Escalation is limited to **3 tasks per episode** (`MAX_REPRIORITIZATIONS`): it is for flagging the few tasks that matter right now, for example to keep a low-priority task from being deferred, not for making everything critical. Only unresolved tasks that aren't critical yet can be escalated; already-critical tasks and repeats don't use up the limit, and rejected escalations are reported in the observation message. An escalated task is treated as critical from then on (it can be overdue against the project deadline and counts toward stakeholder progress).
+
 ---
 
 ## Reward System
@@ -257,7 +261,7 @@ Every observation's `metadata` includes `scoring_version` (defined once as `SCOR
 ```python
 class ProjectAction(BaseModel):
     assignments: List[Assignment]  # Employee-to-task assignments
-    reprioritized_tasks: List[str]  # Tasks to escalate to critical
+    reprioritized_tasks: List[str]  # Tasks to escalate to critical (max 3 per episode)
     contingency_action: Literal[
         "none",
         "request_overtime",
@@ -481,7 +485,7 @@ The environment is designed to support questions such as:
 
 - **Fixed scenarios.** Three hand-authored scenarios with fixed seeds; the `seed` argument to `reset` is currently ignored (passing one emits a `UserWarning`), so generalization to unseen projects is not yet measured.
 - **Deterministic disruptions.** Risks carry a probability field but always fire on their scheduled day.
-- **Reward-shaping loopholes.** Reprioritization to critical is unbounded, and emergency funding can be requested repeatedly. Fixes ship as versioned scoring updates (see [Scoring Version](#scoring-version)) so that results remain comparable.
+- **Reward-shaping loopholes.** Emergency funding can be requested repeatedly. Fixes ship as versioned scoring updates (see [Scoring Version](#scoring-version)) so that results remain comparable.
 - **Baselines.** The LLM baseline uses a single model and prompt; heuristic and random ranges are approximate.
 
 ---
