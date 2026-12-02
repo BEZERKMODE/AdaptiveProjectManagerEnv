@@ -1,6 +1,6 @@
 """Task status helpers: dependencies, blocked status and deadlines."""
 
-from typing import List
+from typing import Dict, List, Optional
 
 from .base import EngineState
 
@@ -28,11 +28,18 @@ class TaskStatusMixin(EngineState):
             deadline = ps.total_days
         return deadline is not None and ps.day > deadline and not task.is_resolved
 
-    def _has_unmet_dependencies(self, task: TaskState) -> bool:
-        """Check if task has unmet dependencies."""
-        ps = self._project_state
+    def _has_unmet_dependencies(
+        self, task: TaskState, tasks_by_id: Optional[Dict[str, TaskState]] = None
+    ) -> bool:
+        """
+        Check if task has unmet dependencies (unknown dependency IDs are ignored).
+
+        Callers checking many tasks can pass a prebuilt tasks_by_id index.
+        """
+        if tasks_by_id is None:
+            tasks_by_id = self._tasks_by_id()
         for dep_id in task.dependencies:
-            dep_task = next((t for t in ps.tasks if t.id == dep_id), None)
+            dep_task = tasks_by_id.get(dep_id)
             if dep_task and dep_task.status != "done":
                 return True
         return False
@@ -49,10 +56,11 @@ class TaskStatusMixin(EngineState):
             IDs of tasks that went from blocked to todo.
         """
         unblocked = []
+        tasks_by_id = self._tasks_by_id()
         for task in self._project_state.tasks:
             if task.status not in ("todo", "blocked"):
                 continue
-            is_blocked = self._has_unmet_dependencies(task)
+            is_blocked = self._has_unmet_dependencies(task, tasks_by_id)
             if task.status == "blocked" and not is_blocked:
                 unblocked.append(task.id)
             task.status = "blocked" if is_blocked else "todo"

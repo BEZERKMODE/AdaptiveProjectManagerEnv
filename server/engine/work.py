@@ -1,23 +1,27 @@
 """Daily work: progress, productivity and technical debt."""
 
-from typing import List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from .base import EngineState
 
 try:
-    from ...models import TaskState
+    from ...models import EmployeeState, TaskState
 except ImportError:
-    from models import TaskState
+    from models import EmployeeState, TaskState
 
 
 class WorkMixin(EngineState):
     """Daily work: progress, productivity and technical debt."""
 
-    def _check_task_quality(self, task: TaskState):
+    def _check_task_quality(
+        self, task: TaskState, employees_by_id: Optional[Dict[str, EmployeeState]] = None
+    ):
         """
         Check if a completed task was rushed or done with poor skill match.
         If so, schedule a bug task to spawn later via technical debt.
         Immunity granted if Pair Programming (2+ developers) is utilized!
+
+        Callers can pass a prebuilt employees_by_id index.
         """
         ps = self._project_state
 
@@ -31,9 +35,11 @@ class WorkMixin(EngineState):
             return
 
         # Calculate quality based on skill match
+        if employees_by_id is None:
+            employees_by_id = self._employees_by_id()
         skill_scores = []
         for emp_id in task.assigned_employees:
-            emp = next((e for e in ps.employees if e.id == emp_id), None)
+            emp = employees_by_id.get(emp_id)
             if not emp:
                 continue
             if task.required_skill in emp.skills:
@@ -94,6 +100,10 @@ class WorkMixin(EngineState):
         """Progress work on all in-progress tasks. Returns (completed, unblocked) task IDs."""
         ps = self._project_state
         newly_completed = []
+        # Working adds no tasks or employees (bugs from technical debt are only
+        # scheduled), so one index of each serves the whole loop
+        tasks_by_id = self._tasks_by_id()
+        employees_by_id = self._employees_by_id()
 
         for task in ps.tasks:
             if task.status != "in_progress":
@@ -103,14 +113,14 @@ class WorkMixin(EngineState):
                 continue
 
             # Calculate productivity
-            productivity = self._calculate_productivity(task)
+            productivity = self._calculate_productivity(task, employees_by_id)
 
             # Increment ramp-up counters for all assigned employees
             # (after productivity calc so day 0 = penalty, day 1+ = full speed)
             for emp_id in task.assigned_employees:
-                for emp in ps.employees:
-                    if emp.id == emp_id:
-                        emp.days_on_current_task += 1
+                emp = employees_by_id.get(emp_id)
+                if emp is not None:
+                    emp.days_on_current_task += 1
 
             # Apply work
             task.remaining_effort -= productivity
@@ -124,13 +134,11 @@ class WorkMixin(EngineState):
 
                 # Check if completion quality triggers technical debt (medium/hard only)
                 if ps.task_id in ("medium", "hard"):
-                    self._check_task_quality(task)
+                    self._check_task_quality(task, employees_by_id)
 
                 # Check for mutually exclusive tasks (Buy vs Build)
                 if task.mutually_exclusive_with:
-                    mx_task = next(
-                        (t for t in ps.tasks if t.id == task.mutually_exclusive_with), None
-                    )
+                    mx_task = tasks_by_id.get(task.mutually_exclusive_with)
                     if mx_task and mx_task.status != "done" and mx_task.status != "cancelled":
                         mx_task.status = "cancelled"
                         mx_task.remaining_effort = 0
@@ -146,11 +154,11 @@ class WorkMixin(EngineState):
 
                 # Free up assigned employees
                 for emp_id in task.assigned_employees:
-                    for emp in ps.employees:
-                        if emp.id == emp_id:
-                            emp.assigned_task_id = None
-                            emp.workload = 0.0
-                            emp.days_on_current_task = 0
+                    emp = employees_by_id.get(emp_id)
+                    if emp is not None:
+                        emp.assigned_task_id = None
+                        emp.workload = 0.0
+                        emp.days_on_current_task = 0
                 task.assigned_employees = []
 
         # Re-derive blocked/todo from dependencies: tasks whose last dependency
@@ -160,18 +168,23 @@ class WorkMixin(EngineState):
 
         return newly_completed, newly_unblocked
 
-    def _calculate_productivity(self, task: TaskState) -> float:
+    def _calculate_productivity(
+        self, task: TaskState, employees_by_id: Optional[Dict[str, EmployeeState]] = None
+    ) -> float:
         """
         Calculate productivity for a task.
 
         productivity = sum(skill_match_scores) * coordination_factor
         coordination_factor = 1 / (1 + 0.15 * (n_assigned - 1))
+
+        Callers can pass a prebuilt employees_by_id index.
         """
-        ps = self._project_state
+        if employees_by_id is None:
+            employees_by_id = self._employees_by_id()
 
         skill_scores = []
         for emp_id in task.assigned_employees:
-            emp = next((e for e in ps.employees if e.id == emp_id), None)
+            emp = employees_by_id.get(emp_id)
             if emp is None or not emp.available:
                 continue
 
@@ -225,11 +238,14 @@ class WorkMixin(EngineState):
         Both disappear once they no longer apply.
         """
         ps = self._project_state
+        # Active penalty factors per employee, in the order they were imposed
+        factors: Dict[str, List[float]] = {}
+        for penalty in self._productivity_penalties:
+            factors.setdefault(penalty["employee_id"], []).append(penalty["factor"])
         for emp in ps.employees:
             modifier = emp.base_productivity
-            for penalty in self._productivity_penalties:
-                if penalty["employee_id"] == emp.id:
-                    modifier *= penalty["factor"]
+            for factor in factors.get(emp.id, ()):
+                modifier *= factor
             if ps.overtime_active and emp.available:
                 modifier = min(
                     modifier * self.OVERTIME_PRODUCTIVITY_BOOST, self.OVERTIME_PRODUCTIVITY_CAP

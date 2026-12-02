@@ -25,31 +25,32 @@ class EventsMixin(EngineState):
             if event_type == "employee_unavailable":
                 emp_id = event["employee_id"]
                 duration = event["duration"]
-                for emp in ps.employees:
-                    if emp.id == emp_id:
-                        emp.available = False
-                        emp.unavailable_until = ps.day + duration
-                        # Unassign from current task and clear the assignment
-                        # state, so they come back idle (and recover) unless
-                        # given new work
-                        if emp.assigned_task_id:
-                            for task in ps.tasks:
-                                if task.id == emp.assigned_task_id:
-                                    task.assigned_employees = [
-                                        e for e in task.assigned_employees if e != emp_id
-                                    ]
-                            emp.assigned_task_id = None
-                        emp.workload = 0.0
-                        emp.days_on_current_task = 0
-                        self._messages.append(event["message"])
+                emp = self._employees_by_id().get(emp_id)
+                if emp is not None:
+                    emp.available = False
+                    emp.unavailable_until = ps.day + duration
+                    # Unassign from current task and clear the assignment
+                    # state, so they come back idle (and recover) unless
+                    # given new work
+                    if emp.assigned_task_id:
+                        task = self._tasks_by_id().get(emp.assigned_task_id)
+                        if task is not None:
+                            task.assigned_employees = [
+                                e for e in task.assigned_employees if e != emp_id
+                            ]
+                        emp.assigned_task_id = None
+                    emp.workload = 0.0
+                    emp.days_on_current_task = 0
+                    self._messages.append(event["message"])
 
             elif event_type == "task_effort_increase":
                 task_id = event["task_id"]
                 increase = event["effort_increase"]
-                for task in ps.tasks:
-                    if task.id == task_id and task.status != "done":
-                        task.remaining_effort += increase
-                        self._messages.append(event["message"])
+                # Looked up per event: an earlier add_task today may have added it
+                task = self._tasks_by_id().get(task_id)
+                if task is not None and task.status != "done":
+                    task.remaining_effort += increase
+                    self._messages.append(event["message"])
 
             elif event_type == "add_task":
                 new_task_data = event["task"]

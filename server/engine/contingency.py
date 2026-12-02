@@ -46,17 +46,18 @@ class ContingencyMixin(EngineState):
         elif contingency == "defer_low_priority_work":
             if not ps.low_priority_deferred:
                 ps.low_priority_deferred = True
+                employees_by_id = self._employees_by_id()
                 for task in ps.tasks:
                     if task.priority == "low" and task.status in ("todo", "blocked", "in_progress"):
                         # "deferred" is terminal: unblocking and assignment leave it alone.
                         task.status = "deferred"
                         # Remove any assignments and free the employees
                         for emp_id in task.assigned_employees:
-                            for emp in ps.employees:
-                                if emp.id == emp_id:
-                                    emp.assigned_task_id = None
-                                    emp.workload = 0.0
-                                    emp.days_on_current_task = 0
+                            emp = employees_by_id.get(emp_id)
+                            if emp is not None:
+                                emp.assigned_task_id = None
+                                emp.workload = 0.0
+                                emp.days_on_current_task = 0
                         task.assigned_employees = []
                 self._messages.append("Low priority work deferred to focus on critical tasks")
 
