@@ -15,6 +15,8 @@ Version history:
          - the reassignment penalty counts each accepted reassignment once
            (rejected and repeated assignments aren't penalized)
          - escalating tasks to critical is limited to 3 tasks per episode
+         - completion rewards and the grader use each task's original
+           (scenario-defined) priority and critical flag
 """
 
 SCORING_VERSION = "2"

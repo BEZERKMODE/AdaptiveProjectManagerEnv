@@ -205,7 +205,7 @@ Deferring is an explicit scope cut. A `deferred` task can't be assigned or resta
 
 ### Escalating Tasks
 
-`reprioritized_tasks` raises tasks to `critical` priority and puts them on the critical path. Escalation is limited to **3 tasks per episode** (`MAX_REPRIORITIZATIONS`): it is for flagging the few tasks that matter right now, for example to keep a low-priority task from being deferred, not for making everything critical. Only unresolved tasks that aren't critical yet can be escalated; already-critical tasks and repeats don't use up the limit, and rejected escalations are reported in the observation message. An escalated task is treated as critical from then on (it can be overdue against the project deadline and counts toward stakeholder progress).
+`reprioritized_tasks` raises tasks to `critical` priority and puts them on the critical path. Escalation is limited to **3 tasks per episode** (`MAX_REPRIORITIZATIONS`): it is for flagging the few tasks that matter right now, for example to keep a low-priority task from being deferred, not for making everything critical. Only unresolved tasks that aren't critical yet can be escalated; already-critical tasks and repeats don't use up the limit, and rejected escalations are reported in the observation message. An escalated task is treated as critical from then on (it can be overdue against the project deadline and counts toward stakeholder progress), but it is still rewarded and graded by its original priority.
 
 ---
 
@@ -242,7 +242,7 @@ At episode end, the grader computes a normalized score in [0.0, 1.0]:
 Score = 0.35 × Completion + 0.25 × Deadline + 0.15 × Budget + 0.15 × TeamHealth + 0.10 × Satisfaction
 ```
 
-Each component is normalized to [0, 1]. The deadline component is 0 unless every critical-path task is done; then it is 0.8 plus an early-finish bonus of up to 0.2 (unused days / total days). Episodes never run past the deadline, so there is no separate lateness penalty. The weights reflect real PM priorities: delivery matters most, but burning the team or blowing the budget produces a lower score even with 100% task completion.
+Each component is normalized to [0, 1]. Completion is weighted by priority (critical 4, high 3, medium 2, low 1). Priorities and the critical path are always the scenario's own (`original_priority`, `original_is_critical_path`): escalating a task changes neither its completion weight, nor the deadline check, nor its step-reward completion bonus. The deadline component is 0 unless every critical-path task is done; then it is 0.8 plus an early-finish bonus of up to 0.2 (unused days / total days). Episodes never run past the deadline, so there is no separate lateness penalty. The weights reflect real PM priorities: delivery matters most, but burning the team or blowing the budget produces a lower score even with 100% task completion.
 
 The step reward and terminal grader are intentionally aligned: optimizing step rewards should also optimize the final score. This prevents the common failure where an agent learns to maximize intermediate rewards while producing poor final outcomes.
 
@@ -306,6 +306,8 @@ class TaskState(BaseModel):
     remaining_effort: float  # Continuous: tracks long-running work
     dependencies: List[str]
     is_critical_path: bool
+    original_priority: str  # Scenario-defined priority, used for scoring
+    original_is_critical_path: bool  # Scenario-defined critical flag, used for scoring
 
 
 class EmployeeState(BaseModel):
