@@ -20,6 +20,13 @@ def _instructions(dockerfile: str = DOCKERFILE):
     return result
 
 
+def _final_stage():
+    """The instructions of the last (runtime) stage."""
+    instructions = _instructions()
+    start = max(i for i, (keyword, _) in enumerate(instructions) if keyword == "FROM")
+    return instructions[start:]
+
+
 def _args():
     return dict(
         rest.split("=", 1) for keyword, rest in _instructions() if keyword == "ARG" and "=" in rest
@@ -46,3 +53,25 @@ def test_uv_comes_from_the_pinned_uv_image():
     assert re.fullmatch(r"\d+\.\d+\.\d+", version)  # a release, not `latest`
     assert "astral.sh/uv/install.sh" not in DOCKERFILE
     assert not re.search(r"curl[^\n]*\|\s*(ba)?sh", DOCKERFILE)
+
+
+def test_runtime_runs_as_uid_1000():
+    final = _final_stage()
+    users = [rest for keyword, rest in final if keyword == "USER"]
+    assert users, "the runtime stage must switch to a non-root user"
+    uid = users[-1].replace("${APP_UID}", _args()["APP_UID"])
+    assert uid == "1000"  # Hugging Face Spaces runs containers as uid 1000
+    assert any(k == "RUN" and "useradd" in r and "--uid ${APP_UID}" in r for k, r in final)
+    # Everything the app reads is owned by that user.
+    copies = [rest for keyword, rest in final if keyword == "COPY"]
+    assert copies and all("--chown=${APP_UID}:${APP_UID}" in c for c in copies)
+    # The USER switch comes before the command it applies to.
+    keywords = [keyword for keyword, _ in final]
+    assert keywords.index("USER") < keywords.index("CMD")
+
+
+def test_runtime_serves_port_8000():
+    final = _final_stage()
+    assert ("EXPOSE", "8000") in final
+    cmd = [rest for keyword, rest in final if keyword == "CMD"][-1]
+    assert "--port 8000" in cmd and "--host 0.0.0.0" in cmd

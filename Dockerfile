@@ -58,13 +58,24 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # Final runtime stage
 FROM ${BASE_IMAGE}
 
+# The server runs as an unprivileged user. uid 1000 is the uid Hugging Face
+# Spaces runs containers as, so the image behaves the same there and locally.
+ARG APP_UID=1000
+RUN useradd --create-home --uid ${APP_UID} --user-group app
+
 WORKDIR /app
 
 # Copy the virtual environment from builder
-COPY --from=builder /app/env/.venv /app/.venv
+COPY --from=builder --chown=${APP_UID}:${APP_UID} /app/env/.venv /app/.venv
 
 # Copy the environment code
-COPY --from=builder /app/env /app/env
+COPY --from=builder --chown=${APP_UID}:${APP_UID} /app/env /app/env
+
+RUN chown ${APP_UID}:${APP_UID} /app
+USER ${APP_UID}
+# Libraries that cache under $HOME (Gradio, Hugging Face) write to the user's
+# home directory, not /root.
+ENV HOME=/home/app
 
 # Set PATH to use the virtual environment
 ENV PATH="/app/.venv/bin:$PATH"
@@ -77,6 +88,8 @@ ENV ENABLE_WEB_INTERFACE=true
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
+
+EXPOSE 8000
 
 # Run the FastAPI server
 # The module path is constructed to work with the /app/env structure
