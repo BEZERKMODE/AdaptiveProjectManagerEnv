@@ -19,7 +19,7 @@ tags:
 
 **An OpenEnv reinforcement learning environment that simulates software project management under uncertainty.**
 
-[![OpenEnv Compatible](https://img.shields.io/badge/OpenEnv-Compatible-blue)](https://github.com/openenv)
+[![OpenEnv Compatible](https://img.shields.io/badge/OpenEnv-Compatible-blue)](https://github.com/meta-pytorch/OpenEnv)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-BSD--3-green.svg)](LICENSE)
 [![HF Space](https://img.shields.io/badge/HuggingFace-Live-yellow)](https://huggingface.co/spaces/virustechhacks/adaptive-project-management)
@@ -461,6 +461,12 @@ The environment is designed to support questions such as:
 - **Deterministic disruptions.** Risks carry a probability field but always fire on their scheduled day.
 - **Reward-shaping loopholes.** Duplicate assignments in a single action each earn the skill-match bonus, reprioritization to critical is unbounded, and emergency funding can be requested repeatedly. Fixes will ship as a versioned scoring update so that results remain comparable.
 - **Baselines.** The LLM baseline uses a single model and prompt; heuristic and random ranges are approximate.
+
+---
+
+## License
+
+Released under the [BSD 3-Clause License](LICENSE). The project skeleton was generated with the [OpenEnv](https://github.com/meta-pytorch/OpenEnv) environment template; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 
