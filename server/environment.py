@@ -95,6 +95,9 @@ class AdaptiveProjectManagerEnv(Environment):
     TECH_DEBT_MIN_DELAY = 2  # Min days before bug appears
     TECH_DEBT_MAX_DELAY = 4  # Max days before bug appears
 
+    # Scheduled-event effects
+    BURNOUT_CHECK_DEFAULT_DURATION = 4  # Days a burnout_check penalty lasts if the event omits it
+
     def __init__(self):
         """Initialize the environment."""
         self._state = State(episode_id=str(uuid4()), step_count=0)
@@ -106,6 +109,8 @@ class AdaptiveProjectManagerEnv(Environment):
         self._cumulative_reward: float = 0.0
         self._done: bool = False
         self._pending_bugs: List[Dict[str, Any]] = []  # Scheduled bug tasks from tech debt
+        # Temporary productivity penalties: {"employee_id", "factor", "until_day"}
+        self._productivity_penalties: List[Dict[str, Any]] = []
 
     def reset(
         self,
@@ -149,6 +154,7 @@ class AdaptiveProjectManagerEnv(Environment):
         self._cumulative_reward = 0.0
         self._done = False
         self._pending_bugs = []
+        self._productivity_penalties = []
 
         # Create project state from task config
         self._project_state = ProjectState(
@@ -215,6 +221,9 @@ class AdaptiveProjectManagerEnv(Environment):
 
         # 0.5 Process any pending bug tasks from technical debt
         self._process_pending_bugs()
+
+        # 0.75 Let timed productivity penalties from earlier events wear off
+        self._expire_productivity_penalties()
 
         # 1. Process scheduled events for this day
         self._process_scheduled_events()
@@ -384,12 +393,22 @@ class AdaptiveProjectManagerEnv(Environment):
                     sum(e.burnout for e in ps.employees) / len(ps.employees) if ps.employees else 0
                 )
                 if avg_burnout > threshold:
+                    # A timed effect: affected employees work at `penalty` x their
+                    # normal productivity on this day and the next duration - 1
+                    # days, then recover (see _refresh_productivity_modifiers).
                     affected_skills = event["affected_skills"]
                     penalty = event["productivity_penalty"]
+                    duration = event.get("duration", self.BURNOUT_CHECK_DEFAULT_DURATION)
                     for emp in ps.employees:
                         if any(skill in emp.skills for skill in affected_skills):
-                            emp.base_productivity *= penalty
-                    self._messages.append(event["message"])
+                            self._productivity_penalties.append(
+                                {
+                                    "employee_id": emp.id,
+                                    "factor": penalty,
+                                    "until_day": ps.day + duration,
+                                }
+                            )
+                    self._messages.append(f"{event['message']} (for {duration} days)")
 
             # Mark associated risk as triggered
             for risk in ps.risks:
@@ -833,17 +852,31 @@ class AdaptiveProjectManagerEnv(Environment):
 
             emp.burnout = max(0.0, min(1.0, emp.burnout + delta))
 
+    def _expire_productivity_penalties(self):
+        """Drop timed productivity penalties whose last day has passed."""
+        day = self._project_state.day
+        expired = [p for p in self._productivity_penalties if day >= p["until_day"]]
+        if expired:
+            self._productivity_penalties = [
+                p for p in self._productivity_penalties if day < p["until_day"]
+            ]
+            self._messages.append("Burnout productivity penalty has worn off")
+
     def _refresh_productivity_modifiers(self):
         """
         Recompute each employee's effective productivity modifier for today.
 
         The modifier is derived from the stored base productivity rather than
-        accumulated, so the overtime boost is a flat +20% on overtime days and
-        disappears on other days.
+        accumulated: active timed penalties (from burnout_check events) are
+        multiplied in, and the overtime boost is a flat +20% on overtime days.
+        Both disappear once they no longer apply.
         """
         ps = self._project_state
         for emp in ps.employees:
             modifier = emp.base_productivity
+            for penalty in self._productivity_penalties:
+                if penalty["employee_id"] == emp.id:
+                    modifier *= penalty["factor"]
             if ps.overtime_active and emp.available:
                 modifier = min(
                     modifier * self.OVERTIME_PRODUCTIVITY_BOOST, self.OVERTIME_PRODUCTIVITY_CAP

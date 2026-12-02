@@ -108,7 +108,7 @@ Three difficulty levels, each modeling a real software delivery scenario. Diffic
 
 - **Easy**: Can the agent handle basic dependency-aware scheduling? Start T1 and T2 in parallel to unblock T3. A strong heuristic solves this.
 - **Medium**: Can the agent reason about tradeoffs? Long-running tasks (6-day payment integration) must start early. A key employee goes unavailable mid-project. Greedy shortest-task-first policies miss the deadline.
-- **Hard**: Can the agent plan across overlapping crises? Six disruptions interact across 22 days: early overtime helps short-term throughput but triggers the day-15 burnout check, which halves QA productivity and threatens the release. A production incident on day 7 demands immediate attention while the key backend developer is already unavailable. On day 18, the DevOps lead gets poached. Local heuristics fail.
+- **Hard**: Can the agent plan across overlapping crises? Six disruptions interact across 22 days: early overtime helps short-term throughput but triggers the day-15 burnout check, which halves QA productivity for 4 days and threatens the release. A production incident on day 7 demands immediate attention while the key backend developer is already unavailable. On day 18, the DevOps lead gets poached. Local heuristics fail.
 
 ### Baseline Scores
 
@@ -179,7 +179,7 @@ Medium and hard tasks include deterministic disruptions at specific days:
 | Scope change | Payment integration needs +2 days effort | Deadline pressure increases |
 | Compliance requirement | New mandatory audit task injected | Scope grows mid-project |
 | Vendor delay | External integration delayed +3 days | Blocking dependency extends |
-| Burnout cascade | If team burnout > 0.6, QA productivity halves | Delayed consequence of overwork |
+| Burnout cascade | If team burnout > 0.6, QA productivity halves for 4 days | Delayed consequence of overwork |
 | Key person risk | DevOps lead poached, unavailable 2 days | Late-project capacity loss |
 
 Events are seeded, so they occur on the same day every run. The agent must learn to anticipate and mitigate them.
