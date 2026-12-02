@@ -3,6 +3,25 @@ Hard Task Grader: Enterprise Migration Crisis
 
 Deterministic grader for the hard task.
 Accounts for: compliance audit, vendor delay, production hotfix, key person risk.
+
+End-of-episode burnout is charged twice on purpose (reviewed in plan #45):
+
+1. The base score's team-health component, 0.15 * (1 - avg_burnout), is
+   linear: every point of burnout costs the same, whether the team ends at
+   0.3 or 0.95.
+2. On top of it, this grader subtracts (avg_burnout - 0.6) * 0.25 when the
+   average is above 0.6.
+
+The second term is kept because it makes the team-health cost convex, which
+the linear term can't express. Above 0.6 the team is on its way to the
+simulator's failure modes (productivity halves above 0.8, collapse at 0.9),
+and burnout control is one of the things the hard scenario exists to test
+(its burnout_check event and key-person risk punish an exhausted team
+mid-episode). The 0.6 threshold matches the step reward's burnout penalty
+(PENALTY_BURNOUT_THRESHOLD in server/environment.py), so the step signal and
+the terminal score agree on where "too much" starts. The marginal cost of
+burnout is 0.15 per unit up to 0.6 and 0.40 per unit above it; the extra
+term is at most 0.10, so it can't outweigh delivery.
 """
 
 from typing import TYPE_CHECKING
@@ -11,6 +30,11 @@ from .base_grader import compute_final_score
 
 if TYPE_CHECKING:
     from models import ProjectState
+
+# End-of-episode burnout above this average costs extra (see module docstring)
+BURNOUT_PENALTY_THRESHOLD = 0.6
+# Extra score lost per unit of average burnout above the threshold
+BURNOUT_PENALTY_RATE = 0.25
 
 
 def grade_hard(state: "ProjectState") -> float:
@@ -48,13 +72,13 @@ def grade_hard(state: "ProjectState") -> float:
             # Penalty for failing to resolve production incident
             base_score = max(0.0, base_score - 0.08)
 
-    # Penalty for high average burnout at end (threshold 0.6, stricter than before)
+    # Extra penalty for high average burnout at the end, on top of the base
+    # team-health component (deliberate; see the module docstring)
     avg_burnout = (
         sum(e.burnout for e in state.employees) / len(state.employees) if state.employees else 0
     )
-    if avg_burnout > 0.6:
-        # Graduated penalty: burns harder as burnout climbs
-        penalty = (avg_burnout - 0.6) * 0.25
+    if avg_burnout > BURNOUT_PENALTY_THRESHOLD:
+        penalty = (avg_burnout - BURNOUT_PENALTY_THRESHOLD) * BURNOUT_PENALTY_RATE
         base_score = max(0.0, base_score - penalty)
 
     return max(0.0, min(1.0, base_score))
