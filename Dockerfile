@@ -4,7 +4,15 @@
 # - Standalone environments (with openenv from PyPI/Git)
 # The build script (openenv build) handles context detection and sets appropriate build args.
 
-ARG BASE_IMAGE=ghcr.io/meta-pytorch/openenv-base:latest
+# Base image, pinned so a rebuild gets the same Python and system packages.
+# openenv-base publishes no version tags, only `latest` and one `sha-<commit>`
+# tag per OpenEnv build; this is the sha tag `latest` pointed to when it was
+# pinned (same digest). The image only supplies Python 3.11 and the OS: the
+# app's dependencies, openenv-core included, come from uv.lock. To bump, pick
+# a newer sha-* tag from
+#   https://github.com/orgs/meta-pytorch/packages/container/package/openenv-base
+# or override it per build: docker build --build-arg BASE_IMAGE=<image> .
+ARG BASE_IMAGE=ghcr.io/meta-pytorch/openenv-base:sha-d2099e0
 FROM ${BASE_IMAGE} AS builder
 
 WORKDIR /app

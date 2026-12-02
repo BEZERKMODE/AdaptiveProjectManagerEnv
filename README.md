@@ -443,6 +443,8 @@ docker build -t adaptive-project-manager:latest .
 docker run -p 8000:8000 adaptive-project-manager:latest
 ```
 
+The base image is pinned (`ARG BASE_IMAGE` in the `Dockerfile`). `openenv-base` has no version tags, only `latest` and a `sha-<commit>` tag per OpenEnv build, so the pin is a `sha-*` tag; the Dockerfile comment says how to bump it, and `--build-arg BASE_IMAGE=<image>` overrides it for one build.
+
 ### Deploy
 
 ```bash
