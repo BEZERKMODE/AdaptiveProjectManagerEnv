@@ -462,8 +462,20 @@ class AdaptiveProjectManagerEnv(Environment):
                     task.is_critical_path = True
 
     def _process_assignments(self, assignments: List[Assignment]):
-        """Process employee-task assignments."""
+        """
+        Process employee-task assignments.
+
+        Assignments that can't be carried out are skipped, and each distinct
+        rejection is reported in the observation message so the agent can learn
+        from it.
+        """
         ps = self._project_state
+        rejections: List[str] = []
+
+        def reject(emp_id: str, task_id: str, reason: str) -> None:
+            entry = f"{emp_id}->{task_id} ({reason})"
+            if entry not in rejections:
+                rejections.append(entry)
 
         for assignment in assignments:
             emp_id = assignment.employee_id
@@ -472,25 +484,30 @@ class AdaptiveProjectManagerEnv(Environment):
             # Find employee
             emp = next((e for e in ps.employees if e.id == emp_id), None)
             if emp is None:
+                reject(emp_id, task_id, "unknown employee")
                 continue
 
             # Check if employee is available
             if not emp.available:
+                reject(emp_id, task_id, "employee unavailable")
                 continue
 
             # Find task
             task = next((t for t in ps.tasks if t.id == task_id), None)
             if task is None:
+                reject(emp_id, task_id, "unknown task")
                 continue
 
             # Check if task is available for assignment: finished, cancelled
             # and deferred tasks can't be (re)started
             if task.is_resolved:
+                reject(emp_id, task_id, f"task is {task.status}")
                 continue
 
             # Check dependencies - can't work on blocked tasks
             if self._has_unmet_dependencies(task):
                 task.status = "blocked"
+                reject(emp_id, task_id, "task has unfinished dependencies")
                 continue
 
             # Remove from previous assignment if any
@@ -536,6 +553,9 @@ class AdaptiveProjectManagerEnv(Environment):
 
             task.status = "in_progress"
             emp.workload = 1.0  # Full workload when assigned
+
+        if rejections:
+            self._messages.append("Assignments rejected: " + "; ".join(rejections))
 
     def _has_unmet_dependencies(self, task: TaskState) -> bool:
         """Check if task has unmet dependencies."""
