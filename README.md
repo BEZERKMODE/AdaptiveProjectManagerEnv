@@ -379,7 +379,8 @@ openenv push --repo-id your-username/adaptive-project-manager
 ## Testing
 
 ```bash
-uv run python -m pytest debug_scripts/test_main.py -v
+uv sync --extra dev  # installs pytest
+uv run pytest
 ```
 
 All graders verified for bound compliance: scores always in [0.0, 1.0]. Deterministic seeds ensure reproducible results across runs.
