@@ -1,0 +1,15 @@
+"""
+Version of the scoring rules (step reward and final grader).
+
+Bump SCORING_VERSION in any change that alters step rewards or final scores,
+so benchmark results produced under different rules aren't compared by
+mistake. The scoring before versioning was introduced is implicitly "1".
+
+Version history:
+    "2": the first versioned release. Covers every score-changing fix made
+         before it was published:
+         - simulator-correctness fixes (overtime, burnout, budget, timeline,
+           task status and deadline handling)
+"""
+
+SCORING_VERSION = "2"
