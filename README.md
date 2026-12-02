@@ -418,7 +418,10 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
     └── hard_grader.py               # Hard task grader (crisis-aware)
 ├── scripts/
 │   ├── local_verify.py              # Checks scenario configs and inference log format
+│   ├── quick_test.py                # Smoke-tests one episode against the Docker image
+│   ├── debug_score.py               # Traces episode termination and final score (Docker)
 │   └── validate_deployment.sh/.ps1  # Checks the HF Space, Docker build and `openenv validate`
+├── tests/                           # pytest suite (`uv run pytest`)
 └── docs/
     └── RESULTS.md                   # Test results and episode traces
 ```
