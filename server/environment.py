@@ -888,7 +888,7 @@ class AdaptiveProjectManagerEnv(Environment):
         overdue_critical = sum(
             1
             for t in ps.tasks
-            if t.is_critical_path and t.status != "done" and ps.day > ps.total_days * 0.8
+            if t.is_critical_path and not t.is_resolved and ps.day > ps.total_days * 0.8
         )  # Late in project
         reward -= self.PENALTY_OVERDUE_CRITICAL * overdue_critical
 
@@ -924,8 +924,8 @@ class AdaptiveProjectManagerEnv(Environment):
         # Calculate expected progress
         expected_progress = ps.day / ps.total_days
 
-        # Calculate actual critical path progress
-        critical_tasks = [t for t in ps.tasks if t.is_critical_path]
+        # Calculate actual critical path progress (cancelled alternatives are out of scope)
+        critical_tasks = [t for t in ps.tasks if t.is_critical_path and t.in_scope]
         if critical_tasks:
             actual_progress = sum(1 for t in critical_tasks if t.status == "done") / len(
                 critical_tasks

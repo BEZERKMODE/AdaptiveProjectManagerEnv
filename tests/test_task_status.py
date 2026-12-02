@@ -1,6 +1,9 @@
 """Tests for how task statuses count as resolved, remaining, blocked or deferred."""
 
-from models import ProjectAction
+import pytest
+
+from graders.base_grader import _compute_completion_score, _compute_deadline_score
+from models import ProjectAction, ProjectState, TaskState
 
 
 def _task(env, task_id):
@@ -38,3 +41,49 @@ def test_cancelled_task_is_left_out_of_progress_metrics(easy_env):
     assert obs.project_completion == 1.0
     assert obs.critical_path_progress == 1.0
     assert obs.overdue_tasks == 0
+
+
+# --- #20: cancelled tasks are left out of scoring ----------------------------
+
+
+def _scored_task(task_id, status, priority="critical"):
+    return TaskState(
+        id=task_id,
+        required_skill="backend",
+        priority=priority,
+        status=status,
+        is_critical_path=True,
+        original_effort=2.0,
+        remaining_effort=0.0,
+    )
+
+
+def test_cancelled_alternative_does_not_lower_completion_or_deadline_score():
+    state = ProjectState(
+        day=10,
+        total_days=20,
+        tasks=[
+            _scored_task("build", "cancelled"),
+            _scored_task("buy", "done"),
+            _scored_task("other", "done", priority="high"),
+        ],
+    )
+
+    assert _compute_completion_score(state) == 1.0
+    assert _compute_deadline_score(state) == pytest.approx(0.8 + 0.2)
+
+
+def test_cancelled_critical_task_does_not_cost_satisfaction_or_reward(easy_env):
+    _finish_all_but_cancel(easy_env, "task_5")  # critical-path task
+    state = easy_env.get_project_state()
+    state.day = state.total_days - 1  # late in the project: overdue penalty applies
+    state.stakeholder_satisfaction = 0.5
+
+    obs = easy_env.step(ProjectAction())
+
+    # Critical path fully resolved: satisfaction recovers instead of dropping
+    assert state.stakeholder_satisfaction == pytest.approx(0.52)
+    # Only the daily time cost; no overdue-critical penalty for the cancelled task
+    assert obs.reward == pytest.approx(
+        -easy_env.PENALTY_TIME_COST / easy_env.REWARD_NORMALIZE_FACTOR
+    )
