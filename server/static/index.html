@@ -21,9 +21,9 @@
             --text-secondary: #8B93B0;
             --border: #2A3447;
         }
-        
+
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        
+
         body {
             font-family: 'IBM Plex Mono', monospace;
             background: var(--bg-dark);
@@ -31,7 +31,7 @@
             line-height: 1.6;
             overflow-x: hidden;
         }
-        
+
         .scanlines {
             position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
@@ -40,7 +40,7 @@
             z-index: 9999;
             opacity: 0.3;
         }
-        
+
         .header {
             background: var(--bg-panel);
             border-bottom: 2px solid var(--amber);
@@ -53,7 +53,7 @@
             z-index: 100;
             box-shadow: 0 4px 20px rgba(0,0,0,0.5);
         }
-        
+
         .header h1 {
             font-family: 'Crimson Pro', serif;
             font-size: 28px;
@@ -62,7 +62,7 @@
             color: var(--amber);
             text-transform: uppercase;
         }
-        
+
         .status-bar {
             display: flex;
             gap: 30px;
@@ -70,13 +70,13 @@
             text-transform: uppercase;
             letter-spacing: 1px;
         }
-        
+
         .status-item {
             display: flex;
             align-items: center;
             gap: 8px;
         }
-        
+
         .status-dot {
             width: 8px;
             height: 8px;
@@ -84,25 +84,25 @@
             background: var(--green);
             animation: pulse 2s infinite;
         }
-        
+
         @keyframes pulse {
             0%, 100% { opacity: 1; }
             50% { opacity: 0.3; }
         }
-        
+
         .container {
             padding: 30px;
             max-width: 2000px;
             margin: 0 auto;
         }
-        
+
         .grid {
             display: grid;
             grid-template-columns: 1.2fr 1fr 1fr;
             gap: 20px;
             margin-bottom: 20px;
         }
-        
+
         .panel {
             background: var(--bg-panel);
             border: 1px solid var(--border);
@@ -111,7 +111,7 @@
             position: relative;
             overflow: hidden;
         }
-        
+
         .panel::before {
             content: '';
             position: absolute;
@@ -122,7 +122,7 @@
             background: linear-gradient(90deg, var(--cyan), var(--amber));
             opacity: 0.6;
         }
-        
+
         .panel-header {
             font-family: 'Crimson Pro', serif;
             font-size: 18px;
@@ -135,12 +135,12 @@
             justify-content: space-between;
             align-items: center;
         }
-        
+
         .panel-header-icon {
             font-size: 20px;
             opacity: 0.7;
         }
-        
+
         #dependency-viz {
             height: 320px;
             background: var(--bg-card);
@@ -149,20 +149,20 @@
             position: relative;
             margin-bottom: 20px;
         }
-        
+
         .metric-grid {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
             gap: 12px;
         }
-        
+
         .metric {
             background: var(--bg-card);
             border-left: 3px solid var(--cyan);
             padding: 15px;
             border-radius: 4px;
         }
-        
+
         .metric-label {
             font-size: 10px;
             text-transform: uppercase;
@@ -170,20 +170,20 @@
             color: var(--text-secondary);
             margin-bottom: 8px;
         }
-        
+
         .metric-value {
             font-size: 32px;
             font-weight: 600;
             color: var(--amber);
             font-family: 'IBM Plex Mono', monospace;
         }
-        
+
         .employee-list {
             display: flex;
             flex-direction: column;
             gap: 10px;
         }
-        
+
         .employee {
             background: var(--bg-card);
             border: 1px solid var(--border);
@@ -194,12 +194,12 @@
             align-items: center;
             transition: all 0.3s ease;
         }
-        
+
         .employee:hover {
             border-color: var(--cyan);
             transform: translateX(4px);
         }
-        
+
         .employee-name {
             font-size: 12px;
             font-weight: 600;
@@ -207,13 +207,13 @@
             text-transform: uppercase;
             letter-spacing: 1px;
         }
-        
+
         .employee-skills {
             font-size: 10px;
             color: var(--text-secondary);
             margin-top: 4px;
         }
-        
+
         .burnout-indicator {
             width: 60px;
             height: 6px;
@@ -221,13 +221,13 @@
             border-radius: 3px;
             overflow: hidden;
         }
-        
+
         .burnout-fill {
             height: 100%;
             background: linear-gradient(90deg, var(--green), var(--amber), var(--red));
             transition: width 0.5s ease;
         }
-        
+
         .assignment {
             background: linear-gradient(135deg, #1E2738, #2A3447);
             border-left: 4px solid var(--amber);
@@ -236,25 +236,25 @@
             margin-bottom: 12px;
             animation: slideIn 0.4s ease;
         }
-        
+
         @keyframes slideIn {
             from { opacity: 0; transform: translateX(-20px); }
             to { opacity: 1; transform: translateX(0); }
         }
-        
+
         .assignment-header {
             display: flex;
             justify-content: space-between;
             margin-bottom: 10px;
         }
-        
+
         .assignment-emp {
             font-size: 13px;
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 1px;
         }
-        
+
         .skill-badge {
             font-size: 10px;
             padding: 4px 10px;
@@ -263,22 +263,22 @@
             text-transform: uppercase;
             letter-spacing: 1px;
         }
-        
+
         .skill-badge.perfect {
             background: var(--green);
             color: var(--bg-dark);
         }
-        
+
         .skill-badge.partial {
             background: var(--amber);
             color: var(--bg-dark);
         }
-        
+
         .assignment-task {
             font-size: 11px;
             color: var(--text-secondary);
         }
-        
+
         .critical-alert {
             background: rgba(255, 71, 87, 0.15);
             border: 2px solid var(--red);
@@ -290,36 +290,36 @@
             letter-spacing: 1px;
             animation: glow 2s infinite;
         }
-        
+
         @keyframes glow {
             0%, 100% { box-shadow: 0 0 10px rgba(255, 71, 87, 0.3); }
             50% { box-shadow: 0 0 20px rgba(255, 71, 87, 0.6); }
         }
-        
+
         #reward-viz {
             height: 220px;
             margin-bottom: 20px;
         }
-        
+
         .timeline {
             max-height: 350px;
             overflow-y: auto;
             padding-right: 10px;
         }
-        
+
         .timeline::-webkit-scrollbar {
             width: 6px;
         }
-        
+
         .timeline::-webkit-scrollbar-track {
             background: var(--bg-card);
         }
-        
+
         .timeline::-webkit-scrollbar-thumb {
             background: var(--border);
             border-radius: 3px;
         }
-        
+
         .timeline-event {
             border-left: 2px solid var(--cyan);
             padding-left: 15px;
@@ -328,12 +328,12 @@
             position: relative;
             animation: fadeIn 0.5s ease;
         }
-        
+
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(-10px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        
+
         .timeline-event::before {
             content: '';
             position: absolute;
@@ -344,23 +344,23 @@
             border-radius: 50%;
             background: var(--cyan);
         }
-        
+
         .timeline-event.complete::before {
             background: var(--green);
         }
-        
+
         .timeline-event.complete {
             border-left-color: var(--green);
         }
-        
+
         .timeline-event.warning::before {
             background: var(--amber);
         }
-        
+
         .timeline-event.warning {
             border-left-color: var(--amber);
         }
-        
+
         .timeline-day {
             font-size: 9px;
             text-transform: uppercase;
@@ -368,12 +368,12 @@
             color: var(--text-secondary);
             margin-bottom: 5px;
         }
-        
+
         .timeline-message {
             font-size: 12px;
             color: var(--text-primary);
         }
-        
+
         .controls {
             position: fixed;
             bottom: 30px;
@@ -382,7 +382,7 @@
             gap: 12px;
             z-index: 200;
         }
-        
+
         .btn {
             padding: 14px 28px;
             border: none;
@@ -396,28 +396,28 @@
             transition: all 0.3s ease;
             box-shadow: 0 4px 15px rgba(0,0,0,0.3);
         }
-        
+
         .btn-primary {
             background: linear-gradient(135deg, var(--amber), #FF8C42);
             color: var(--bg-dark);
         }
-        
+
         .btn-primary:hover {
             transform: translateY(-2px);
             box-shadow: 0 6px 20px rgba(255, 184, 77, 0.4);
         }
-        
+
         .btn-secondary {
             background: var(--bg-panel);
             color: var(--text-primary);
             border: 2px solid var(--border);
         }
-        
+
         .btn-secondary:hover {
             border-color: var(--cyan);
             color: var(--cyan);
         }
-        
+
         .task-select {
             background: var(--bg-panel);
             color: var(--text-primary);
@@ -429,14 +429,14 @@
             font-weight: 600;
             cursor: pointer;
         }
-        
+
         .empty {
             text-align: center;
             padding: 40px;
             color: var(--text-secondary);
             font-size: 12px;
         }
-        
+
         .legend {
             display: flex;
             gap: 20px;
@@ -444,7 +444,7 @@
             font-size: 10px;
             flex-wrap: wrap;
         }
-        
+
         .legend-item {
             display: flex;
             align-items: center;
@@ -453,7 +453,7 @@
             text-transform: uppercase;
             letter-spacing: 1px;
         }
-        
+
         .legend-box {
             width: 14px;
             height: 14px;
@@ -463,7 +463,7 @@
 </head>
 <body>
     <div class="scanlines"></div>
-    
+
     <div class="header">
         <h1>◉ Mission Control</h1>
         <div class="status-bar">
@@ -479,7 +479,7 @@
             </div>
         </div>
     </div>
-    
+
     <div class="container">
         <div class="grid">
             <div class="panel">
@@ -516,7 +516,7 @@
                     <div class="employee-list" id="employees"></div>
                 </div>
             </div>
-            
+
             <div class="panel">
                 <div class="panel-header">
                     DECISIONS <span class="panel-header-icon">▸</span>
@@ -524,7 +524,7 @@
                 <div id="critical-path"></div>
                 <div id="assignments"></div>
             </div>
-            
+
             <div class="panel">
                 <div class="panel-header">
                     OUTCOMES <span class="panel-header-icon">▸</span>
@@ -549,7 +549,7 @@
             </div>
         </div>
     </div>
-    
+
     <div class="controls">
         <select class="task-select" id="task-select">
             <option value="easy">EASY</option>
@@ -560,7 +560,7 @@
         <button class="btn btn-primary" id="step-btn">▸ STEP</button>
         <button class="btn btn-primary" id="auto-btn">⚡ AUTO</button>
     </div>
-    
+
     <script>
         let state = null;
         let task = 'easy';
@@ -569,7 +569,7 @@
         let auto = false;
         let autoInterval = null;
         let rewardData = { complete: 0, critical: 0, unblock: 0, skill: 0, penalty: 0 };
-        
+
         document.addEventListener('DOMContentLoaded', () => {
             initChart();
             document.getElementById('reset-btn').onclick = reset;
@@ -577,7 +577,7 @@
             document.getElementById('auto-btn').onclick = toggleAuto;
             document.getElementById('task-select').onchange = (e) => { task = e.target.value; };
         });
-        
+
         async function reset() {
             try {
                 stopAuto();
@@ -599,7 +599,7 @@
                 log(0, '✗ ERROR: ' + e.message, 'warning');
             }
         }
-        
+
         async function step() {
             if (!state || state.done) return;
             try {
@@ -626,28 +626,28 @@
                 log(state?.day || 0, '✗ ERROR: ' + e.message, 'warning');
             }
         }
-        
+
         function makeAction() {
             if (!state) return { assignments: [], reprioritized_tasks: [], contingency_action: 'none' };
             const assignments = [];
             const avail = (state.employees || []).filter(e => e.available);
-            const tasks = (state.tasks || []).filter(t => 
-                t.status === 'todo' && 
+            const tasks = (state.tasks || []).filter(t =>
+                t.status === 'todo' &&
                 t.dependencies.every(d => {
                     const dt = state.tasks.find(x => x.id === d);
                     return dt && dt.status === 'done';
                 })
             );
             avail.forEach(emp => {
-                const best = tasks.find(t => 
-                    !assignments.some(a => a.task_id === t.id) && 
+                const best = tasks.find(t =>
+                    !assignments.some(a => a.task_id === t.id) &&
                     emp.skills.includes(t.required_skill)
                 ) || tasks.find(t => !assignments.some(a => a.task_id === t.id));
                 if (best) assignments.push({ employee_id: emp.id, task_id: best.id });
             });
             return { assignments, reprioritized_tasks: [], contingency_action: 'none' };
         }
-        
+
         function toggleAuto() {
             auto = !auto;
             const btn = document.getElementById('auto-btn');
@@ -659,7 +659,7 @@
                 stopAuto();
             }
         }
-        
+
         function stopAuto() {
             auto = false;
             const btn = document.getElementById('auto-btn');
@@ -670,7 +670,7 @@
                 autoInterval = null;
             }
         }
-        
+
         function update() {
             if (!state) return;
             document.getElementById('day-counter').textContent = state.day || 0;
@@ -685,7 +685,7 @@
             updateAssignments();
             updateChart();
         }
-        
+
         function updateViz() {
             const el = document.getElementById('dependency-viz');
             el.innerHTML = '';
@@ -743,7 +743,7 @@
                 }
             });
         }
-        
+
         function updateEmployees() {
             const el = document.getElementById('employees');
             el.innerHTML = '';
@@ -764,7 +764,7 @@
                 el.appendChild(div);
             });
         }
-        
+
         function updateAssignments() {
             const el = document.getElementById('assignments');
             const crit = document.getElementById('critical-path');
@@ -809,7 +809,7 @@
                 crit.innerHTML = '';
             }
         }
-        
+
         function initChart() {
             const ctx = document.getElementById('reward-viz').getContext('2d');
             rewardChart = new Chart(ctx, {
@@ -832,7 +832,7 @@
                 }
             });
         }
-        
+
         function updateRewardData(r) {
             if (r > 2) {
                 rewardData.complete += 2;
@@ -845,7 +845,7 @@
                 rewardData.penalty += Math.abs(r);
             }
         }
-        
+
         function updateChart() {
             if (!rewardChart) return;
             rewardChart.data.datasets[0].data = [
@@ -857,7 +857,7 @@
             ];
             rewardChart.update();
         }
-        
+
         function log(day, msg, type = 'complete') {
             const tl = document.getElementById('timeline');
             const empty = tl.querySelector('.empty');
@@ -871,7 +871,7 @@
             tl.insertBefore(div, tl.firstChild);
             while (tl.children.length > 20) tl.removeChild(tl.lastChild);
         }
-        
+
         function clearTimeline() {
             document.getElementById('timeline').innerHTML = '';
         }
