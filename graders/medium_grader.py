@@ -5,6 +5,7 @@ Deterministic grader for the medium task.
 """
 
 from typing import TYPE_CHECKING
+
 from .base_grader import compute_final_score
 
 if TYPE_CHECKING:

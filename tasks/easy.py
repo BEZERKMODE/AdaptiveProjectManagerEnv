@@ -8,8 +8,9 @@ Seed: 42
 - No stochastic events
 """
 
-from typing import Dict, Any, List
-from models import TaskState, EmployeeState, RiskState
+from typing import Any, Dict, List
+
+from models import EmployeeState, RiskState, TaskState
 
 
 def get_easy_task() -> Dict[str, Any]:

@@ -21,12 +21,12 @@ import json
 import os
 import textwrap
 from pathlib import Path
-from typing import List, Optional, Dict, Any
+from typing import Dict, List, Optional
 
 from openai import OpenAI
 
 from client import AdaptiveProjectManagerClient
-from models import ProjectAction, Assignment, TaskState, EmployeeState
+from models import Assignment, EmployeeState, ProjectAction, TaskState
 
 
 def load_local_env_file(path: str = ".env") -> None:

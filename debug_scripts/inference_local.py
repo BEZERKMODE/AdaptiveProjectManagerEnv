@@ -6,9 +6,8 @@ Runs inference directly on the local environment without Docker.
 Useful for testing and development.
 """
 
-import os
 import json
-from pathlib import Path
+import os
 from typing import List
 
 # Set defaults for testing
@@ -17,15 +16,14 @@ os.environ.setdefault("MODEL_NAME", "Qwen/Qwen2.5-72B-Instruct")
 os.environ.setdefault("HF_TOKEN", "test_token")
 
 try:
-    from openai import OpenAI
+    from openai import OpenAI  # noqa: F401
     USE_LLM = True
 except ImportError:
     USE_LLM = False
     print("OpenAI not installed - using heuristic only")
 
+from models import Assignment, ProjectAction
 from server.environment import AdaptiveProjectManagerEnv
-from models import ProjectAction, Assignment
-
 
 TASKS = ["easy", "medium", "hard"]
 MAX_STEPS = 50
@@ -152,8 +150,8 @@ def run_task(task_id: str) -> float:
 def main() -> None:
     """Main inference loop over all tasks."""
     
-    print(f"Running local inference (no Docker)", flush=True)
-    print(f"Using heuristic policy", flush=True)
+    print("Running local inference (no Docker)", flush=True)
+    print("Using heuristic policy", flush=True)
     print("=" * 60, flush=True)
     
     scores = {}

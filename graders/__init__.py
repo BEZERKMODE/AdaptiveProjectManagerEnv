@@ -2,8 +2,8 @@
 
 from .base_grader import compute_final_score
 from .easy_grader import grade_easy
-from .medium_grader import grade_medium
 from .hard_grader import grade_hard
+from .medium_grader import grade_medium
 
 GRADER_REGISTRY = {
     "easy": grade_easy,

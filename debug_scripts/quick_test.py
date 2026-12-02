@@ -3,8 +3,10 @@ Quick test using the NEW container
 """
 
 import asyncio
+
 from client import AdaptiveProjectManagerClient
-from models import ProjectAction, Assignment
+from models import Assignment, ProjectAction
+
 
 async def quick_test():
     print("Starting new container from image...")
@@ -16,7 +18,7 @@ async def quick_test():
         result = await env.reset(task_id="easy")
         obs = result.observation
         
-        print(f"Connected! Running quick test...")
+        print("Connected! Running quick test...")
         print(f"Initial: day={obs.day}, tasks={len(obs.tasks)}, done={result.done}")
         
         #  Run to completion
@@ -39,7 +41,7 @@ async def quick_test():
             obs = result.observation
         
         if result.done:
-            print(f"\nEpisode completed!")
+            print("\nEpisode completed!")
             print(f"  Day: {obs.day}")
             print(f"  Done: {result.done}")
             print(f"  Completion: {obs.project_completion:.1%}")

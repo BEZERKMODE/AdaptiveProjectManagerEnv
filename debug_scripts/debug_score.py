@@ -3,8 +3,10 @@ Debug script to trace why final_score is 0.
 """
 
 import asyncio
+
 from client import AdaptiveProjectManagerClient
-from models import ProjectAction, Assignment
+from models import Assignment, ProjectAction
+
 
 async def debug_scoring():
     """Debug the scoring issue step by step."""
@@ -19,7 +21,7 @@ async def debug_scoring():
         result = await env.reset(task_id="easy")
         obs = result.observation
         
-        print(f"\nInitial state:")
+        print("\nInitial state:")
         print(f"  done: {result.done}")
         print(f"  metadata: {obs.metadata}")
         
@@ -64,18 +66,18 @@ async def debug_scoring():
                 print(f"\n  Final score from metadata: {final_score}")
                 
                 # Check why it terminated
-                print(f"\n  Termination reason:")
+                print("\n  Termination reason:")
                 print(f"    All tasks done: {all(t.status == 'done' for t in obs.tasks)}")
                 print(f"    Deadline reached: {obs.day >= obs.day + obs.days_remaining}")
-                print(f"    Budget exhausted: (can't check from client)")
+                print("    Budget exhausted: (can't check from client)")
                 
                 # Show task statuses
-                print(f"\n  Task statuses:")
+                print("\n  Task statuses:")
                 for t in obs.tasks:
                     print(f"    {t.id}: {t.status}, critical={t.is_critical_path}")
                 
                 # Show final state
-                print(f"\n  Final state:")
+                print("\n  Final state:")
                 print(f"    Day: {obs.day}")
                 print(f"    Project completion: {obs.project_completion:.1%}")
                 print(f"    Budget remaining: ${obs.budget_remaining:,.0f}")
@@ -84,7 +86,7 @@ async def debug_scoring():
                 break
         
         if not result.done:
-            print(f"\n⚠️  Episode did NOT complete in 15 steps")
+            print("\n⚠️  Episode did NOT complete in 15 steps")
         
         await env.close()
         
