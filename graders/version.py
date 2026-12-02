@@ -18,6 +18,8 @@ Version history:
          - completion rewards and the grader use each task's original
            (scenario-defined) priority and critical flag
          - emergency funding can be granted once per episode
+         - the budget score is measured against the original budget, so
+           emergency funding never raises it
 """
 
 SCORING_VERSION = "2"
