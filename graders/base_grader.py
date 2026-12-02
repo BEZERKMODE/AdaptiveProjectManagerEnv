@@ -91,26 +91,27 @@ def _compute_completion_score(state: "ProjectState") -> float:
 
 
 def _compute_deadline_score(state: "ProjectState") -> float:
-    """Compute deadline score based on project completion time."""
-    days_remaining = state.total_days - state.day
+    """
+    Compute the deadline score: was the critical path delivered, and how early?
 
-    # All in-scope critical tasks must be done for full deadline score
+    - 0.0 if any in-scope critical-path task is unfinished at the end.
+    - Otherwise 0.8, plus an early-finish bonus of unused_days / total_days
+      (capped at 0.2), where unused_days = total_days - day.
+
+    There is no "late" case: the environment ends every episode by
+    total_days, so a project that misses its deadline ends with critical-path
+    work unfinished and scores 0. A state past total_days (which the
+    environment never produces) is scored as finishing on the deadline.
+    """
+    # All in-scope critical tasks must be done for any deadline score
     critical_tasks = [t for t in state.tasks if t.is_critical_path and t.in_scope]
-    critical_done = all(t.status == "done" for t in critical_tasks)
-
-    if not critical_done:
-        # Penalty for not completing critical path
+    if not all(t.status == "done" for t in critical_tasks):
         return 0.0
 
-    if days_remaining >= 0:
-        # Finished on time - bonus for finishing early
-        early_bonus = min(days_remaining / state.total_days, 0.2)
-        return 0.8 + early_bonus
-    else:
-        # Late - penalty proportional to delay
-        days_over = abs(days_remaining)
-        penalty = min(days_over / 5, 1.0)  # Max penalty after 5 days late
-        return max(0.0, 0.8 - penalty * 0.8)
+    if state.total_days <= 0:
+        return 0.8
+    unused_days = max(0, state.total_days - state.day)
+    return 0.8 + min(unused_days / state.total_days, 0.2)
 
 
 def _compute_budget_score(state: "ProjectState") -> float:
