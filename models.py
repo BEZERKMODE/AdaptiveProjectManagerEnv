@@ -13,9 +13,15 @@ from pydantic import BaseModel, Field, model_validator
 # State Models
 # ============================================================================
 
-# Task statuses that need no further work: the task was delivered ("done") or
-# dropped ("cancelled", the losing buy-vs-build alternative).
-RESOLVED_TASK_STATUSES = frozenset({"done", "cancelled"})
+# Task statuses that need no further work: the task was delivered ("done"),
+# dropped as the losing buy-vs-build alternative ("cancelled"), or cut by the
+# agent with defer_low_priority_work ("deferred"). Resolved tasks can't be
+# assigned and don't keep the episode running.
+#
+# Scoring differs: a cancelled task is out of scope (see TaskState.in_scope),
+# while a deferred task stays in scope and counts as undelivered, so deferring
+# trades completion credit for focus and an earlier finish.
+RESOLVED_TASK_STATUSES = frozenset({"done", "cancelled", "deferred"})
 
 
 class TaskState(BaseModel):
@@ -61,7 +67,11 @@ class TaskState(BaseModel):
 
     @property
     def in_scope(self) -> bool:
-        """False for cancelled tasks, which drop out of progress and completion totals."""
+        """
+        False for cancelled tasks, which drop out of progress and completion totals.
+
+        Deferred tasks stay in scope: they count against completion as undelivered.
+        """
         return self.status != "cancelled"
 
 

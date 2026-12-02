@@ -193,10 +193,12 @@ Beyond task assignments, the agent can take strategic actions with long-term con
 | `none` | Normal execution | — |
 | `request_overtime` | +20% productivity | Increases burnout faster |
 | `hire_contractor` | Adds versatile employee | Depletes budget |
-| `defer_low_priority_work` | Blocks low-priority tasks | May lower stakeholder satisfaction |
+| `defer_low_priority_work` | Marks unfinished low-priority tasks `deferred` (one-time) and frees their employees | Deferred work counts as undelivered in the completion score |
 | `request_emergency_funding` | Adds $20,000 to the budget | Stakeholder satisfaction −0.15 |
 
 These are high-impact choices. Using overtime early may prevent a delay, but the accumulated burnout can trigger cascade failures later. Hiring a contractor saves time but consumes budget that affects the final score.
+
+Deferring is an explicit scope cut. A `deferred` task can't be assigned or restarted, isn't counted as blocked or overdue, and doesn't keep the episode running: once everything else is done or cancelled, the episode ends early, which earns the deadline score's early-finish bonus and saves budget. The work is not forgiven, though. Deferred tasks stay in `project_completion` and in the grader's completion score as undone, so deferring never raises the completion score; it trades that task's completion credit for focus and an earlier finish. Tasks that depend on a deferred task stay blocked. (A `cancelled` task, the buy-vs-build alternative not taken, is different: it drops out of completion totals entirely.)
 
 ---
 
