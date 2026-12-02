@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "openenv-adaptive-project-manager"
 version = "0.1.0"
 description = "Adaptive Project Manager environment for OpenEnv - simulates software project management under uncertainty"
-requires-python = ">=3.10"
+requires-python = ">=3.10,<3.15"
 dependencies = [
     # Core OpenEnv runtime (provides FastAPI server + HTTP client types)
     "openenv-core[core]>=0.2.2",
