@@ -3,6 +3,7 @@
 from .easy import get_easy_task
 from .hard import get_hard_task
 from .medium import get_medium_task
+from .validation import validate_scenario
 
 TASK_REGISTRY = {
     "easy": get_easy_task,
@@ -13,4 +14,10 @@ TASK_REGISTRY = {
     "enterprise_migration_crisis": get_hard_task,
 }
 
-__all__ = ["TASK_REGISTRY", "get_easy_task", "get_medium_task", "get_hard_task"]
+__all__ = [
+    "TASK_REGISTRY",
+    "get_easy_task",
+    "get_medium_task",
+    "get_hard_task",
+    "validate_scenario",
+]
