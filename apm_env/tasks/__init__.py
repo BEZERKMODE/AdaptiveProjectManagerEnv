@@ -1,5 +1,7 @@
 """Task definitions for the Adaptive Project Manager Environment."""
 
+from typing import Any, List
+
 from .easy import get_easy_task
 from .hard import get_hard_task
 from .medium import get_medium_task
@@ -14,8 +16,23 @@ TASK_REGISTRY = {
     "enterprise_migration_crisis": get_hard_task,
 }
 
+
+class UnknownTaskError(ValueError):
+    """reset() was given a task_id that is not in TASK_REGISTRY.
+
+    A ValueError, so existing callers keep working; the server turns it into a
+    4xx response instead of a 500.
+    """
+
+    def __init__(self, task_id: Any) -> None:
+        self.task_id = task_id
+        self.available: List[str] = list(TASK_REGISTRY)
+        super().__init__(f"Unknown task_id {task_id!r}. Available: {', '.join(self.available)}")
+
+
 __all__ = [
     "TASK_REGISTRY",
+    "UnknownTaskError",
     "get_easy_task",
     "get_medium_task",
     "get_hard_task",
