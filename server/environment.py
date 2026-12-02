@@ -365,6 +365,7 @@ class AdaptiveProjectManagerEnv(Environment):
             reward=reward,
             metadata=info,
             final_score=computed_final_score,  # Direct field for serialization
+            scoring_version=SCORING_VERSION,  # Survives HTTP, unlike metadata
         )
 
     def _process_scheduled_events(self):

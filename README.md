@@ -248,7 +248,7 @@ The step reward and terminal grader are intentionally aligned: optimizing step r
 
 ### Scoring Version
 
-Every observation's `metadata` includes `scoring_version` (defined once as `SCORING_VERSION` in `graders/version.py`). Any change that alters step rewards or final scores bumps it, so results produced under different rules are never compared by mistake: report the version next to any score you publish. The scoring before versioning existed is implicitly version 1. Version 2 is the first versioned release and covers all the score-changing fixes made before it was published; `graders/version.py` lists them.
+Every observation carries `scoring_version`, both as a top-level field (which survives the HTTP/WebSocket transport, where OpenEnv drops `metadata`) and in `metadata` (defined once as `SCORING_VERSION` in `graders/version.py`). Any change that alters step rewards or final scores bumps it, so results produced under different rules are never compared by mistake: report the version next to any score you publish. The scoring before versioning existed is implicitly version 1. Version 2 is the first versioned release and covers all the score-changing fixes made before it was published; `graders/version.py` lists them.
 
 > Full reward rationale, edge cases, and anti-hacking analysis: [Reward_Design.md](Reward_Design.md)
 
