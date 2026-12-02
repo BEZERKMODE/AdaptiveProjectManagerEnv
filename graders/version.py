@@ -22,6 +22,9 @@ Version history:
            emergency funding never raises it
          - an employee made unavailable by an event comes back with no
            workload, so they recover from burnout when left idle
+         - the step reward is clip(raw / 40, -1, 1) instead of
+           clip(raw / 10, -1, 1), so large completions no longer saturate;
+           the unscaled raw_reward is reported alongside it
 """
 
 SCORING_VERSION = "2"

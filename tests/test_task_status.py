@@ -132,8 +132,9 @@ def test_completing_a_dependency_unblocks_and_rewards(easy_env):
     assert _task(easy_env, "task_3").status == "todo"
     assert _task(easy_env, "task_5").status == "blocked"  # still waits on task_3/task_4
     # 5 (critical task) + 1 (unblocked task_3) + 1.5 * 2 (task_3, task_5 downstream)
-    # + 0.5 (skill match) - 0.25 (time cost), normalized by 10
-    assert obs.reward == pytest.approx(0.925)
+    # + 0.5 (skill match) - 0.25 (time cost)
+    assert obs.raw_reward == pytest.approx(9.25)
+    assert obs.reward == pytest.approx(9.25 / easy_env.REWARD_NORMALIZE_FACTOR)
 
 
 def test_task_added_mid_project_with_unmet_dependencies_is_blocked(hard_env):
