@@ -32,7 +32,7 @@ server = "server.app:main"
 
 [tool.setuptools]
 include-package-data = true
-packages = ["server", "tasks", "graders"]
+packages = ["server", "server.engine", "tasks", "graders"]
 package-dir = { "" = "." }
 
 [tool.setuptools.package-data]
