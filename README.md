@@ -192,7 +192,7 @@ Beyond task assignments, the agent can take strategic actions with long-term con
 |--------|--------|------|
 | `none` | Normal execution | — |
 | `request_overtime` | +20% productivity | Increases burnout faster |
-| `hire_contractor` | Adds versatile employee | Depletes budget |
+| `hire_contractor` | Adds a contractor (0.8 productivity, skills set per scenario) | Depletes budget |
 | `defer_low_priority_work` | Marks unfinished low-priority tasks `deferred` (one-time) and frees their employees | Deferred work counts as undelivered in the completion score |
 | `request_emergency_funding` | Adds $20,000 to the budget | Stakeholder satisfaction −0.15 |
 

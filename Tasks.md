@@ -227,9 +227,9 @@ Local heuristics should not solve this task reliably.
 | `senior_frontend` | frontend |
 | `qa_lead` | testing |
 | `architect` | backend, design |
-| `contractor` | backend |
+| `contractor` | backend, migration, security |
 
-The `contractor` is initially unavailable and must be hired via contingency action.
+The `contractor` is initially unavailable and must be hired via contingency action. Contractor skills are set per scenario with the `contractor_skills` config key (default: frontend, backend, testing).
 
 ### Additional Hard-Mode Mechanics
 

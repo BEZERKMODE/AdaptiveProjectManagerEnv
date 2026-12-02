@@ -24,8 +24,10 @@ def validate_scenario(config: Dict[str, Any], contractor_skills: Iterable[str] =
     Args:
         config: Scenario config (``tasks``, ``employees``, ``total_days``,
             ``scheduled_events``, ...).
-        contractor_skills: Skills of the contractor the agent can hire. A
-            task's required skill may be held by the contractor alone.
+        contractor_skills: Default skills of the contractor the agent can
+            hire, used when the config has no ``contractor_skills`` key (the
+            environment passes its CONTRACTOR_SKILLS). A task's required skill
+            may be held by the contractor alone.
 
     Raises:
         ValueError: listing every problem found, if the config is invalid.
@@ -47,6 +49,7 @@ def validate_scenario(config: Dict[str, Any], contractor_skills: Iterable[str] =
 
     tasks_by_id = {t["id"]: t for t in tasks}
     employee_ids = {e["id"] for e in employees}
+    contractor_skills = config.get("contractor_skills", contractor_skills)
     skills = {s for e in employees for s in e.get("skills", [])} | set(contractor_skills)
 
     for task in tasks:

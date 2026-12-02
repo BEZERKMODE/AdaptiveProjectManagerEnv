@@ -70,7 +70,8 @@ class AdaptiveProjectManagerEnv(Environment):
     OVERTIME_PRODUCTIVITY_BOOST = 1.2  # Productivity multiplier during overtime
     OVERTIME_PRODUCTIVITY_CAP = 1.5  # Max productivity modifier from overtime
     CONTRACTOR_PRODUCTIVITY = 0.8  # Contractor productivity vs full-time
-    CONTRACTOR_SKILLS = ("frontend", "backend", "testing")  # Versatile but not specialized
+    # Default contractor skills; a scenario can override them with "contractor_skills"
+    CONTRACTOR_SKILLS = ("frontend", "backend", "testing")
     RAMP_UP_PENALTY = 0.5  # Productivity multiplier on first day of new task
     EFFORT_UNCERTAINTY_MIN = 0.8  # Min effort multiplier (task easier than estimated)
     EFFORT_UNCERTAINTY_MAX = 1.4  # Max effort multiplier (task harder than estimated)
@@ -430,11 +431,12 @@ class AdaptiveProjectManagerEnv(Environment):
         elif contingency == "hire_contractor":
             if not ps.contractor_hired:
                 ps.contractor_hired = True
-                # Add a contractor employee with general skills
+                # Add a contractor with the scenario's contractor skills
+                skills = self._task_config.get("contractor_skills", self.CONTRACTOR_SKILLS)
                 contractor = EmployeeState(
                     id="contractor_1",
                     name="Contractor",
-                    skills=list(self.CONTRACTOR_SKILLS),
+                    skills=list(skills),
                     available=True,
                     workload=0.0,
                     burnout=0.0,

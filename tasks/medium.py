@@ -27,6 +27,9 @@ def get_medium_task() -> Dict[str, Any]:
         "total_days": 18,
         "budget_total": 80000.0,
         "daily_burn_rate": 3000.0,
+        # Bob (emp_2) is the only API developer and is off sick on days 6-7;
+        # an API-capable contractor is a real (if costly) way to cover him.
+        "contractor_skills": ["backend", "api", "testing"],
         "employees": get_employees(),
         "tasks": get_tasks(),
         "risks": get_risks(),
