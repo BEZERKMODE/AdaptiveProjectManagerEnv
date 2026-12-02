@@ -12,6 +12,8 @@ Version history:
            task status and deadline handling)
          - the skill-match bonus counts each accepted assignment once
            (duplicates and rejected assignments earn nothing)
+         - the reassignment penalty counts each accepted reassignment once
+           (rejected and repeated assignments aren't penalized)
 """
 
 SCORING_VERSION = "2"

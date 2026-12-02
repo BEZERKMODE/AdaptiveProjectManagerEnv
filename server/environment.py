@@ -275,7 +275,6 @@ class AdaptiveProjectManagerEnv(Environment):
         reward = self._calculate_reward(
             newly_completed=newly_completed,
             newly_unblocked=newly_unblocked,
-            action=action,
             accepted_assignments=accepted_assignments,
             prev_assignments=prev_assignments,
         )
@@ -974,7 +973,6 @@ class AdaptiveProjectManagerEnv(Environment):
         self,
         newly_completed: List[str],
         newly_unblocked: List[str],
-        action: ProjectAction,
         accepted_assignments: Dict[str, str],
         prev_assignments: Dict[str, Optional[str]],
     ) -> float:
@@ -1042,11 +1040,12 @@ class AdaptiveProjectManagerEnv(Environment):
                 avg_burnout - self.PENALTY_BURNOUT_THRESHOLD
             ) * self.PENALTY_BURNOUT_MULTIPLIER
 
-        # Reassignment penalty
+        # Reassignment penalty: once per employee whose accepted assignment
+        # moved them off a task that is still in progress
         reassignment_count = 0
-        for assignment in action.assignments:
-            prev_task = prev_assignments.get(assignment.employee_id)
-            if prev_task and prev_task != assignment.task_id:
+        for emp_id, task_id in accepted_assignments.items():
+            prev_task = prev_assignments.get(emp_id)
+            if prev_task and prev_task != task_id:
                 # Check if previous task is still in progress
                 prev_task_obj = next((t for t in ps.tasks if t.id == prev_task), None)
                 if prev_task_obj and prev_task_obj.status == "in_progress":

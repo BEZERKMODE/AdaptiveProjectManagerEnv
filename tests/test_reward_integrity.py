@@ -44,3 +44,37 @@ def test_employee_listed_on_several_tasks_earns_the_bonus_once(easy_env):
     obs = easy_env.step(_assign(("emp_1", "task_1"), ("emp_1", "task_2")))
 
     assert obs.reward == pytest.approx(ONE_SKILL_MATCH_REWARD)
+
+
+def _second_step_reward(make_env, second_action):
+    """Put emp_1 on task_1 on day 1, then return the reward for day 2's action."""
+    env = make_env("easy")
+    env.step(_assign(("emp_1", "task_1")))
+    obs = env.step(second_action)
+    assert _task(env, "task_1").status == "in_progress"
+    return obs.reward
+
+
+def test_rejected_reassignment_is_not_penalized(make_env):
+    baseline = _second_step_reward(make_env, ProjectAction())
+
+    # Moving emp_1 to the blocked task_3 is rejected, so emp_1 stays on task_1.
+    rejected = _second_step_reward(make_env, _assign(("emp_1", "task_3")))
+
+    assert rejected == pytest.approx(baseline)
+
+
+def test_repeated_reassignment_is_penalized_once(make_env):
+    # emp_1 (no backend skill) leaves the unfinished task_1 for task_2.
+    once = _second_step_reward(make_env, _assign(("emp_1", "task_2")))
+    repeated = _second_step_reward(make_env, _assign(*[("emp_1", "task_2")] * 5))
+
+    assert repeated == pytest.approx(once)
+
+
+def test_accepted_reassignment_away_from_unfinished_task_is_penalized(make_env):
+    baseline = _second_step_reward(make_env, ProjectAction())
+    moved = _second_step_reward(make_env, _assign(("emp_1", "task_2")))
+
+    # -0.5 reassignment penalty, normalized by 10.
+    assert moved == pytest.approx(baseline - 0.05)
