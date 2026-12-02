@@ -28,8 +28,8 @@ def grade_hard(state: "ProjectState") -> float:
     """
     base_score = compute_final_score(state)
 
-    # Bonus: completed the dynamically-added compliance task (day 9)
-    compliance_task = next((t for t in state.tasks if t.id == "task_15"), None)
+    # Bonus: completed the dynamically-added compliance audit (day 9)
+    compliance_task = next((t for t in state.tasks if t.id == "task_17"), None)
     if compliance_task and compliance_task.status == "done":
         base_score = min(1.0, base_score + 0.03)
 

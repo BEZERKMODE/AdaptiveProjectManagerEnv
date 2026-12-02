@@ -362,6 +362,11 @@ class AdaptiveProjectManagerEnv(Environment):
                 new_task = (
                     TaskState(**new_task_data) if isinstance(new_task_data, dict) else new_task_data
                 )
+                # A buy-vs-build alternative cancelled before this task arrived was
+                # already stripped from existing tasks' dependencies; strip it here
+                # too so it can't block the new task forever.
+                cancelled = {t.id for t in ps.tasks if t.status == "cancelled"}
+                new_task.dependencies = [d for d in new_task.dependencies if d not in cancelled]
                 ps.tasks.append(new_task)
                 self._messages.append(event["message"])
 

@@ -31,7 +31,8 @@ def test_hard_new_task_added(hard_env):
     obs = _advance_to_day(hard_env, 9)
     assert obs.day == 9
     assert len(obs.tasks) == task_count_day_8 + 1
-    assert any("compliance" in t.name.lower() for t in obs.tasks)
+    audit = next(t for t in obs.tasks if "compliance" in t.name.lower())
+    assert audit.id == "task_17"
     assert "compliance" in obs.message.lower()
 
 
