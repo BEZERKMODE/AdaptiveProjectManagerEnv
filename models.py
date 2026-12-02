@@ -54,6 +54,11 @@ class TaskState(BaseModel):
         """True if no further work is expected on this task (see RESOLVED_TASK_STATUSES)."""
         return self.status in RESOLVED_TASK_STATUSES
 
+    @property
+    def in_scope(self) -> bool:
+        """False for cancelled tasks, which drop out of progress and completion totals."""
+        return self.status != "cancelled"
+
 
 class EmployeeState(BaseModel):
     """State of a single employee."""
