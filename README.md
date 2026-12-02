@@ -426,6 +426,13 @@ APM_MAX_CONCURRENT_ENVS=8 uv run server
 docker run -p 8000:8000 -e APM_MAX_CONCURRENT_ENVS=8 adaptive-project-manager:latest
 ```
 
+**Logging.** The server writes one key=value line to stderr per reset and per step, with the request id and the episode id (and only scalars such as day, reward, done and final score; the action is logged at DEBUG, observations never). Every HTTP request and WebSocket connection gets a request id: the client's `X-Request-ID` header if it is a plain token of up to 128 characters, otherwise a new one; HTTP responses echo it in `X-Request-ID`. All resets and steps of one WebSocket connection share its request id. Set the level with `APM_LOG_LEVEL` (`DEBUG`, `INFO` (default), `WARNING`, ...; an unknown name stops the server at startup).
+
+```text
+ts=2026-12-03T10:15:02.114+00:00 level=INFO logger=apm_env.server.environment event=reset request_id=4bec555e8d744326abfa88ecba75af0e episode_id=da4466d3-d9d6-4ea9-8aeb-1626e881ab1d task_id=hard total_days=22 tasks=15 employees=5
+ts=2026-12-03T10:15:02.120+00:00 level=INFO logger=apm_env.server.environment event=step request_id=4bec555e8d744326abfa88ecba75af0e episode_id=da4466d3-d9d6-4ea9-8aeb-1626e881ab1d step=1 day=1 reward=-0.00625 done=False final_score=-
+```
+
 ### Docker
 
 ```bash
@@ -478,6 +485,7 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 │   ├── server/
 │   │   ├── app.py                   # FastAPI application (`apm_env.server.app:app`)
 │   │   ├── info.py                  # GET /tasks and GET /version
+│   │   ├── structured_log.py        # key=value logging, request ids (APM_LOG_LEVEL)
 │   │   ├── environment.py           # Environment class: constants, reset() and step() orchestration
 │   │   ├── engine/                  # Simulation mechanics, one mixin per concern
 │   │   │   ├── assignments.py       #   Assignments and reprioritization
