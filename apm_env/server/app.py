@@ -21,8 +21,9 @@ Usage:
     # Production:
     uvicorn apm_env.server.app:app --host 0.0.0.0 --port 8000 --workers 4
 
-    # Or run directly:
-    python -m apm_env.server.app
+    # Or run directly (see main() for --host / --port):
+    uv run server --port 8001
+    python -m apm_env.server.app --port 8001
 
 The top-level server/app.py is a thin shim around this module: OpenEnv's
 `openenv validate` looks for a server/app.py with a main() function there.
@@ -35,9 +36,10 @@ except Exception as e:  # pragma: no cover
         "openenv is required for the web interface. Install dependencies with '\n    uv sync\n'"
     ) from e
 
+import argparse
 import os
 from pathlib import Path
-from typing import Mapping, Optional
+from typing import Mapping, Optional, Sequence
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -177,37 +179,50 @@ def dashboard_route(dashboard_file: Path):
 app = build_app()
 
 
-def main(host: str = "0.0.0.0", port: int = 8000):
+DEFAULT_HOST = "0.0.0.0"
+DEFAULT_PORT = 8000
+
+
+def _port(value: str) -> int:
+    port = int(value)
+    if not 0 < port < 65536:
+        raise argparse.ArgumentTypeError(f"port must be between 1 and 65535, got {port}")
+    return port
+
+
+def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
+    """Parse the server's command line (sys.argv[1:] when argv is None)."""
+    parser = argparse.ArgumentParser(
+        prog="server",
+        description="Run the Adaptive Project Manager environment server (uvicorn).",
+    )
+    parser.add_argument(
+        "--host", default=DEFAULT_HOST, help=f"address to bind (default: {DEFAULT_HOST})"
+    )
+    parser.add_argument(
+        "--port", type=_port, default=DEFAULT_PORT, help=f"port (default: {DEFAULT_PORT})"
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: Optional[Sequence[str]] = None) -> None:
     """
-    Entry point for direct execution via uv run or python -m.
+    Run the server with uvicorn: the `server` console script and `python -m`.
 
-    This function enables running the server without Docker:
-        uv run --project . server
-        uv run --project . server --port 8001
-        python -m apm_env.server.app
+        uv run server                      # 0.0.0.0:8000
+        uv run server --port 8001
+        uv run server --host 127.0.0.1 --port 8001
+        python -m apm_env.server.app --port 8001
 
-    Args:
-        host: Host address to bind to (default: "0.0.0.0")
-        port: Port number to listen on (default: 8000)
-
-    For production deployments, consider using uvicorn directly with
-    multiple workers:
-        uvicorn apm_env.server.app:app --workers 4
+    argv defaults to the process's command line. For several worker processes
+    run uvicorn directly: uvicorn apm_env.server.app:app --workers 4
     """
+    args = parse_args(argv)
+
     import uvicorn
 
-    uvicorn.run(app, host=host, port=port)
+    uvicorn.run(app, host=args.host, port=args.port)
 
 
 if __name__ == "__main__":
-    import argparse
-
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--port", type=int, default=8000)
-    args = parser.parse_args()
-
-    # Call main() with parsed arguments
-    if args.port != 8000:
-        main(port=args.port)
-    else:
-        main()  # `openenv validate` expects a literal main() call here
+    main()
