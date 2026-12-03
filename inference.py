@@ -64,6 +64,9 @@ Command-line options:
     --verbose      Also print the CEO's post-mortem email after each episode,
                    on stderr.
 
+Exit status: 0 on success, 1 when an episode failed, 2 when no API key is set
+(the heuristic policy needs none: scripts/evaluate.py).
+
 STDOUT FORMAT:
     [START] task=<task_name>
     [STEP] day=<n> action={...} reward=<0.00>
@@ -1476,7 +1479,21 @@ async def main(argv: Optional[List[str]] = None) -> int:
     )
     # Retries are done by request_completion (counted and reported), so the
     # SDK's own retries are switched off.
-    client = OpenAI(base_url=args.base_url, api_key=API_KEY, timeout=args.timeout, max_retries=0)
+    try:
+        client = OpenAI(
+            base_url=args.base_url, api_key=API_KEY, timeout=args.timeout, max_retries=0
+        )
+    except openai.OpenAIError as exc:
+        print(
+            f"[ERROR] cannot create the LLM client: {exc}\n"
+            "Set an API key in HF_TOKEN, API_KEY or OPENAI_API_KEY (environment or .env file), "
+            "and optionally API_BASE_URL and MODEL_NAME.\n"
+            "To run without an LLM, use the built-in heuristic policy: "
+            "python scripts/evaluate.py",
+            file=sys.stderr,
+            flush=True,
+        )
+        return 2
 
     mode = environment_mode(args)
     env: Union[AdaptiveProjectManagerClient, InProcessEnvClient]

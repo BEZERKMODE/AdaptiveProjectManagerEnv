@@ -687,3 +687,14 @@ def test_ceo_email(completion, burnout, budget, opening):
         project_completion=completion, average_burnout=burnout, budget_remaining=budget
     )
     assert inference.ceo_email(obs).startswith(opening)
+
+
+def test_main_without_an_api_key_exits_2_with_a_hint(monkeypatch, capsys):
+    for name in ("HF_TOKEN", "API_KEY", "OPENAI_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(inference, "API_KEY", None)
+    monkeypatch.setattr(inference, "AdaptiveProjectManagerClient", NoDockerClient)
+    assert asyncio.run(inference.main(["--in-process"])) == 2
+    err = capsys.readouterr().err
+    assert "HF_TOKEN" in err and "scripts/evaluate.py" in err
+    assert "Traceback" not in err
