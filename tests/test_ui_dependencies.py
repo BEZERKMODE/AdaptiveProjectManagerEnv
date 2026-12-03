@@ -73,4 +73,4 @@ def test_every_scenario_draws(task_id):
 def test_ui_fills_the_graph_panel():
     handlers = {f.fn.__name__: f.fn for f in build_gradio_ui().fns.values() if f.fn}
     preview = handlers["preview_scenario"]("medium", 0)
-    assert isinstance(preview[-1], go.Figure) and preview[-1].data
+    assert isinstance(preview[12], go.Figure) and preview[12].data

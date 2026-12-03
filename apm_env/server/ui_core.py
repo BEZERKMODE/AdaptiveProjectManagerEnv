@@ -16,10 +16,19 @@ import plotly.graph_objects as go
 from openenv.core.env_server.serialization import deserialize_action, serialize_observation
 from pydantic import ValidationError
 
-from ..models import ProjectAction, ProjectObservation
+from ..graders import compute_final_score
+from ..graders.base_grader import (
+    QUALITY_WEIGHT,
+    _compute_budget_score,
+    _compute_completion_score,
+    _compute_deadline_score,
+    _compute_team_health_score,
+)
+from ..models import ProjectAction, ProjectObservation, ProjectState
 from ..render import render_text
-from ..tasks import SHIPPED_SCENARIOS
+from ..tasks import SHIPPED_SCENARIOS, TASK_REGISTRY, is_seeded
 from ..tasks.generator import DIFFICULTIES, generated_task_id
+from ..tasks.sim_config import SimConfig
 from ..trajectories import SCHEMA_VERSION, read_trajectory
 from .environment import AdaptiveProjectManagerEnv
 
@@ -561,3 +570,188 @@ def dependency_figure(obs: Optional[Dict[str, Any]]) -> go.Figure:
     fig.update_xaxes(range=[-0.6, columns - 0.4])
     fig.update_yaxes(range=[-rows / 2 - 0.5, rows / 2 + 0.5])
     return fig
+
+
+# ---------------------------------------------------------------------------
+# Manual play: options a scenario enables, action building, end-of-game score (plan #124)
+# ---------------------------------------------------------------------------
+
+#: Scenario options that unlock extra action fields, with the control each one shows.
+ACTION_OPTIONS = {
+    "risk_mitigation": "mitigate_risks",
+    "contractor_release": "release_contractor",
+    "scope_negotiation": "cut_scope",
+}
+
+
+def scenario_options(task_id: str, seed: Any = None) -> Dict[str, bool]:
+    """Which optional mechanics (``ACTION_OPTIONS``, ``quality_tracking``) a scenario turns on."""
+    loader = TASK_REGISTRY[task_id.lower().strip()]
+    config = loader(seed=int(seed or 0)) if is_seeded(loader) else loader()
+    overrides = SimConfig.overrides(config.get("sim_config"))
+    return {
+        name: bool(overrides.get(name, False)) for name in (*ACTION_OPTIONS, "quality_tracking")
+    }
+
+
+def cuttable_tasks(obs: Dict[str, Any]) -> List[str]:
+    """
+    Ids of the tasks a scope cut can take out (the environment's rules).
+
+    Unresolved, not on the critical path, and no unresolved task depends on it.
+    """
+    tasks = obs.get("tasks", [])
+    resolved = {"done", "cancelled", "deferred", "dropped"}
+    needed = {
+        dep for t in tasks if t.get("status") not in resolved for dep in t.get("dependencies", [])
+    }
+    return [
+        str(t["id"])
+        for t in tasks
+        if t.get("status") not in resolved
+        and not t.get("is_critical_path")
+        and t["id"] not in needed
+    ]
+
+
+def build_action_data(
+    assignments: Sequence[Dict[str, str]],
+    contingency: Optional[str] = None,
+    reprioritized: Optional[Sequence[str]] = None,
+    rest: Optional[Sequence[str]] = None,
+    mitigate_risks: Optional[Sequence[str]] = None,
+    release_contractor: bool = False,
+    cut_scope: Optional[Sequence[str]] = None,
+    options: Optional[Dict[str, bool]] = None,
+) -> Dict[str, Any]:
+    """
+    The ProjectAction payload for one manual day.
+
+    The option-gated fields (mitigation, release, scope cuts) are only sent
+    when ``options`` says the scenario enables them, so a stale control can't
+    submit a request the environment would refuse.
+    """
+    options = options or {}
+    data: Dict[str, Any] = {
+        "assignments": list(assignments),
+        "reprioritized_tasks": list(reprioritized or []),
+        "contingency_action": contingency or "none",
+        "rest": list(rest or []),
+    }
+    if options.get("risk_mitigation"):
+        data["mitigate_risks"] = list(mitigate_risks or [])
+    if options.get("contractor_release"):
+        data["release_contractor"] = bool(release_contractor)
+    if options.get("scope_negotiation"):
+        data["cut_scope"] = list(cut_scope or [])
+    return data
+
+
+# The base grader's weights (graders/base_grader.py); tests check that these
+# reproduce compute_final_score, so a change there can't go unnoticed here.
+SCORE_WEIGHTS = (
+    ("Completion", 0.35),
+    ("Deadline", 0.25),
+    ("Budget", 0.15),
+    ("Team health", 0.15),
+    ("Stakeholder satisfaction", 0.10),
+)
+
+
+def score_breakdown(
+    state: ProjectState, obs: Dict[str, Any], episode_return: Optional[float] = None
+) -> Dict[str, Any]:
+    """
+    The end-of-game score split into the grader's parts.
+
+    ``rows`` are (name, weight, score, points) of the base grader; with quality
+    tracking ``quality`` is the quality score and ``base_score`` the score
+    after it is mixed in. ``adjustment`` is whatever the scenario's own grader
+    added on top of that, so ``final_score`` always adds up. ``settlement`` and
+    ``terminal_reward`` come from the final observation.
+    """
+    scores = (
+        _compute_completion_score(state),
+        _compute_deadline_score(state),
+        _compute_budget_score(state),
+        _compute_team_health_score(state),
+        state.stakeholder_satisfaction,
+    )
+    rows = [(name, w, sc, w * sc) for (name, w), sc in zip(SCORE_WEIGHTS, scores)]
+    base = sum(r[3] for r in rows)
+    if state.quality_score is not None:
+        base = (1 - QUALITY_WEIGHT) * base + QUALITY_WEIGHT * state.quality_score
+    base = max(0.0, min(1.0, base))
+    final = obs.get("final_score")
+    if final is None:
+        final = compute_final_score(state)
+    return {
+        "rows": rows,
+        "quality": state.quality_score,
+        "escaped_bugs": list(state.escaped_bugs),
+        "base_score": base,
+        "adjustment": final - base,
+        "final_score": final,
+        "settlement": obs.get("settlement"),
+        "terminal_reward": (obs.get("reward_breakdown") or {}).get("terminal_score"),
+        "episode_return": episode_return,
+        "scoring_version": obs.get("scoring_version"),
+    }
+
+
+def score_html(breakdown: Optional[Dict[str, Any]]) -> str:
+    """The end-of-game score as an HTML table (words and numbers, no colour-only cues)."""
+    if not breakdown:
+        return (
+            '<div class="event-log" role="status">The score breakdown appears when the '
+            "episode ends.</div>"
+        )
+    b = breakdown
+    lines = [
+        '<div class="score-card" role="status">',
+        f'<div class="panel-title">EPISODE COMPLETE: FINAL SCORE {b["final_score"]:.3f}</div>',
+        '<table class="score-table"><caption>Grader components</caption>'
+        '<thead><tr><th scope="col">Component</th><th scope="col">Weight</th>'
+        '<th scope="col">Score</th><th scope="col">Points</th></tr></thead><tbody>',
+    ]
+    for name, weight, score, points in b["rows"]:
+        lines.append(
+            f"<tr><th scope='row'>{name}</th><td>{weight:.0%}</td>"
+            f"<td>{score:.3f}</td><td>{points:.3f}</td></tr>"
+        )
+    if b["quality"] is not None:
+        lines.append(
+            f"<tr><th scope='row'>Quality (mixed in at {QUALITY_WEIGHT:.0%})</th>"
+            f"<td>{QUALITY_WEIGHT:.0%}</td><td>{b['quality']:.3f}</td><td></td></tr>"
+        )
+    lines.append(
+        f"<tr><th scope='row'>Score before scenario rules</th><td></td><td></td><td>{b['base_score']:.3f}</td></tr>"
+    )
+    lines.append(
+        f"<tr><th scope='row'>Scenario grader adjustment</th><td></td><td></td>"
+        f"<td>{b['adjustment']:+.3f}</td></tr>"
+    )
+    lines.append(
+        f"<tr><th scope='row'>Final score</th><td></td><td></td><td>{b['final_score']:.3f}</td></tr>"
+    )
+    lines.append("</tbody></table>")
+    if b["quality"] is not None:
+        bugs = ", ".join(b["escaped_bugs"]) or "none"
+        lines.append(f"<p>Quality: escaped bugs in {bugs}.</p>")
+    settlement = b["settlement"]
+    if settlement:
+        lines.append(
+            f"<p>Settlement: the episode ended early ({settlement.get('reason')}); "
+            f"{settlement.get('days')} remaining days were settled with no progress "
+            f"(cost {settlement.get('cost')}, stakeholder satisfaction "
+            f"{settlement.get('satisfaction_before')} to {settlement.get('satisfaction_after')}).</p>"
+        )
+    else:
+        lines.append("<p>Settlement: none (the episode was not ended early by a failure).</p>")
+    terminal = b["terminal_reward"]
+    if terminal is not None:
+        lines.append(f"<p>Terminal reward (raw): {terminal:.2f}.</p>")
+    if b["episode_return"] is not None:
+        lines.append(f"<p>Episode return (sum of step rewards): {b['episode_return']:.2f}.</p>")
+    lines.append("</div>")
+    return "".join(lines)
