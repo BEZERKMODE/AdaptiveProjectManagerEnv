@@ -63,7 +63,7 @@ reported to the community leaders responsible for enforcement by contacting the
 project maintainers through GitHub: open a
 [private security advisory](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/security/advisories/new)
 (it is visible only to the maintainers) or contact the maintainers listed in
-[CODEOWNERS](.github/CODEOWNERS) through their GitHub profiles.
+`.github/CODEOWNERS` through their GitHub profiles.
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the

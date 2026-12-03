@@ -1,4 +1,4 @@
-# AdaptiveProjectManagerEnv - Test Results & Analysis
+# AdaptiveProjectManagerEnv - Test Results & Analysis (historical report)
 
 **Date:** April 7, 2026  
 **Environment:** Windows 11, Python 3.11, UV package manager  
@@ -6,7 +6,18 @@
 
 ---
 
-> **Historical report.** This is the test report of April 7, 2026, before scores were versioned (implicitly `SCORING_VERSION` 1). The reward and grader have changed since (see [CHANGELOG.md](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/blob/main/CHANGELOG.md)), so its scores and rewards are not comparable with current ones, and some mechanics it describes have changed. Current baseline scores are in section 9.0 below, the README's [Baseline Scores](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/blob/main/README.md#baseline-scores) and [LEADERBOARD.md](LEADERBOARD.md).
+> **Historical report: only section 9.0 is current.**
+>
+> Everything below except **section 9.0** is the test report of April 7, 2026,
+> written before scores were versioned (implicitly `SCORING_VERSION` 1), on
+> Windows with Python 3.11. The reward and grader have changed since (see the
+> [CHANGELOG](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/blob/main/CHANGELOG.md)),
+> so its scores, rewards, test counts and timings are **not** comparable with
+> current ones, and some mechanics it describes have changed. For current
+> numbers use section 9.0, the README's
+> [Baseline Scores](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/blob/main/README.md#baseline-scores)
+> and the [leaderboard](LEADERBOARD.md); the test suite itself is the
+> authority on behaviour.
 
 ---
 
