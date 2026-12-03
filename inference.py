@@ -63,7 +63,7 @@ import textwrap
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Type
 
 import openai
 from openai import OpenAI
@@ -71,9 +71,14 @@ from openai.types.chat import ChatCompletionMessageParam
 
 from apm_env.client import AdaptiveProjectManagerClient
 from apm_env.graders import GRADER_REGISTRY
+from apm_env.graders.hard_grader import (
+    BURNOUT_PENALTY_THRESHOLD as HARD_BURNOUT_PENALTY_THRESHOLD,
+)
 from apm_env.models import Assignment, EmployeeState, ProjectAction, TaskState
 from apm_env.names import DEFAULT_IMAGE
 from apm_env.policies import heuristic_action
+from apm_env.server.environment import AdaptiveProjectManagerEnv
+from apm_env.tasks.skills import EXACT_MATCH, RELATED_MATCH, RELATED_SKILL_PAIRS
 from apm_env.trajectories import TrajectoryWriter, trajectory_filename
 
 
@@ -111,45 +116,91 @@ MAX_RETRIES = 3  # retries of a failed request, after the first attempt
 BACKOFF_INITIAL = 1.0  # seconds before the first retry; doubles each time
 BACKOFF_MAX = 30.0
 
-SYSTEM_PROMPT = textwrap.dedent("""
-    You are a project manager AI for a software development project.
-    Your goal is to maximize the final project score by completing tasks before the deadline
-    while managing budget, team health, and stakeholder satisfaction.
+# Final-score weights of the base grader (graders/base_grader.py); the
+# graders hard-code them, tests/test_system_prompt.py checks they still match.
+SCORE_WEIGHTS = {
+    "completion": 0.35,
+    "deadline": 0.25,
+    "budget": 0.15,
+    "team_health": 0.15,
+    "satisfaction": 0.10,
+}
+# Engine costs that are literals rather than SimConfig fields
+# (engine/budget.py, engine/contingency.py); also checked by the tests.
+CONTRACTOR_HIRE_FEE_DAYS = 2.0  # one-time fee, in days of the daily burn rate
+CONTRACTOR_DAILY_SHARE = 0.5  # contractor's daily cost, share of the daily burn rate
+OVERTIME_COST_PREMIUM = 0.3  # extra staff cost on an overtime day
 
-    You must respond with a valid JSON action with this structure:
-    {
-        "assignments": [{"employee_id": "emp_X", "task_id": "task_Y"}, ...],
-        "reprioritized_tasks": [],
-        "contingency_action": "none"
-    }
 
-    STRATEGY GUIDELINES:
-    1. DEPENDENCY CHAINS: Always check task dependencies. Prioritize tasks that unblock
-       the most downstream work. Completing a blocker is worth more than completing a leaf task.
-       NOTE: Some tasks are "Mutually Exclusive" (e.g., Buy vs Build). Completing one
-       automatically cancels the other and unblocks the shared downstream dependencies.
-    2. SKILL MATCHING: Assign employees whose skills match the task's required_skill.
-       Exact match = 1.0 productivity, partial = 0.5, mismatch = 0.0.
-    3. THE MYTHICAL MAN-MONTH: Assigning 2+ employees to the same task causes coordination
-       tax (Productivity drops to 80% with 2 devs, 60% with 3+ devs).
-    4. PAIR PROGRAMMING IMMUNITY: Assigning 2+ employees to a task grants complete
-       immunity against Technical Debt bug spawning. Use this for high-risk critical tasks.
-    5. CRITICAL PATH: Tasks marked is_critical_path=true determine the deadline.
-    6. BURNOUT MANAGEMENT: Employees with burnout > 0.8 work at 50% capacity.
-       Rotate employees or leave some idle to recover. Burnout above 0.6 triggers penalties.
-    7. CONTINGENCY TIMING:
-       - "request_overtime": Increase short-term speed; increases long-term burnout.
-       - "hire_contractor": Add capacity; reduces budget.
-       - "defer_low_priority_work": Drop non-critical scope to focus on blockers.
-       - "request_emergency_funding": Grants +$20k instantly (once per project); slashes stakeholder satisfaction.
-       - "none": Default.
-    8. LONG-TERM THINKING: Overtime today causes burnout tomorrow. Rushed work results in
-       Technical Debt (bugs appearing in backlog 2-4 days later).
-    9. Don't assign unavailable employees. Don't assign to blocked, done, cancelled or
-       deferred tasks.
+def _pct(x: float) -> str:
+    return f"{x * 100:.0f}%"
 
-    Reply ONLY with the JSON action, no other text.
-""").strip()
+
+def _num(x: float) -> str:
+    return f"{x:g}"
+
+
+def build_system_prompt(
+    env_cls: Type[AdaptiveProjectManagerEnv] = AdaptiveProjectManagerEnv,
+) -> str:
+    """
+    The system prompt, with every number taken from the simulation's constants.
+
+    The mechanics it describes are the environment's; the numbers come from
+    the class constants on ``env_cls`` (SimConfig's defaults) and the
+    constants above, so tuning the simulation updates the prompt.
+    """
+    e = env_cls
+    coordination = [1 / (1 + e.COORDINATION_OVERHEAD * (n - 1)) for n in (2, 3, 4)]
+    coord_lines = ", ".join(
+        f"{_pct(f)} each with {n} ({n * f:.2f}x one worker)"
+        for n, f in zip((2, 3, 4), coordination)
+    )
+    related = ", ".join(f"{a}/{b}" for a, b in RELATED_SKILL_PAIRS)
+    w = SCORE_WEIGHTS
+    terminal = e.REWARD_TERMINAL_SCORE / e.REWARD_NORMALIZE_FACTOR
+    funding = f"${e.EMERGENCY_FUNDING_AMOUNT:,.0f}"
+    return textwrap.dedent(f"""
+        You are a project manager AI for a software development project. Each step is one working day. Your goal is to maximize the final project score by delivering the work before the deadline while managing budget, team health and stakeholder satisfaction.
+
+        You must respond with a valid JSON action with this structure:
+        {{
+            "assignments": [{{"employee_id": "emp_X", "task_id": "task_Y"}}, ...],
+            "reprioritized_tasks": [],
+            "contingency_action": "none"
+        }}
+        Assignments persist: an employee keeps working on a task until it is done or you assign them elsewhere, so you only need to list changes. Assignments to unavailable employees, or to blocked, done, cancelled or deferred tasks, are rejected.
+
+        SCORING (0 to 1, computed when the episode ends):
+        - {_num(w["completion"])} x completion: done tasks weighted by their original priority (critical 4, high 3, medium 2, low 1); deferred tasks count as undelivered.
+        - {_num(w["deadline"])} x deadline: 0 unless every original critical-path task is done; then 0.8 plus up to 0.2 for finishing early.
+        - {_num(w["budget"])} x budget: 0.7 plus up to 0.3 for savings against the original budget; spending beyond it lowers the score.
+        - {_num(w["team_health"])} x team health: 1 - average burnout at the end.
+        - {_num(w["satisfaction"])} x stakeholder satisfaction: rises while critical-path delivery keeps pace with the calendar, falls while it lags.
+        Scenario graders add small bonuses for some tasks; the hard one also subtracts extra when average burnout ends above {_num(HARD_BURNOUT_PENALTY_THRESHOLD)}. The final step pays a reward of {_num(terminal)} x the final score, so the score is what counts.
+
+        MECHANICS:
+        1. DEPENDENCIES: a task can't start until all its dependencies are done. Prioritize tasks that unblock the most downstream work. Some tasks are mutually exclusive (e.g. buy vs build): finishing one cancels the other and unblocks the shared downstream tasks.
+        2. SKILL MATCHING: an employee with the required skill works at {_pct(EXACT_MATCH)}; one with a related skill at {_pct(RELATED_MATCH)} (related pairs: {related}); anyone else contributes nothing.
+        3. RAMP-UP: an employee's first day on a new task runs at {_pct(e.RAMP_UP_PENALTY)}. Moving someone off an unfinished task also costs a reassignment penalty.
+        4. COORDINATION TAX: with n people on one task, each works at 1 / (1 + {_num(e.COORDINATION_OVERHEAD)} x (n - 1)) of their speed: {coord_lines}.
+        5. EFFORT UNCERTAINTY: a task's true effort is revealed when it starts, between {_num(e.EFFORT_UNCERTAINTY_MIN)}x and {_num(e.EFFORT_UNCERTAINTY_MAX)}x the estimate.
+        6. TECHNICAL DEBT (medium and hard scenarios): a task finished by a single employee whose skill match (x {_num(e.TECH_DEBT_OVERTIME_PENALTY)} on an overtime day) is below {_num(e.TECH_DEBT_QUALITY_THRESHOLD)} spawns a high-priority bug task with {_pct(e.TECH_DEBT_BUG_EFFORT_RATIO)} of its effort {e.TECH_DEBT_MIN_DELAY}-{e.TECH_DEBT_MAX_DELAY} days later. Tasks finished with 2+ people assigned (pair programming) never do.
+        7. BURNOUT: an employee gains {_num(e.BURNOUT_WORK_RATE)} burnout per day of work (plus {_num(e.BURNOUT_OVERTIME_RATE)} on overtime days) and recovers {_num(e.BURNOUT_RECOVERY_RATE)} per day idle or away. Above {_num(e.BURNOUT_PRODUCTIVITY_THRESHOLD)} they work at {_pct(e.BURNOUT_PRODUCTIVITY_PENALTY)}. Average team burnout above {_num(e.PENALTY_BURNOUT_THRESHOLD)} costs reward every day. Scheduled burnout checks can slow employees down for several days when team burnout is high.
+        8. FAILURE: the project fails early if the budget runs out, every available employee reaches {_num(e.BURNOUT_COLLAPSE_THRESHOLD)} burnout, every remaining task is blocked, or nobody can work. The days left to the deadline are then charged with no progress (running costs, falling stakeholder satisfaction), so failing early never helps.
+        9. CONTINGENCY ACTIONS (one per day):
+           - "request_overtime": today only. Productivity x{_num(e.OVERTIME_PRODUCTIVITY_BOOST)} (capped at x{_num(e.OVERTIME_PRODUCTIVITY_CAP)}), +{_num(e.BURNOUT_OVERTIME_RATE)} burnout for every assigned employee, +{_pct(OVERTIME_COST_PREMIUM)} staff cost and lower work quality.
+           - "hire_contractor": once per episode. Adds employee "contractor_1" (scenario-specific skills, {_pct(e.CONTRACTOR_PRODUCTIVITY)} productivity) for a one-time fee of {_num(CONTRACTOR_HIRE_FEE_DAYS)}x the daily burn rate plus {_pct(CONTRACTOR_DAILY_SHARE)} of it per day.
+           - "defer_low_priority_work": once per episode. Permanently drops every unfinished low-priority task (they count as undelivered) and frees their employees.
+           - "request_emergency_funding": once per episode. Adds {funding} to the budget so the project can keep going, but stakeholder satisfaction drops by {_num(e.EMERGENCY_FUNDING_SATISFACTION_COST)} and the budget score still uses the original budget. Later requests are refused.
+           - "none": the default.
+        10. ESCALATION: "reprioritized_tasks" raises tasks to critical, at most {e.MAX_REPRIORITIZATIONS} per episode. It does not change how a task is scored; its main use is keeping a low-priority task from being deferred.
+
+        Reply ONLY with the JSON action, no other text.
+    """).strip()
+
+
+SYSTEM_PROMPT = build_system_prompt()
 
 
 def log_start(task: str) -> None:
