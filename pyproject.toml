@@ -86,8 +86,6 @@ include = ["apm_env*"]
 [tool.setuptools.package-data]
 # Scenario definitions (tasks/scenarios/ is a data directory, not a package)
 "apm_env.tasks" = ["scenarios/*.yaml"]
-# Static dashboard served at /dashboard
-"apm_env.server" = ["static/*.html"]
 
 # The version comes from git: a tag vX.Y.Z builds X.Y.Z; any other commit
 # builds a dev version such as 0.2.1.dev3+g1a2b3c4 (0.1.devN+g... before the

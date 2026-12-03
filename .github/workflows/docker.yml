@@ -43,7 +43,7 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
-      # /health, /tasks, /version, /dashboard, POST /reset, the 409 for
+      # /health, /tasks, /version, /dashboard (redirect), POST /reset, the 409 for
       # POST /step without a session, and one full episode over /ws.
       - name: Smoke test
         run: >-

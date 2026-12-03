@@ -11,6 +11,15 @@ import gradio as gr
 import pandas as pd
 import plotly.graph_objects as go
 
+from .ui_core import (
+    DEFAULT_SCENARIO,
+    LocalManager,
+    default_observation,
+    is_generated,
+    reset_kwargs,
+    scenario_choices,
+)
+
 # ============================================================================
 # CSS DESIGN SYSTEM
 # ============================================================================
@@ -260,7 +269,14 @@ def create_reward_chart(history):
 
 
 def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
-    """Build the Mission Control Dashboard."""
+    """
+    Build the Mission Control Dashboard.
+
+    ``web_manager`` is OpenEnv's WebInterfaceManager (the episode lives on its
+    environment); without one the dashboard drives a LocalManager of its own.
+    """
+    if web_manager is None:
+        web_manager = LocalManager()
 
     with gr.Blocks(title="◉ Mission Control") as demo:
         gr.HTML(f"<style>{CUSTOM_CSS}</style>")
@@ -315,10 +331,18 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                 gr.HTML('<div class="panel-title">🎮 COMMANDS</div>')
 
                 task_selector = gr.Dropdown(
-                    choices=["easy", "medium", "hard"],
-                    value="easy",
-                    label="PROXIMITY SCAN (TASK SELECTION)",
+                    choices=scenario_choices(),
+                    value=DEFAULT_SCENARIO,
+                    label="SCENARIO (TASK SELECTION)",
                     interactive=True,
+                )
+                seed_input = gr.Number(
+                    value=0,
+                    precision=0,
+                    minimum=0,
+                    label="SEED (generated scenarios only; fixed scenarios ignore it)",
+                    interactive=True,
+                    visible=False,
                 )
 
                 reset_btn = gr.Button(
@@ -456,17 +480,8 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
             )
             return obs
 
-        async def reset_env(task_name, history):
-            if web_manager is None:
-                obs = _default_obs(task_name)
-                obs["message"] = (
-                    f"Reset unavailable (no web manager). Loaded local default for {task_name}."
-                )
-                new_history = list(history or [])
-                new_history.append({"day": 1, "message": obs["message"], "cumulative_reward": 0.0})
-                return obs, new_history
-
-            serialized = await web_manager.reset_environment({"task_id": task_name})
+        async def reset_env(task_name, seed, history):
+            serialized = await web_manager.reset_environment(reset_kwargs(task_name, seed))
             obs = _normalize_observation(serialized)
             new_history = [
                 {
@@ -509,14 +524,11 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                     assignments.append({"employee_id": employee_id, "task_id": task_id})
             return assignments
 
-        async def execute_day_cycle(df_value, contingency, reprio, task_name, obs_dict, history):
-            if web_manager is None:
-                obs = dict(obs_dict or _default_obs(task_name))
-                obs["message"] = "Execute unavailable (no web manager)."
-                return obs, list(history or [])
-
+        async def execute_day_cycle(
+            df_value, contingency, reprio, task_name, seed, obs_dict, history
+        ):
             if not obs_dict:
-                serialized = await web_manager.reset_environment({"task_id": task_name})
+                serialized = await web_manager.reset_environment(reset_kwargs(task_name, seed))
                 obs_dict = _normalize_observation(serialized)
 
             action_data = {
@@ -611,33 +623,21 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
 
             return pd.DataFrame(rows, columns=["Employee", "Skill", "Task Assignment"])
 
-        def _default_obs(task_name: str = "easy"):
-            task_defaults = {
-                "easy": {"days_remaining": 11, "budget_remaining": 120000},
-                "medium": {"days_remaining": 17, "budget_remaining": 180000},
-                "hard": {"days_remaining": 24, "budget_remaining": 250000},
-            }
-            defaults = task_defaults.get(task_name, task_defaults["easy"])
-            return {
-                "day": 1,
-                "days_remaining": defaults["days_remaining"],
-                "budget_remaining": defaults["budget_remaining"],
-                "project_completion": 0.0,
-                "blocked_tasks": 0,
-                "overdue_tasks": 0,
-                "average_burnout": 0.0,
-                "reward": 0.0,
-                "message": "Dummy scenario initialized",
-                "employees": [],
-                "tasks": [],
-            }
+        def preview_scenario(task_name, seed):
+            """Show a scenario's real first observation (a fresh reset) before any episode."""
+            return update_ui_components(default_observation(task_name, seed), [])
+
+        def toggle_seed(task_name):
+            return gr.update(visible=is_generated(task_name))
 
         # Note: In a real OpenEnv context, create_app attaches the environment instance.
         # These function signatures must match what OpenEnv expects if it binds directly.
         # However, we'll keep our updated logic for a premium experience.
 
         reset_btn.click(
-            fn=reset_env, inputs=[task_selector, history_state], outputs=[obs_state, history_state]
+            fn=reset_env,
+            inputs=[task_selector, seed_input, history_state],
+            outputs=[obs_state, history_state],
         ).then(
             fn=update_ui_components,
             inputs=[obs_state, history_state],
@@ -669,6 +669,7 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                 contingency_select,
                 reprio_select,
                 task_selector,
+                seed_input,
                 obs_state,
                 history_state,
             ],
@@ -690,6 +691,27 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                 event_log_html,
             ],
         )
+
+        ui_outputs = [
+            comp_box,
+            days_box,
+            block_box,
+            budget_box,
+            team_meters,
+            assignment_df,
+            reprio_select,
+            reward_plot,
+            step_rew_box,
+            tot_rew_box,
+            event_log_html,
+        ]
+        task_selector.change(fn=toggle_seed, inputs=[task_selector], outputs=[seed_input]).then(
+            fn=preview_scenario, inputs=[task_selector, seed_input], outputs=ui_outputs
+        )
+        seed_input.change(
+            fn=preview_scenario, inputs=[task_selector, seed_input], outputs=ui_outputs
+        )
+        demo.load(fn=preview_scenario, inputs=[task_selector, seed_input], outputs=ui_outputs)
 
     return demo
 

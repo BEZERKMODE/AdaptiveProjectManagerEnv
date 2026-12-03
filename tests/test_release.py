@@ -129,7 +129,6 @@ def test_files_to_upload_honours_hfignore(tmp_path):
         "README.md",
         "Dockerfile",
         "apm_env/tasks/scenarios/easy.yaml",
-        "apm_env/server/static/index.html",
         "tests/test_x.py",
         "apm_env/__pycache__/x.cpython-312.pyc",
         "uv.lock",
@@ -141,7 +140,6 @@ def test_files_to_upload_honours_hfignore(tmp_path):
     assert deploy_space.files_to_upload(tmp_path, patterns) == [
         "Dockerfile",
         "README.md",
-        "apm_env/server/static/index.html",
         "apm_env/tasks/scenarios/easy.yaml",
         "uv.lock",
     ]

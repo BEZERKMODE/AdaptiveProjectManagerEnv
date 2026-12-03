@@ -86,7 +86,10 @@ def check_http(base_url: str, expect_version: Optional[str]) -> None:
         check(info.get("version") == expect_version, f"package version is {expect_version}")
 
     status, body = request(base_url, "GET", "/dashboard")
-    check(status == 200 and "<html" in body.lower(), "GET /dashboard serves the page")
+    check(
+        status == 200 and "<html" in body.lower(),
+        "GET /dashboard redirects to the Gradio UI (served, 200)",
+    )
 
     status, body = request(base_url, "POST", "/reset", {"task_id": "easy"})
     obs = json.loads(body).get("observation", {}) if status == 200 else {}

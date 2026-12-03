@@ -11,7 +11,7 @@ Endpoints:
     - GET /schema: Get action/observation schemas
     - GET /tasks: List the scenarios (see info.py)
     - GET /version: Package and scoring versions (see info.py)
-    - GET /dashboard: Static dashboard page
+    - GET /dashboard: Redirect to the Mission Control dashboard at /web
     - WS /ws: WebSocket endpoint for persistent sessions
 
 Usage:
@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Mapping, Optional, Sequence
 
 from fastapi import FastAPI, Request, status
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from ..models import ProjectAction, ProjectObservation
 from ..names import ENV_NAME
@@ -64,9 +64,9 @@ if readme_path.exists():
     os.environ.setdefault("ENV_README_PATH", str(readme_path))
 
 
-# The static dashboard page served at /dashboard. It is a single
-# self-contained file, so build_app reads it once instead of on every request.
-DASHBOARD_FILE = SERVER_DIR / "static" / "index.html"
+# Where the Mission Control dashboard (the Gradio UI, custom_gradio_ui.py) lives;
+# /dashboard, the old address of the since-removed static page, redirects here.
+DASHBOARD_URL = "/web/"
 
 # How many WebSocket sessions (each with its own environment instance) the
 # server runs at once. Each AdaptiveProjectManagerEnv keeps all of its episode
@@ -101,15 +101,13 @@ def max_concurrent_envs_from_env(environ: Optional[Mapping[str, str]] = None) ->
     return value
 
 
-def build_app(
-    max_concurrent_envs: Optional[int] = None, dashboard_file: Path = DASHBOARD_FILE
-) -> FastAPI:
+def build_app(max_concurrent_envs: Optional[int] = None) -> FastAPI:
     """
     Create the FastAPI app with the custom Mission Control Dashboard.
 
     max_concurrent_envs defaults to APM_MAX_CONCURRENT_ENVS (see
-    max_concurrent_envs_from_env). dashboard_file is read once, here; /dashboard
-    serves that copy (404 if the file was missing). Also sets up key=value
+    max_concurrent_envs_from_env). /dashboard redirects to the Gradio dashboard.
+    Also sets up key=value
     logging at APM_LOG_LEVEL with a request id per HTTP request / WebSocket
     connection (see structured_log).
     """
@@ -145,9 +143,9 @@ def build_app(
     )
     application.add_api_route(
         "/dashboard",
-        dashboard_route(dashboard_file),
+        dashboard_redirect,
         methods=["GET"],
-        response_class=HTMLResponse,
+        include_in_schema=False,
     )
     return application
 
@@ -179,23 +177,9 @@ async def episode_not_started_response(request: Request, exc: Exception) -> JSON
     )
 
 
-def dashboard_route(dashboard_file: Path):
-    """Build the /dashboard handler, reading the page once (now) rather than per request."""
-    page = dashboard_file.read_text(encoding="utf-8") if dashboard_file.is_file() else None
-
-    async def dashboard() -> HTMLResponse:
-        """Serve the static dashboard page."""
-        if page is None:
-            return HTMLResponse(
-                content=(
-                    "<h1>Dashboard not found</h1>"
-                    f"<p>{dashboard_file.name} was missing when the server started.</p>"
-                ),
-                status_code=404,
-            )
-        return HTMLResponse(content=page)
-
-    return dashboard
+async def dashboard_redirect() -> RedirectResponse:
+    """GET /dashboard: send old links to the one dashboard, the Gradio UI at /web."""
+    return RedirectResponse(DASHBOARD_URL, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
 
 
 app = build_app()

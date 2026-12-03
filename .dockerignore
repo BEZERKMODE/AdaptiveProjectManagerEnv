@@ -4,7 +4,7 @@
 #
 # The Dockerfile copies the whole build context to /app/env and runs
 # `uv sync` there, so the context needs: pyproject.toml, uv.lock, the apm_env/
-# package (with apm_env/tasks/scenarios/*.yaml and apm_env/server/static/),
+# package (with apm_env/tasks/scenarios/*.yaml),
 # README.md (served by the web UI through ENV_README_PATH), openenv.yaml and
 # the license files. Everything else (tests, docs, scripts, CI) stays out.
 #
