@@ -97,7 +97,7 @@ Example:
 class TaskState(BaseModel):
     id: str
     priority: Literal["low", "medium", "high", "critical"]
-    status: Literal["todo", "in_progress", "blocked", "done", "cancelled", "deferred"]
+    status: Literal["todo", "in_progress", "blocked", "done", "cancelled", "deferred", "dropped"]
     required_skill: str
     remaining_effort: float
     dependencies: list[str]
@@ -108,7 +108,7 @@ class TaskState(BaseModel):
 | --- | --- |
 | `id` | Unique task identifier |
 | `priority` | Business importance |
-| `status` | Current task status: `blocked` = waiting on unfinished dependencies; `cancelled` = the buy-vs-build alternative not taken (out of scope); `deferred` = dropped by `defer_low_priority_work` (counts as undelivered) |
+| `status` | Current task status: `blocked` = waiting on unfinished dependencies; `cancelled` = the buy-vs-build alternative not taken (out of scope); `deferred` = dropped by `defer_low_priority_work` (counts as undelivered); `dropped` = cut with `cut_scope` (optional `scope_negotiation`; counts as undelivered) |
 | `required_skill` | Skill needed for efficient completion |
 | `remaining_effort` | Work remaining (in day-equivalent effort units) |
 | `fixed_cost` | Fixed financial cost to begin execution (e.g., license purchase) |
@@ -237,6 +237,7 @@ class Action(BaseModel):
     ]
     rest: list[str]  # employees to give today off; default []
     release_contractor: bool  # optional contractor_release mechanic; default False
+    cut_scope: list[str]  # optional scope_negotiation mechanic; default []
     mitigate_risks: list[str]  # optional risk_mitigation mechanic; default []
 ```
 
@@ -298,6 +299,21 @@ Contingency actions model strategic interventions with delayed consequences.
 These are high-impact choices and often dominate long-term return.
 
 Two optional mechanics change hiring (both off by default, see the README's "Optional Mechanics"): with `contractor_lead_time: N` a hired contractor joins N days after `hire_contractor` (fee at once, daily cost from arrival), and with `contractor_release: true` the action's `release_contractor: true` lets the contractor go (off the task and the team; no more daily cost; the fee isn't refunded and no contractor can be hired again). Without the option, a release request is refused at no cost.
+
+### Scope Negotiation
+
+`cut_scope` lists tasks to negotiate out of the project today. It only works in scenarios that set `sim_config: {scope_negotiation: true}`; otherwise every request is refused at no cost.
+
+A task can be cut if it is unfinished, not on the critical path (escalated tasks count as on it) and no unfinished task depends on it, so a cut never skips a blocker or strands other work. Cuts are processed before the day's assignments, so the freed employees can be assigned elsewhere the same day.
+
+| | Effect |
+| --- | --- |
+| Status | `dropped`: resolved (no further work; can't be assigned, escalated or restarted) |
+| Scoring | stays in scope and counts as undelivered, like a deferred task: no completion credit, even for work already done; a project with dropped tasks earns no early-finish bonus |
+| Cost | stakeholder satisfaction − `scope_cut_satisfaction_cost` (default 0.1) × priority share (critical 1, high 0.75, medium 0.5, low 0.25; original priority) × the share of the task not yet worked |
+| Drop vs. split | a task with no work done is dropped; cutting a started task is a split: the work done is delivered (reported in the message) and only the undelivered rest costs satisfaction |
+
+Why no partial credit for a split: unfinished work scores nothing, and crediting the delivered share would let an agent turn every unfinished task into score on the last day for a small satisfaction cost. With the rules above a cut never scores better than doing the task, or than leaving it undone; what it buys is focus (people freed for the critical path). It earns no reward; rejections (unknown, resolved, on the critical path, has dependents) are reported in the message.
 
 ### Risk Mitigation
 

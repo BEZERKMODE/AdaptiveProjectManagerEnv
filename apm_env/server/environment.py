@@ -36,6 +36,7 @@ from .engine import (
     EventsMixin,
     ObservationMixin,
     RewardsMixin,
+    ScopeMixin,
     StakeholdersMixin,
     TaskStatusMixin,
     TerminationMixin,
@@ -67,6 +68,7 @@ class AdaptiveProjectManagerEnv(
     EventsMixin,
     ContingencyMixin,
     AssignmentsMixin,
+    ScopeMixin,
     WorkMixin,
     TaskStatusMixin,
     BurnoutMixin,
@@ -179,6 +181,8 @@ class AdaptiveProjectManagerEnv(
     CONTRACTOR_LEAD_TIME = _DEFAULTS.contractor_lead_time
     CONTRACTOR_RELEASE = _DEFAULTS.contractor_release
     COMMUNICATION_OVERHEAD = _DEFAULTS.communication_overhead
+    SCOPE_NEGOTIATION = _DEFAULTS.scope_negotiation
+    SCOPE_CUT_SATISFACTION_COST = _DEFAULTS.scope_cut_satisfaction_cost
 
     # --- Other constants (not tunable per scenario) ---
     # Default contractor skills; a scenario can override them with "contractor_skills"
@@ -218,6 +222,8 @@ class AdaptiveProjectManagerEnv(
         self._productivity_penalties: List[Dict[str, Any]] = []
         # Employees given today off with ProjectAction.rest
         self._resting: Set[str] = set()
+        # Effort worked on each task so far (scope cuts report the delivered share)
+        self._work_done: Dict[str, float] = {}
         # Constants the current scenario's sim_config set on this instance
         self._sim_config_overrides: Dict[str, Any] = {}
 
@@ -311,6 +317,7 @@ class AdaptiveProjectManagerEnv(
         self._productivity_penalties = []
         self._risk_outcomes = {}
         self._resting = set()
+        self._work_done = {}
 
         # Create project state from task config
         # Day 0: nothing has been worked yet; the first step works day 1.
@@ -438,6 +445,10 @@ class AdaptiveProjectManagerEnv(
 
         # 2.5 Mitigate risks (only with the risk_mitigation option)
         self._process_mitigations(action.mitigate_risks)
+
+        # 2.75 Negotiate tasks out of the scope (only with the scope_negotiation
+        # option), before assignments so freed employees can move today
+        self._process_scope_cuts(action.cut_scope)
 
         # 3. Process task reprioritization
         self._process_reprioritization(action.reprioritized_tasks)

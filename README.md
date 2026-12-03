@@ -215,7 +215,7 @@ Beyond task assignments, the agent can take strategic actions with long-term con
 
 These are high-impact choices. Using overtime early may prevent a delay, but the accumulated burnout can trigger cascade failures later. Hiring a contractor saves time but consumes budget that affects the final score.
 
-Deferring is an explicit scope cut. A `deferred` task can't be assigned or restarted, isn't counted as blocked or overdue, and doesn't keep the episode running: once everything else is done or cancelled, the episode ends early, which earns the deadline score's early-finish bonus and saves budget. The work is not forgiven, though. Deferred tasks stay in `project_completion` and in the grader's completion score as undone, so deferring never raises the completion score; it trades that task's completion credit for focus and an earlier finish. Tasks that depend on a deferred task stay blocked. (A `cancelled` task, the buy-vs-build alternative not taken, is different: it drops out of completion totals entirely.)
+Deferring is an explicit scope cut. A `deferred` task can't be assigned or restarted, isn't counted as blocked or overdue, and doesn't keep the episode running: once everything else is done or cancelled, the episode ends early, which earns the deadline score's early-finish bonus and saves budget. The work is not forgiven, though. Deferred tasks stay in `project_completion` and in the grader's completion score as undone, so deferring never raises the completion score; it trades that task's completion credit for focus and an earlier finish. Tasks that depend on a deferred task stay blocked. (A `cancelled` task, the buy-vs-build alternative not taken, is different: it drops out of completion totals entirely. A `dropped` task, cut with the optional `scope_negotiation` mechanic, is scored like a deferred one.)
 
 ### Escalating Tasks
 
@@ -237,6 +237,7 @@ sim_config:
 | `skill_practice` | `false` | Each day an employee works on a task (available and assigned), their proficiency level in its required skill rises by `skill_practice_rate` (default 0.02) up to `skill_practice_cap` (default 1.0), counting from the next day. Only skills with a level (see [Proficiency levels](#skill-matching-and-coordination)) change; skills without one are already at 1.0, related-skill work trains nothing, and a level above the cap is left alone. Deterministic, and no reward term depends on it. |
 | `contractor_lead_time` | `0` | A contractor hired with `hire_contractor` starts working this many days later (hired on day d, they join at the start of day d + N). The fee is paid at once; the daily cost starts on arrival. Until then the contractor is not on the team (assignments to `contractor_1` are rejected); the hiring message and `ProjectState.contractor_arrival_day` give the day. With 0 they work the day they are hired, as before. |
 | `contractor_release` | `false` | The action's `release_contractor: true` lets the contractor go: they leave their task and the team at once, so they neither work nor cost anything from that day and stop counting toward team burnout. A contractor who hasn't started yet doesn't come. The fee isn't refunded and hiring stays once per episode. With the option off the request is refused at no cost (reported in the message). |
+| `scope_negotiation` | `false` | The action's `cut_scope` lists tasks to negotiate out of the project. Only an unfinished task off the critical path (escalated tasks count) that no unfinished task depends on can be cut. It becomes `dropped`: no further work, its employees are freed (and can be assigned the same day), and it counts as undelivered, like a deferred task: no completion credit, not even for work already done on it. Each cut costs stakeholder satisfaction: `scope_cut_satisfaction_cost` (default 0.1) × the priority share (critical 1, high 0.75, medium 0.5, low 0.25, by the original priority) × the share of the task not yet worked; cutting a started task is a split (the work done is delivered and only the rest costs). A project with dropped tasks earns no early-finish bonus (deadline score at most 0.8). So a cut never raises the score over doing the work; its use is freeing people for the critical path. No reward term; with the option off requests are refused at no cost. |
 | `communication_overhead` | `0` | A team-wide cost of communication that grows with the number of people working, on top of the per-task coordination factor: each day all work is multiplied by 1 / (1 + rate × n(n−1)/2), where n is the number of people working that day (available and assigned to a task in progress) and n(n−1)/2 the number of channels between them. With 0.02, 3 people work at 94%, 5 at 83%, 8 at 64%. Idle, resting and absent people don't count, so a smaller team in parallel can outpace a larger one. |
 
 **How events link to risks.** A scheduled event may name its risk with `risk_id` (the risk must exist, have a `trigger_day`, and the event can't be before it; one risk can have several events, including later follow-ups). An event without `risk_id` belongs to the one risk whose `trigger_day` is the event's day, if there is exactly one; otherwise it belongs to no risk. The shipped scenarios use the implicit link (one risk and one event per day). The rule is `apm_env/tasks/risks.py`.
@@ -287,7 +288,7 @@ At episode end, the grader computes a normalized score in [0.0, 1.0]:
 Score = 0.35 × Completion + 0.25 × Deadline + 0.15 × Budget + 0.15 × TeamHealth + 0.10 × Satisfaction
 ```
 
-Each component is normalized to [0, 1]. Completion is weighted by priority (critical 4, high 3, medium 2, low 1). Priorities and the critical path are always the scenario's own (`original_priority`, `original_is_critical_path`): escalating a task changes neither its completion weight, nor the deadline check, nor its step-reward completion bonus. The deadline component is 0 unless every critical-path task is done; then it is 0.8 plus an early-finish bonus of up to 0.2 (unused days / total days; days settled after a failure count as used). Episodes never run past the deadline, so there is no separate lateness penalty. The budget component is measured against the scenario's original budget (`budget_original`): 0.7 plus up to 0.3 for savings when under it, and 0.7 minus the overspend ratio when over it. Emergency funding raises `budget_total` so the project can keep going, but never raises the budget score. Satisfaction starts at 1.0 and is updated every day: it rises by 0.02 (up to 1.0) when the delivered share of the scenario's critical path, weighted by each task's estimated effort, keeps up with the share of the timeline used, and otherwise falls by 0.1 × the gap; a scenario without critical-path tasks is judged on all its tasks. The weights reflect real PM priorities: delivery matters most, but burning the team or blowing the budget produces a lower score even with 100% task completion.
+Each component is normalized to [0, 1]. Completion is weighted by priority (critical 4, high 3, medium 2, low 1). Priorities and the critical path are always the scenario's own (`original_priority`, `original_is_critical_path`): escalating a task changes neither its completion weight, nor the deadline check, nor its step-reward completion bonus. The deadline component is 0 unless every critical-path task is done; then it is 0.8 plus an early-finish bonus of up to 0.2 (unused days / total days; days settled after a failure count as used; no bonus once tasks were cut with the optional scope negotiation). Episodes never run past the deadline, so there is no separate lateness penalty. The budget component is measured against the scenario's original budget (`budget_original`): 0.7 plus up to 0.3 for savings when under it, and 0.7 minus the overspend ratio when over it. Emergency funding raises `budget_total` so the project can keep going, but never raises the budget score. Satisfaction starts at 1.0 and is updated every day: it rises by 0.02 (up to 1.0) when the delivered share of the scenario's critical path, weighted by each task's estimated effort, keeps up with the share of the timeline used, and otherwise falls by 0.1 × the gap; a scenario without critical-path tasks is judged on all its tasks. The weights reflect real PM priorities: delivery matters most, but burning the team or blowing the budget produces a lower score even with 100% task completion.
 
 The step reward and terminal grader are intentionally aligned: optimizing step rewards should also optimize the final score. This prevents the common failure where an agent learns to maximize intermediate rewards while producing poor final outcomes.
 
@@ -316,6 +317,7 @@ class ProjectAction(BaseModel):
     ]
     rest: List[str] = []  # Employees to give today off (see Team Burnout)
     release_contractor: bool = False  # Let the contractor go (optional contractor_release mechanic)
+    cut_scope: List[str] = []  # Tasks to cut from the scope (optional scope_negotiation mechanic)
     mitigate_risks: List[str] = []  # Risks to mitigate (optional risk_mitigation mechanic)
 
 
@@ -354,7 +356,7 @@ class ProjectObservation(BaseModel):
 class TaskState(BaseModel):
     id: str
     priority: Literal["low", "medium", "high", "critical"]
-    status: Literal["todo", "in_progress", "blocked", "done", "cancelled", "deferred"]
+    status: Literal["todo", "in_progress", "blocked", "done", "cancelled", "deferred", "dropped"]
     required_skill: str
     remaining_effort: float  # Continuous: tracks long-running work
     dependencies: List[str]
@@ -644,6 +646,7 @@ One-time maintainer setup:
 │   │   │   ├── budget.py            #   Daily running costs
 │   │   │   ├── events.py            #   Scheduled events and employee availability
 │   │   │   ├── contingency.py       #   Contingency actions
+│   │   │   ├── scope.py             #   Scope negotiation (optional)
 │   │   │   ├── rewards.py           #   Shaped step reward
 │   │   │   ├── stakeholders.py      #   Stakeholder satisfaction
 │   │   │   ├── termination.py       #   End-of-episode checks

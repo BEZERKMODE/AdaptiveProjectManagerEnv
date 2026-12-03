@@ -53,6 +53,13 @@ Version history:
            "terminal_score"), i.e. 20 x final score after scaling, scaled
            but not clipped, so the episode return follows the final score
            (final scores unchanged)
+
+Scoring rules of optional mechanics (Phase 6). They only apply in scenarios
+that turn the mechanic on, which no shipped scenario does, so they don't
+change any shipped score and the version stays "2":
+    - scope_negotiation: a task cut with ProjectAction.cut_scope ("dropped")
+      counts as undelivered, and a project with dropped tasks earns no
+      early-finish bonus (base_grader._compute_deadline_score)
 """
 
 SCORING_VERSION = "2"

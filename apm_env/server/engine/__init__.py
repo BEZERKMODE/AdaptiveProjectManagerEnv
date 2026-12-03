@@ -13,6 +13,7 @@ from .contingency import ContingencyMixin
 from .events import EventsMixin
 from .observation import ObservationMixin
 from .rewards import RewardsMixin
+from .scope import ScopeMixin
 from .stakeholders import StakeholdersMixin
 from .task_status import TaskStatusMixin
 from .termination import TerminationMixin
@@ -26,6 +27,7 @@ __all__ = [
     "EventsMixin",
     "ObservationMixin",
     "RewardsMixin",
+    "ScopeMixin",
     "StakeholdersMixin",
     "TaskStatusMixin",
     "TerminationMixin",

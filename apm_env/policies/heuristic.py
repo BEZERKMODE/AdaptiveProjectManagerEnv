@@ -55,11 +55,11 @@ def heuristic_action(
             1 for other in tasks if t.id in other.dependencies and other.status != "done"
         )
 
-    # Workable tasks: not finished, cancelled, deferred or blocked, with their
+    # Workable tasks: not finished, cancelled, deferred, dropped or blocked, with their
     # dependencies done (or already in progress)
     available_tasks: List[TaskState] = []
     for t in tasks:
-        if t.status in ["done", "cancelled", "deferred", "blocked"]:
+        if t.status in ["done", "cancelled", "deferred", "dropped", "blocked"]:
             continue
         deps_met = all(
             (dep := task_map.get(dep_id)) is not None and dep.status == "done"
