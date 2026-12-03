@@ -133,6 +133,28 @@ The heuristic delivers everything on easy (5/5 tasks, a day early) but misses th
 
 These numbers predate scoring versions (implicitly `SCORING_VERSION` 1, before the reward and grader fixes listed in the [CHANGELOG](CHANGELOG.md)); they were measured with an older prompt that misstated some mechanics, and from before heuristic fallbacks were reported, so an unknown share of those days may have been played by the heuristic. Do not compare them with the table above.
 
+### Generated Scenarios
+
+Besides the hand-authored scenarios, `apm_env/tasks/generator.py` generates a whole project from a seed: a task dependency graph (each task may depend on earlier ones, so it is acyclic; its longest chain of effort is the critical path), a team whose skills between them cover every task, a contractor who backs up the team's single points of failure, a timeline and budget sized from the work, and scheduled disruptions (illness, effort growth, an urgent task with a deadline, a burnout check), each forecast by a risk it names with `risk_id`. Every generated scenario goes through the same loader and validation as the YAML files.
+
+| Task id | Tasks | Team | Dependency density | Disruptions | Slack | Budget margin |
+|---------|-------|------|--------------------|-------------|-------|---------------|
+| `generated_easy` | 5–7 | 3 | 0.25 | 0 | 50% | 30% |
+| `generated_medium` (alias `generated`) | 8–10 | 4 | 0.30 | 2 | 30% | 20% |
+| `generated_hard` | 12–15 | 5 | 0.35 | 5 | 5% | 10% |
+
+For these task ids **`reset(seed=N)` is honoured**: it generates scenario N (scenario 0 without a seed), with no warning. The seed is also the scenario's own seed, which drives effort uncertainty and the other random mechanics, so the same seed gives the same project and, for the same actions, the same trajectory. Fixed scenarios still ignore a seed and warn. Slack is the deadline's margin over an estimate of the shortest schedule (the larger of the critical path's effort and the total effort spread over the team, both inflated for ramp-up, effort uncertainty and rest), plus a day per disruption. Generated scenarios are scored by the base grader and, like `easy`, have no technical debt. `/tasks` lists them with `"seeded": true` and the figures of seed 0.
+
+```python
+from apm_env.tasks.generator import generate_scenario
+
+config = generate_scenario(seed=7, difficulty="hard")  # a scenario config dict
+config = generate_scenario(
+    seed=7, difficulty="easy", num_tasks=12, disruptions=3
+)  # knobs override the preset
+obs = AdaptiveProjectManagerEnv().reset(task_id="generated_hard", seed=7)  # play it
+```
+
 > Full task specifications: [Tasks.md](Tasks.md)
 
 ---
@@ -680,6 +702,7 @@ One-time maintainer setup:
 │   │   │   ├── medium.yaml          #   MVP Crunch scenario (seed 1337)
 │   │   │   └── hard.yaml            #   Enterprise Migration scenario (seed 9001)
 │   │   ├── loader.py                # Loads and validates scenario files
+│   │   ├── generator.py             # Procedural scenarios from a seed (generated_*)
 │   │   ├── easy.py, medium.py, hard.py  # get_*_task(): load the matching scenario file
 │   │   ├── sim_config.py            # SimConfig: tuning constants, overridable per scenario
 │   │   ├── skills.py                # Skill matching and related skills
@@ -745,7 +768,7 @@ The environment implements the standard OpenEnv server interface, so any OpenEnv
 
 | Endpoint / method | Behaviour |
 |-------------------|-----------|
-| `reset(task_id)` | Returns the initial observation for `easy`, `medium` or `hard`; each scenario has a fixed seed |
+| `reset(task_id, seed)` | Returns the initial observation for a scenario (`easy`, `medium`, `hard`, ...; `GET /tasks` lists them); each fixed scenario has its own seed and ignores `seed`, a generated one (`generated`, `generated_easy`, ...) is generated from `seed` |
 | `step(action)` | Advances one project day and returns observation, reward and `done`; the final observation carries `final_score` |
 | `state()` | Returns the episode id and step count |
 | HTTP / WebSocket | Served by FastAPI (`apm_env/server/app.py`) and packaged with the provided Dockerfile |
@@ -781,8 +804,8 @@ The environment is designed to support questions such as:
 
 ## Limitations
 
-- **Fixed scenarios.** Three hand-authored scenarios with fixed seeds; the `seed` argument to `reset` is currently ignored (passing one emits a `UserWarning`), so generalization to unseen projects is not yet measured.
-- **Deterministic disruptions.** In the shipped scenarios every risk fires on its scheduled day. The optional `stochastic_risks` mechanic uses each risk's probability, but its draws come from the scenario's fixed seed, so they are the same in every episode until `reset(seed=…)` is supported.
+- **Fixed scenarios.** The hand-authored scenarios have fixed seeds and ignore the `seed` argument to `reset` (passing one emits a `UserWarning`); only the [generated scenarios](#generated-scenarios) vary with it. Generated projects are built from a small vocabulary of skills, task kinds and disruption types, so they vary in structure more than in story.
+- **Deterministic disruptions.** In the shipped scenarios every risk fires on its scheduled day. The optional `stochastic_risks` mechanic uses each risk's probability, but its draws come from the scenario's own seed, so for a fixed scenario they are the same in every episode.
 - **Scoring changes.** Reward and grader fixes change scores, so results are only comparable within one `scoring_version` (see [Scoring Version](#scoring-version)); scores published before versioning used the implicit version 1.
 - **Reward shaping gaps.** Known weaknesses of the step reward, such as the lack of a penalty for idle capacity, are listed under [Known Gaps](Reward_Design.md#known-gaps) in Reward_Design.md. None of them affects the final score.
 - **Baselines.** The built-in policies' scores are reproducible (`scripts/evaluate.py`, `SCORING_VERSION` 2), but no LLM has been benchmarked under the current scoring; the only LLM numbers (Qwen 2.5-72B) predate scoring versions and are historical. The strong-agent targets are targets, not measurements.

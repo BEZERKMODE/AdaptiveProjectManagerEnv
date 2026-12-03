@@ -10,7 +10,7 @@ import yaml
 from pydantic import BaseModel
 
 from apm_env.models import EmployeeState, RiskState, TaskState
-from apm_env.tasks import TASK_REGISTRY
+from apm_env.tasks import TASK_REGISTRY, is_seeded
 from apm_env.tasks.loader import (
     SCENARIO_DIR,
     build_scenario,
@@ -89,7 +89,8 @@ def test_every_scenario_file_is_registered():
     ],
 )
 def test_registry_loads_the_scenario_files(alias, name):
-    assert set(TASK_REGISTRY) == {
+    # The file-backed entries; the generated ones (tests/test_generator.py) have no file
+    assert {k for k, loader in TASK_REGISTRY.items() if not is_seeded(loader)} == {
         "easy",
         "small_web_launch",
         "medium",

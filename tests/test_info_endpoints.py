@@ -21,18 +21,31 @@ def test_tasks_lists_each_scenario_once_with_its_aliases(client):
     response = client.get("/tasks")
     assert response.status_code == 200
     listed = response.json()["tasks"]
-    assert [t["task_id"] for t in listed] == ["easy", "medium", "hard"]
+    assert [t["task_id"] for t in listed] == [
+        "easy",
+        "medium",
+        "hard",
+        "generated_easy",
+        "generated_medium",
+        "generated_hard",
+    ]
     assert {t["task_id"]: t["aliases"] for t in listed} == {
         "easy": ["small_web_launch"],
         "medium": ["startup_mvp_crunch"],
         "hard": ["enterprise_migration_crisis"],
+        "generated_easy": [],
+        "generated_medium": ["generated"],
+        "generated_hard": [],
+    }
+    assert {t["task_id"]: t["seeded"] for t in listed} == {
+        t["task_id"]: t["task_id"].startswith("generated") for t in listed
     }
     every_id = [t["task_id"] for t in listed] + [a for t in listed for a in t["aliases"]]
     assert sorted(every_id) == sorted(TASK_REGISTRY)
 
 
 def test_tasks_reports_the_scenario_figures(client):
-    easy, medium, hard = client.get("/tasks").json()["tasks"]
+    easy, medium, hard = client.get("/tasks").json()["tasks"][:3]
     assert easy == {
         "task_id": "easy",
         "aliases": ["small_web_launch"],
@@ -43,6 +56,7 @@ def test_tasks_reports_the_scenario_figures(client):
         "total_days": 12,
         "events": 0,
         "budget": 50000.0,
+        "seeded": False,
     }
     # The hard scenario adds two tasks through events.
     assert hard["task_count"] == hard["initial_task_count"] + 2
@@ -50,7 +64,7 @@ def test_tasks_reports_the_scenario_figures(client):
     assert medium["events"] == 2
 
 
-@pytest.mark.parametrize("task_id", ["easy", "medium", "hard"])
+@pytest.mark.parametrize("task_id", ["easy", "medium", "hard", "generated_medium"])
 def test_task_count_matches_a_played_episode(task_id):
     """Every task, including event-added ones, is in the final observation."""
     summary = next(s for s in info.scenario_summaries() if s.task_id == task_id)
