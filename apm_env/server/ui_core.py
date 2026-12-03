@@ -8,14 +8,19 @@ outside OpenEnv's web interface, and the real first observation of a scenario.
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import plotly.graph_objects as go
 from openenv.core.env_server.serialization import deserialize_action, serialize_observation
+from pydantic import ValidationError
 
-from ..models import ProjectAction
+from ..models import ProjectAction, ProjectObservation
+from ..render import render_text
 from ..tasks import SHIPPED_SCENARIOS
 from ..tasks.generator import DIFFICULTIES, generated_task_id
+from ..trajectories import SCHEMA_VERSION, read_trajectory
 from .environment import AdaptiveProjectManagerEnv
 
 #: Generated presets (tasks/generator.py), easiest first: generated_easy, ...
@@ -233,3 +238,137 @@ def gantt_figure(history: Sequence[Dict[str, Any]], total_days: Optional[int] = 
     if total_days:
         fig.update_xaxes(range=[0, total_days + 0.5])
     return fig
+
+
+# ---------------------------------------------------------------------------
+# Replay viewer for JSONL trajectories (plan #121; schema in docs/TRAJECTORIES.md)
+# ---------------------------------------------------------------------------
+
+#: Where the replay viewer looks for trajectory files to pick from.
+TRAJECTORY_DIR_VAR = "APM_TRAJECTORY_DIR"
+DEFAULT_TRAJECTORY_DIR = "outputs"
+MAX_LISTED_TRAJECTORIES = 200
+
+
+class ReplayError(ValueError):
+    """A trajectory file the viewer can't show; the message says why."""
+
+
+def list_trajectory_files(directory: Optional[str] = None) -> List[str]:
+    """The ``*.jsonl`` files under ``directory`` (default: $APM_TRAJECTORY_DIR or outputs/)."""
+    root = Path(directory or os.environ.get(TRAJECTORY_DIR_VAR) or DEFAULT_TRAJECTORY_DIR)
+    if not root.is_dir():
+        return []
+    return sorted(str(p) for p in root.rglob("*.jsonl"))[:MAX_LISTED_TRAJECTORIES]
+
+
+def load_replay(path: Any) -> Dict[str, Any]:
+    """
+    Read a trajectory file into ``{"start", "frames", "end"}`` for the viewer.
+
+    There is one frame per step (its observation is the one the action was
+    chosen from), then a last frame for the final observation with no action.
+    A file without an ``end`` record (a failed episode) still replays.
+
+    Raises:
+        ReplayError: if the file is missing, not JSONL, or not a trajectory.
+    """
+    try:
+        records = read_trajectory(Path(path))
+    except OSError as error:
+        raise ReplayError(f"Cannot read {path}: {error.strerror or error}") from error
+    except ValueError as error:
+        raise ReplayError(f"Not a JSONL file: {error}") from error
+    if not records or not all(isinstance(r, dict) for r in records):
+        raise ReplayError("The file has no trajectory records.")
+    start = records[0]
+    if start.get("type") != "start":
+        raise ReplayError("The first record must be a 'start' record (see docs/TRAJECTORIES.md).")
+    if start.get("schema_version") != SCHEMA_VERSION:
+        raise ReplayError(
+            f"Unsupported schema_version {start.get('schema_version')!r} "
+            f"(this viewer reads {SCHEMA_VERSION})."
+        )
+    steps = [r for r in records[1:] if r.get("type") == "step"]
+    ends = [r for r in records[1:] if r.get("type") == "end"]
+    end = ends[-1] if ends else None
+    frames: List[Dict[str, Any]] = []
+    for record in steps:
+        frames.append(
+            {
+                "step": record.get("step"),
+                "observation": record.get("observation"),
+                "action": record.get("action"),
+                "reward": record.get("reward", 0.0),
+                "breakdown": record.get("reward_breakdown") or {},
+                "done": bool(record.get("done")),
+                "info": record.get("info"),
+            }
+        )
+    final_obs = (end or {}).get("observation") or (frames[-1]["observation"] if frames else None)
+    if end is not None or not frames:
+        frames.append(
+            {
+                "step": None,
+                "observation": final_obs or start.get("observation"),
+                "action": None,
+                "reward": None,
+                "breakdown": {},
+                "done": True,
+                "info": None,
+            }
+        )
+    for frame in frames:
+        try:
+            ProjectObservation.model_validate(frame["observation"])
+        except ValidationError as error:
+            raise ReplayError(f"A step has an invalid observation: {error.errors()[0]}") from error
+    return {"start": start, "frames": frames, "end": end}
+
+
+def replay_summary(replay: Dict[str, Any]) -> str:
+    """Markdown header of a loaded trajectory: scenario, policy, steps, return and score."""
+    start, end = replay["start"], replay["end"]
+    lines = [
+        f"**Scenario** {start.get('task_id')} | **policy** {start.get('policy')} | "
+        f"**seed** {start.get('seed')} | **scoring version** {start.get('scoring_version')}",
+    ]
+    if end is None:
+        lines.append("No end record: this episode did not finish.")
+    else:
+        score = end.get("final_score")
+        lines.append(
+            f"**Steps** {end.get('steps')} | **return** {end.get('episode_return', 0.0):.2f} | "
+            f"**final score** {'n/a' if score is None else f'{score:.3f}'}"
+        )
+    return "\n\n".join(lines)
+
+
+def replay_frame(replay: Dict[str, Any], index: Any) -> Dict[str, Any]:
+    """
+    What the viewer shows for frame ``index`` (clamped to the valid range).
+
+    Keys: ``label``, ``text`` (render_text of the observation), ``action`` (a
+    JSON-ready dict, or None on the final frame), ``breakdown`` (rows of
+    ``[component, value]``, with a total) and ``reward``.
+    """
+    frames = replay["frames"]
+    i = min(len(frames) - 1, max(0, int(index or 0)))
+    frame = frames[i]
+    obs = ProjectObservation.model_validate(frame["observation"])
+    final = frame["step"] is None
+    breakdown = [[k, round(float(v), 4)] for k, v in frame["breakdown"].items()]
+    if breakdown:
+        breakdown.append(
+            ["total (raw reward)", round(sum(float(v) for v in frame["breakdown"].values()), 4)]
+        )
+    return {
+        "label": "Final state"
+        if final
+        else f"Step {frame['step']} of {len(frames) - (1 if replay['end'] else 0)}",
+        "text": render_text(obs),
+        "action": frame["action"],
+        "breakdown": breakdown,
+        "reward": frame["reward"],
+        "info": frame["info"],
+    }
