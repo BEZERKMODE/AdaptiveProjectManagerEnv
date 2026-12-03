@@ -157,7 +157,8 @@ class AdaptiveProjectManagerEnv(
     # the final score (see Reward_Design.md, "Terminal Reward").
     REWARD_TERMINAL_SCORE = _DEFAULTS.reward_terminal_score
 
-    # Technical debt mechanics (medium/hard only)
+    # Technical debt mechanics (scenarios that set technical_debt)
+    TECHNICAL_DEBT = _DEFAULTS.technical_debt
     TECH_DEBT_QUALITY_THRESHOLD = _DEFAULTS.tech_debt_quality_threshold
     TECH_DEBT_OVERTIME_PENALTY = _DEFAULTS.tech_debt_overtime_penalty
     TECH_DEBT_BUG_EFFORT_RATIO = _DEFAULTS.tech_debt_bug_effort_ratio

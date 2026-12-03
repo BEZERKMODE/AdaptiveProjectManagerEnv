@@ -19,8 +19,9 @@ no seed it generates scenario 0.
 
 Difficulty knobs (GeneratorSettings): the number of tasks and employees, the
 dependency density, the number of disruptions, and the schedule slack (how
-many days beyond the estimated minimum the deadline allows). Each difficulty
-is a preset of these; generate_scenario takes any of them as overrides.
+many days beyond the estimated minimum the deadline allows), plus whether
+technical debt is on (as in the hand-authored medium and hard scenarios). Each
+difficulty is a preset of these; generate_scenario takes any of them as overrides.
 """
 
 import hashlib
@@ -127,6 +128,8 @@ class GeneratorSettings:
     slack: float
     #: Budget margin over the team's cost for the whole timeline, as a fraction.
     budget_margin: float = 0.2
+    #: Turn on technical debt (SimConfig.technical_debt): poorly matched solo work spawns bugs.
+    technical_debt: bool = False
 
     def check(self) -> None:
         """Raise ValueError if a knob is out of range."""
@@ -145,6 +148,8 @@ class GeneratorSettings:
             problems.append(f"slack must be 0..3, not {self.slack}")
         if not 0 <= self.budget_margin <= 3:
             problems.append(f"budget_margin must be 0..3, not {self.budget_margin}")
+        if not isinstance(self.technical_debt, bool):
+            problems.append(f"technical_debt must be true or false, not {self.technical_debt!r}")
         if problems:
             raise ValueError("Invalid generator settings: " + "; ".join(problems))
 
@@ -158,6 +163,7 @@ DIFFICULTIES: Dict[str, Dict[str, Any]] = {
         "disruptions": 0,
         "slack": 0.5,
         "budget_margin": 0.3,
+        "technical_debt": False,
     },
     "medium": {
         "num_tasks": (8, 10),
@@ -166,6 +172,7 @@ DIFFICULTIES: Dict[str, Dict[str, Any]] = {
         "disruptions": 2,
         "slack": 0.3,
         "budget_margin": 0.2,
+        "technical_debt": True,
     },
     "hard": {
         "num_tasks": (12, 15),
@@ -174,6 +181,7 @@ DIFFICULTIES: Dict[str, Dict[str, Any]] = {
         "disruptions": 5,
         "slack": 0.05,
         "budget_margin": 0.1,
+        "technical_debt": True,
     },
 }
 
@@ -199,7 +207,7 @@ def settings_for(difficulty: str, seed: int = 0, **overrides: Any) -> GeneratorS
         raise ValueError(f"Unknown generator setting(s): {', '.join(unknown)}")
     rng = _rng(seed, difficulty + ":size")
     preset = DIFFICULTIES[difficulty]
-    values = {
+    values: Dict[str, Any] = {
         key: rng.randint(*value) if isinstance(value, tuple) else value
         for key, value in preset.items()
     }
@@ -413,7 +421,7 @@ def generate_scenario_data(
 
     ``overrides`` replace the difficulty's GeneratorSettings fields
     (num_tasks, num_employees, dependency_density, disruptions, slack,
-    budget_margin).
+    budget_margin, technical_debt).
     """
     if not isinstance(seed, int) or isinstance(seed, bool):
         raise ValueError(f"A generated scenario's seed must be an integer, not {seed!r}")
@@ -426,7 +434,7 @@ def generate_scenario_data(
     events, risks = _disruptions(rng, settings, tasks, team, total_days)
     daily_burn_rate = DAILY_COST_PER_EMPLOYEE * settings.num_employees
     budget = math.ceil(daily_burn_rate * total_days * (1 + settings.budget_margin) / 1000) * 1000
-    return {
+    data: Dict[str, Any] = {
         "task_id": generated_task_id(difficulty),
         "name": f"{rng.choice(PROJECT_NAMES)} {rng.choice(PROJECT_KINDS)} "
         f"(generated, {difficulty}, seed {seed})",
@@ -440,6 +448,9 @@ def generate_scenario_data(
         "risks": risks,
         "scheduled_events": events,
     }
+    if settings.technical_debt:
+        data["sim_config"] = {"technical_debt": True}
+    return data
 
 
 def generate_scenario(

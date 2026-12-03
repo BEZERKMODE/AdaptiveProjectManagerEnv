@@ -53,6 +53,14 @@ Version history:
            "terminal_score"), i.e. 20 x final score after scaling, scaled
            but not clipped, so the episode return follows the final score
            (final scores unchanged)
+         - technical debt is a scenario setting (SimConfig.technical_debt,
+           on in medium, hard, mobile_app_launch, data_platform_migration,
+           security_incident_response and the generated medium/hard
+           presets) instead of a check for the task ids "medium" and
+           "hard", so the aliases startup_mvp_crunch and
+           enterprise_migration_crisis score exactly like their canonical
+           ids; medium and hard are unchanged, and so are the published
+           baselines (heuristic, idle, random) on every scenario
 
 Scoring rules of optional mechanics (Phase 6). They only apply in scenarios
 that turn the mechanic on, which no shipped scenario does, so they don't

@@ -106,7 +106,15 @@ class SimConfig(BaseModel):
         800.0, ge=0, description="Raw reward per unit of final score, paid on the final step"
     )
 
-    # Technical debt mechanics (medium/hard only)
+    # Technical debt mechanics (scenarios with technical_debt on)
+    technical_debt: bool = Field(
+        False,
+        description=(
+            "A task finished by one person with a poor skill match (worse on overtime) "
+            "spawns a bug-fix task a few days later; on in the medium- and hard-tier "
+            "scenarios"
+        ),
+    )
     tech_debt_quality_threshold: float = Field(
         0.5, ge=0, description="Skill-match quality below which a finished task spawns a bug"
     )

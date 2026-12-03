@@ -36,6 +36,8 @@ budget_total: 88000.0
 daily_burn_rate: 4000.0
 # An agency mobile developer: frontend work, plus QA and release help.
 contractor_skills: [frontend, qa, devops]
+sim_config:
+  technical_debt: true  # Poorly matched solo work spawns bugs (medium/hard tier)
 employees:
   - id: emp_1
     name: Maya

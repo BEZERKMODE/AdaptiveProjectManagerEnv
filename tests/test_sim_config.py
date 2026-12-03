@@ -4,7 +4,7 @@ import pytest
 
 from apm_env.models import Assignment, ProjectAction
 from apm_env.server.environment import AdaptiveProjectManagerEnv
-from apm_env.tasks import TASK_REGISTRY, get_easy_task, validate_scenario
+from apm_env.tasks import SHIPPED_SCENARIOS, TASK_REGISTRY, get_easy_task, validate_scenario
 from apm_env.tasks.sim_config import SimConfig
 
 CONTRACTOR_SKILLS = AdaptiveProjectManagerEnv.CONTRACTOR_SKILLS
@@ -39,8 +39,26 @@ def test_defaults_are_the_benchmark_values():
     assert config.max_reprioritizations == 3
 
 
-def test_shipped_scenarios_use_the_defaults(env):
-    assert env.sim_config == SimConfig()
+# Shipped scenarios that turn technical debt on (the medium and hard tiers)
+TECHNICAL_DEBT_SCENARIOS = {
+    "medium",
+    "hard",
+    "mobile_app_launch",
+    "data_platform_migration",
+    "security_incident_response",
+}
+
+
+@pytest.mark.parametrize("task_id", ["easy", "medium", "hard"])
+def test_shipped_scenarios_use_the_defaults(make_env, task_id):
+    # Apart from turning technical debt on, the original scenarios tune nothing
+    env = make_env(task_id)
+    assert env.sim_config == SimConfig(technical_debt=task_id in TECHNICAL_DEBT_SCENARIOS)
+
+
+@pytest.mark.parametrize("task_id", SHIPPED_SCENARIOS)
+def test_technical_debt_is_on_in_the_medium_and_hard_tier_scenarios(make_env, task_id):
+    assert make_env(task_id).TECHNICAL_DEBT is (task_id in TECHNICAL_DEBT_SCENARIOS)
 
 
 def test_scenario_override_applies_to_its_episode(monkeypatch):

@@ -25,15 +25,19 @@ SHIPPED = SHIPPED_SCENARIOS
 # when the scenarios moved from Python modules (tasks/easy.py, ...) to YAML
 # (plan #56), from the old modules' output, which the YAML reproduced exactly.
 # A scenario edit changes these on purpose: update them together with the
-# golden trajectories (scripts/regen_golden.py).
+# golden trajectories (scripts/regen_golden.py). medium, hard and the
+# medium/hard-tier later scenarios were re-recorded when they gained
+# "sim_config: {technical_debt: true}" (technical debt became a scenario
+# setting instead of a check on the task id); the golden trajectories prove
+# medium and hard still play exactly as before.
 FINGERPRINTS = {
     "easy": "8eaad4f2232000655d2554f0821b0b84cb8280695345faf2e7dc10b44be8cb7a",
-    "medium": "b1e7b72a8672240619a1f358c98ba95432583fc2fe1a2c588795533e64081931",
-    "hard": "4444dda153a5de9578bd5fdf043e36e87a0e3b0c161d04c248e009578b275471",
+    "medium": "08a48b100e14c135c5651423051cbebeb7035157a0098aa08e326b5b2c5ac716",
+    "hard": "80cb8e50bbdf3655bc37673f4a6e95df6d85e8514226c59c2bcf9758107d470e",
     # Scenarios added later (plan #108-#111), recorded when they were added
-    "mobile_app_launch": "c66a95536bde4e5e903f27412ca7e3a5b7232a4e29f6a5178ac9864ff8072d1f",
-    "data_platform_migration": "cda9ef109c92a5afcb77eda1dbcb1e507a3755d7492fe4b30cc58fdab02c569a",
-    "security_incident_response": "36a66953d99b06998a763da19538e290a8db913a73f5a85c7bcb0371d6fd44e2",
+    "mobile_app_launch": "3ec930e94fc40fce3fb8f2cac94d7a8595f3fa58d32175f163b161599b5915dc",
+    "data_platform_migration": "0dbb38df4f5f386625f5df273f8f982ce416191caab2ca61d1f597f017c09393",
+    "security_incident_response": "4ae64c2ed8314ac73d91e2b16d60d1faf8162750186c1eb0b9f44b1d9eb81e8d",
     "open_source_release": "9f3ac9b48238643aff64d7d82612550418bc9f541e821de70e05d303e8688c8e",
 }
 
