@@ -96,13 +96,14 @@ Scheduled Events → Task Assignments → Work Execution → Burnout Update → 
 
 ## Tasks
 
-Three difficulty levels, each modeling a real software delivery scenario. Difficulty scales through longer horizons, more dependencies, and overlapping disruptions — not just more tasks.
+Three difficulty levels, each modeling a real software delivery scenario. Difficulty scales through longer horizons, more dependencies, and overlapping disruptions — not just more tasks. Further hand-authored scenarios model other kinds of projects, each with a stated difficulty tier, and any number can be [generated from a seed](#generated-scenarios).
 
 | Task | Scenario | Team | Tasks | Days | Seed | Disruptions |
 |------|----------|------|-------|------|------|-------------|
 | `easy` | Web Launch | 3 | 5 | 12 | 42 | None |
 | `medium` | MVP Crunch | 4 | 9 | 18 | 1337 | Employee illness (day 6), scope change (day 10) |
 | `hard` | Enterprise Migration | 5 | 15+ | 22 | 9001 | Illness (day 5), production incident (day 7), compliance task (day 9), vendor delay (day 12), burnout cascade (day 15), key person risk (day 18) |
+| `mobile_app_launch` (medium) | Mobile App Launch | 4 | 10+1 | 18 | 2024 | Designer out (day 4), app store privacy task due day 11 (day 7), beta crashes +2 effort (day 10); three stakeholders |
 
 Each `step()` is one working day. After `reset()` the project is at day 0; the first step works day 1, so a project of N days gives the agent at most N steps, and a disruption listed for day d happens at the start of day d, before that day's work. Observations report the day just worked and `days_remaining = total_days - day`. An employee who is unavailable for N days misses exactly N working days.
 
@@ -111,6 +112,7 @@ Each `step()` is one working day. After `reset()` the project is at day 0; the f
 - **Easy**: Can the agent handle basic dependency-aware scheduling? Start T1 and T2 in parallel to unblock T3. A strong heuristic solves this.
 - **Medium**: Can the agent reason about tradeoffs? Long-running tasks (6-day payment integration) must start early. A key employee goes unavailable mid-project. Greedy shortest-task-first policies miss the deadline.
 - **Hard**: Can the agent plan across overlapping crises? Six disruptions interact across 22 days: early overtime helps short-term throughput but triggers the day-15 burnout check, which halves QA productivity for 4 days and threatens the release. A production incident on day 7 demands immediate attention while the key backend developer is already unavailable. On day 18, the DevOps lead gets poached. Local heuristics fail.
+- **Mobile App Launch** (medium): Does the agent tell criticality from priority? The critical store submission waits on a low-priority listing task, an app store privacy review adds a frontend task with a deadline while both frontend people are on the core screens, and three stakeholders (product, marketing, engineering) care about different tasks.
 
 ### Baseline Scores
 
@@ -124,6 +126,14 @@ Final scores under `SCORING_VERSION` 2, from `uv run python scripts/evaluate.py`
 | Strong agent (target, not measured) | 0.95+ | 0.75–0.85 | 0.55–0.70 |
 
 The heuristic delivers everything on easy (5/5 tasks, a day early) but misses the critical path on medium (6/9 tasks) and hard (8/17), so it earns no deadline credit there; on hard its team also ends tired (average burnout 0.43) and stakeholder satisfaction falls to 0.33. Idle shows the floor: doing nothing keeps the budget and the team intact and still scores 0.18–0.31. Random actions do no better than nothing on easy and worse on medium and hard: in 26 of the 30 random episodes the team burns out until it collapses, which ends the project early (the remaining days are settled with no progress) and loses the team-health and satisfaction credit that idling keeps. The gap between the heuristic and the strong-agent target, largest on hard, is the headroom this benchmark is designed to measure.
+
+**More scenarios.** The same run on the hand-authored scenarios added after the original three ([Tasks.md](Tasks.md) has each one's details):
+
+| Policy | Mobile App Launch (medium) |
+|--------|------|
+| Random (seeds 0–9) | 0.189 ± 0.032 |
+| Idle (never acts) | 0.269 |
+| Heuristic | **0.551** |
 
 **LLM agents.** No LLM has been benchmarked under the current scoring yet; [docs/LEADERBOARD.md](docs/LEADERBOARD.md) is where benchmarked agents are listed, and `scripts/benchmark.py` adds models (see [Benchmark models and the leaderboard](#benchmark-models-and-the-leaderboard)). Earlier versions of this README reported one LLM run, kept here for the record:
 
@@ -503,7 +513,7 @@ An episode that fails (the environment errors, or the LLM fails under `--no-fall
 ### Evaluate the built-in policies
 
 ```bash
-uv run python scripts/evaluate.py                    # heuristic, random, idle on easy/medium/hard
+uv run python scripts/evaluate.py                    # heuristic, random, idle on every hand-authored scenario
 uv run python scripts/evaluate.py --policies random --seeds 20 --output-dir outputs/random
 ```
 
@@ -715,7 +725,8 @@ One-time maintainer setup:
 │   │   ├── scenarios/               # Scenario definitions as YAML data
 │   │   │   ├── easy.yaml            #   Web Launch scenario (seed 42)
 │   │   │   ├── medium.yaml          #   MVP Crunch scenario (seed 1337)
-│   │   │   └── hard.yaml            #   Enterprise Migration scenario (seed 9001)
+│   │   │   ├── hard.yaml            #   Enterprise Migration scenario (seed 9001)
+│   │   │   └── mobile_app_launch.yaml  # Mobile App Launch (seed 2024)
 │   │   ├── loader.py                # Loads and validates scenario files
 │   │   ├── generator.py             # Procedural scenarios from a seed (generated_*)
 │   │   ├── splits.py                # Disjoint train/test seeds for generated scenarios

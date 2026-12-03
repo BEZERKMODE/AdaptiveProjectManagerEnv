@@ -1,0 +1,185 @@
+# Mobile App Launch (difficulty: medium)
+#
+# A consumer app going from design to the app stores, with a fixed launch
+# date that marketing has already announced.
+# - 4 employees
+# - 10 tasks (+ a privacy-compliance task added on day 7)
+# - 18 working days
+# - Day 4: the designer (Maya) is out for 2 days
+# - Day 7: the app store's privacy review adds a critical task (due day 11)
+# - Day 10: beta testers find crashes on older devices: Beta Testing +2 effort
+# - Three stakeholders who want different things: product (the features),
+#   marketing (the store listing and the submission) and engineering
+#   (the release pipeline and testing)
+#
+# What it tests: two chains (design -> screens -> beta -> submission, and
+# API -> accounts -> beta) meet at Beta Testing, and both frontend people
+# (Maya and Theo) are needed on the screens; the privacy task lands in the
+# middle of the crunch with a deadline, so someone with frontend skills has
+# to be free for it; the store submission (critical) waits on the store
+# listing, a *low*-priority design task that a priority-first plan leaves
+# for last; and the stakeholders pull in different directions, so finishing
+# the critical path but skipping the listing or the notifications still
+# costs satisfaction. Overtime and double-staffing burn the small team out
+# well before day 18.
+#
+# Scenario definition, loaded by tasks/loader.py and checked by
+# tasks/validation.py. Employees, tasks and risks use the fields of
+# EmployeeState, TaskState and RiskState (models.py); a task added by an
+# add_task event is a TaskState too. Fields left out take the model defaults.
+
+task_id: mobile_app_launch
+name: Mobile App Launch
+seed: 2024
+total_days: 18
+budget_total: 88000.0
+daily_burn_rate: 4000.0
+# An agency mobile developer: frontend work, plus QA and release help.
+contractor_skills: [frontend, qa, devops]
+employees:
+  - id: emp_1
+    name: Maya
+    skills: [ui_design, frontend]
+  - id: emp_2
+    name: Theo
+    skills: [frontend, api]
+  - id: emp_3
+    name: Nina
+    skills: [backend, api, database]
+  - id: emp_4
+    name: Omar
+    skills: [testing, qa, devops]
+tasks:
+  - id: task_1
+    name: App UX Design
+    priority: high
+    required_skill: ui_design
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: []
+    is_critical_path: true
+  - id: task_2
+    name: Mobile Backend API
+    priority: critical
+    required_skill: api
+    original_effort: 3.0
+    remaining_effort: 3.0
+    dependencies: []
+    is_critical_path: true
+  - id: task_3
+    name: User Accounts
+    priority: high
+    required_skill: backend
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: [task_2]
+    is_critical_path: true
+  - id: task_4
+    name: Core App Screens
+    priority: critical
+    required_skill: frontend
+    original_effort: 3.5
+    remaining_effort: 3.5
+    dependencies: [task_1]
+    is_critical_path: true
+  - id: task_5
+    name: Push Notifications
+    priority: medium
+    required_skill: backend
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: [task_3]
+    is_critical_path: false
+  - id: task_6
+    name: Offline Sync
+    priority: medium
+    required_skill: frontend
+    original_effort: 1.5
+    remaining_effort: 1.5
+    dependencies: [task_2, task_4]
+    is_critical_path: false
+  - id: task_7
+    name: Release Pipeline
+    priority: high
+    required_skill: devops
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: []
+    is_critical_path: false
+  - id: task_8
+    name: Beta Testing
+    priority: critical
+    required_skill: qa
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: [task_3, task_4, task_7]
+    is_critical_path: true
+  - id: task_9
+    name: App Store Listing
+    priority: low
+    required_skill: ui_design
+    original_effort: 1.0
+    remaining_effort: 1.0
+    dependencies: [task_1]
+    is_critical_path: false
+  - id: task_10
+    name: Store Submission
+    priority: critical
+    required_skill: devops
+    original_effort: 1.0
+    remaining_effort: 1.0
+    dependencies: [task_8, task_9]
+    is_critical_path: true
+risks:
+  - id: risk_1
+    name: Designer unavailable
+    probability: 1.0
+    impact: The only designer is out for 2 days
+    trigger_day: 4
+  - id: risk_2
+    name: App store privacy review
+    probability: 1.0
+    impact: A privacy consent flow becomes a launch blocker
+    trigger_day: 7
+  - id: risk_3
+    name: Device fragmentation
+    probability: 1.0
+    impact: Beta testing finds crashes on older devices (+2 effort)
+    trigger_day: 10
+scheduled_events:
+  - day: 4
+    type: employee_unavailable
+    employee_id: emp_1
+    duration: 2
+    message: Maya is at a client workshop and unavailable for 2 days
+  - day: 7
+    type: add_task
+    task:
+      id: task_11
+      name: Privacy Consent Flow
+      priority: critical
+      required_skill: frontend
+      original_effort: 2.0
+      remaining_effort: 2.0
+      dependencies: []
+      is_critical_path: true
+      deadline_day: 11  # The store rejects the build without it
+    message: 'App store privacy review: a consent flow is required before submission (due day 11)'
+  - day: 10
+    type: task_effort_increase
+    task_id: task_8
+    effort_increase: 2.0
+    message: Beta testers report crashes on older devices (+2 effort for Beta Testing)
+stakeholders:
+  - id: product
+    name: Head of Product
+    influence: 1.0
+    tasks: {task_4: 3.0, task_5: 2.0, task_6: 2.0}
+  - id: marketing
+    name: Marketing Lead
+    influence: 1.0
+    tasks: {task_9: 3.0, task_10: 3.0}
+  - id: engineering
+    name: Engineering Manager
+    influence: 0.5
+    tasks: {task_7: 1.0, task_8: 2.0, task_11: 2.0}

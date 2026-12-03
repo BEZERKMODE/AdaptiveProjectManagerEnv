@@ -3,7 +3,8 @@
   "scenarios": [
     "easy",
     "medium",
-    "hard"
+    "hard",
+    "mobile_app_launch"
   ],
   "rows": [
     {
@@ -22,6 +23,11 @@
         },
         "hard": {
           "mean": 0.4249887974052706,
+          "std": 0.0,
+          "episodes": 1
+        },
+        "mobile_app_launch": {
+          "mean": 0.5512752970885324,
           "std": 0.0,
           "episodes": 1
         }
@@ -51,6 +57,11 @@
           "mean": 0.022577477714395788,
           "std": 0.04771892816538557,
           "episodes": 10
+        },
+        "mobile_app_launch": {
+          "mean": 0.18929961452762922,
+          "std": 0.032393763622548546,
+          "episodes": 10
         }
       },
       "fallbacks": null,
@@ -76,6 +87,11 @@
         },
         "hard": {
           "mean": 0.1836538461538461,
+          "std": 0.0,
+          "episodes": 1
+        },
+        "mobile_app_launch": {
+          "mean": 0.2692045454545454,
           "std": 0.0,
           "episodes": 1
         }

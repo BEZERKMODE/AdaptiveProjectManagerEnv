@@ -42,9 +42,9 @@ if str(REPO_ROOT) not in sys.path:
 
 import inference  # noqa: E402
 from apm_env.graders import SCORING_VERSION  # noqa: E402
+from apm_env.tasks import SHIPPED_SCENARIOS  # noqa: E402
 from scripts import evaluate  # noqa: E402
 from scripts.llm_eval import (  # noqa: E402
-    DEFAULT_SCENARIOS,
     LLMEpisode,
     base_meta,
     make_client,
@@ -252,7 +252,7 @@ def _score_text(cell: Optional[Dict[str, Any]]) -> str:
 def render_leaderboard(rows: Sequence[Dict[str, Any]], scenarios: Sequence[str]) -> str:
     """docs/LEADERBOARD.md for ``rows``, best mean score first."""
     ordered = sorted(rows, key=lambda r: -(row_mean(r, scenarios) or -1.0))
-    names = " | ".join(s.capitalize() for s in scenarios)
+    names = " | ".join(s.replace("_", " ").capitalize() for s in scenarios)
     lines = [
         "# Leaderboard",
         "",
@@ -339,7 +339,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Built-in policies to include (default: all; none with an empty list)",
     )
     parser.add_argument(
-        "--scenarios", nargs="+", default=list(DEFAULT_SCENARIOS), help="(default: all three)"
+        "--scenarios",
+        nargs="+",
+        default=list(SHIPPED_SCENARIOS),
+        help="(default: every hand-authored scenario)",
     )
     parser.add_argument(
         "--seeds", type=int, default=10, help="Seeds for the random policy (default: 10)"

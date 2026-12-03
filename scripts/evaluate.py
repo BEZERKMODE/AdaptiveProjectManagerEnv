@@ -21,7 +21,7 @@ episode per project. Only generated scenarios take a split; without
 --scenarios it uses generated_easy, generated_medium and generated_hard.
 
 Usage (from the repository root):
-    python scripts/evaluate.py                                  # all policies, all scenarios, 10 seeds
+    python scripts/evaluate.py                                  # all policies, all hand-authored scenarios, 10 seeds
     python scripts/evaluate.py --policies heuristic random --scenarios easy --seeds 3
     python scripts/evaluate.py --output-dir outputs/eval-v2     # where results.json/.csv go
     python scripts/evaluate.py --trajectories outputs/traj      # also log every episode as JSONL
@@ -47,11 +47,12 @@ sys.path.insert(0, str(REPO_ROOT))
 from apm_env.graders import SCORING_VERSION  # noqa: E402
 from apm_env.policies import POLICY_REGISTRY, EpisodeOutcome, make_policy, run_episode  # noqa: E402
 from apm_env.server.info import package_version  # noqa: E402
-from apm_env.tasks import TASK_REGISTRY, is_seeded  # noqa: E402
+from apm_env.tasks import SHIPPED_SCENARIOS, TASK_REGISTRY, is_seeded  # noqa: E402
 from apm_env.tasks.splits import SPLITS, split_seeds  # noqa: E402
 from apm_env.trajectories import TrajectoryWriter, trajectory_filename  # noqa: E402
 
-DEFAULT_SCENARIOS = ("easy", "medium", "hard")
+# Every hand-authored scenario
+DEFAULT_SCENARIOS = SHIPPED_SCENARIOS
 GENERATED_SCENARIOS = ("generated_easy", "generated_medium", "generated_hard")
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "outputs" / "evaluation"
 
@@ -209,7 +210,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--scenarios",
         nargs="+",
         default=None,
-        help="Scenario ids (default: easy medium hard; with --split, the generated ones)",
+        help="Scenario ids (default: every hand-authored scenario; with --split, the generated ones)",
     )
     parser.add_argument(
         "--seeds",

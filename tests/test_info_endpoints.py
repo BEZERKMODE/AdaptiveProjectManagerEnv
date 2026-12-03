@@ -9,7 +9,7 @@ from apm_env.names import DISTRIBUTION_NAME, ENV_NAME
 from apm_env.server import info
 from apm_env.server.app import build_app
 from apm_env.server.environment import AdaptiveProjectManagerEnv
-from apm_env.tasks import TASK_REGISTRY
+from apm_env.tasks import SHIPPED_SCENARIOS, TASK_REGISTRY
 
 
 @pytest.fixture(scope="module")
@@ -22,9 +22,7 @@ def test_tasks_lists_each_scenario_once_with_its_aliases(client):
     assert response.status_code == 200
     listed = response.json()["tasks"]
     assert [t["task_id"] for t in listed] == [
-        "easy",
-        "medium",
-        "hard",
+        *SHIPPED_SCENARIOS,
         "generated_easy",
         "generated_medium",
         "generated_hard",
@@ -33,6 +31,7 @@ def test_tasks_lists_each_scenario_once_with_its_aliases(client):
         "easy": ["small_web_launch"],
         "medium": ["startup_mvp_crunch"],
         "hard": ["enterprise_migration_crisis"],
+        "mobile_app_launch": ["mobile"],
         "generated_easy": [],
         "generated_medium": ["generated"],
         "generated_hard": [],
@@ -64,7 +63,7 @@ def test_tasks_reports_the_scenario_figures(client):
     assert medium["events"] == 2
 
 
-@pytest.mark.parametrize("task_id", ["easy", "medium", "hard", "generated_medium"])
+@pytest.mark.parametrize("task_id", [*SHIPPED_SCENARIOS, "generated_medium"])
 def test_task_count_matches_a_played_episode(task_id):
     """Every task, including event-added ones, is in the final observation."""
     summary = next(s for s in info.scenario_summaries() if s.task_id == task_id)
