@@ -3,7 +3,7 @@
 import ast
 import re
 import sys
-from importlib.metadata import packages_distributions, requires
+from importlib.metadata import distributions, requires
 from pathlib import Path
 
 import pytest
@@ -14,6 +14,31 @@ DISTRIBUTION = "openenv-adaptive-project-manager"
 
 def _normalize(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def packages_distributions() -> dict:
+    """
+    Map each top-level module to the distributions providing it.
+
+    ``importlib.metadata.packages_distributions`` only reads ``top_level.txt``
+    before Python 3.12, which e.g. fastapi and pydantic do not ship, so this
+    also derives the names from each distribution's installed files.
+    """
+    found: dict = {}
+    for dist in distributions():
+        name = dist.metadata["Name"]
+        if not name:
+            continue
+        tops = set((dist.read_text("top_level.txt") or "").split())
+        for file in dist.files or []:
+            top = file.parts[0]
+            if top.endswith(".py"):
+                top = top[:-3]
+            if top.isidentifier() and not top.endswith((".dist-info", ".data")):
+                tops.add(top)
+        for top in tops:
+            found.setdefault(top, []).append(name)
+    return found
 
 
 # Modules that only work with an optional extra installed: path -> extra.
@@ -65,6 +90,7 @@ def _third_party_imports(optional=False) -> dict:
     return found
 
 
+DISTRIBUTIONS = packages_distributions()
 IMPORTS = _third_party_imports()
 
 
@@ -74,7 +100,7 @@ def test_the_scan_finds_the_known_imports():
 
 @pytest.mark.parametrize("module", sorted(IMPORTS))
 def test_imported_module_is_a_declared_dependency(module):
-    distributions = {_normalize(d) for d in packages_distributions().get(module, [])}
+    distributions = {_normalize(d) for d in DISTRIBUTIONS.get(module, [])}
     assert distributions, f"{module} (imported by {IMPORTS[module]}) is not installed"
     assert distributions & _runtime_requirements(), (
         f"{module} (imported by {IMPORTS[module]}) comes from {sorted(distributions)}, "
@@ -93,7 +119,7 @@ def test_the_scan_finds_the_optional_imports():
 def test_optional_module_is_declared_in_its_extra(module):
     """Checked without the extra installed too (then by the module's own name)."""
     extras = {OPTIONAL_FILES[path] for path in OPTIONAL_IMPORTS[module]}
-    distributions = {_normalize(d) for d in packages_distributions().get(module, [])}
+    distributions = {_normalize(d) for d in DISTRIBUTIONS.get(module, [])}
     candidates = distributions or {_normalize(module)}
     for extra in extras:
         assert candidates & _requirements(extra), (
