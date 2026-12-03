@@ -635,3 +635,48 @@ def test_main_runs_in_process_without_docker(monkeypatch, capsys, argv):
     # In-process, an episode cut short by the step limit can be graded
     assert "[WARN] task=hard stopped after 3 steps" in captured.out
     assert "errors=0" in captured.out
+
+
+# ---------------------------------------------------------------------------
+# The CEO email only with --verbose (plan #92)
+# ---------------------------------------------------------------------------
+
+LOG_LINE = re.compile(r"^\[(START|STEP|STATS|END|SUMMARY|WARN|ERROR)\] ")
+
+
+def test_stdout_has_only_structured_lines_by_default(monkeypatch, capsys):
+    monkeypatch.setattr(inference, "OpenAI", lambda **kw: StubClient(lambda n: VALID_REPLY))
+    assert asyncio.run(inference.main(["--in-process"])) == 0
+    captured = capsys.readouterr()
+    lines = captured.out.splitlines()
+    assert lines and all(LOG_LINE.match(line) for line in lines), [
+        line for line in lines if not LOG_LINE.match(line)
+    ]
+    assert "CEO" not in captured.out + captured.err
+
+
+def test_verbose_prints_the_ceo_email_on_stderr(monkeypatch, capsys):
+    monkeypatch.setattr(inference, "OpenAI", lambda **kw: StubClient(lambda n: VALID_REPLY))
+    assert asyncio.run(inference.main(["--in-process", "--verbose", "--tasks", "easy"])) == 0
+    captured = capsys.readouterr()
+    assert "CEO" not in captured.out
+    assert captured.err.count("=== NEW MESSAGE FROM CEO ===") == 1
+    # Doing nothing on easy finishes nothing
+    assert "Utter failure." in captured.err
+
+
+@pytest.mark.parametrize(
+    "completion, burnout, budget, opening",
+    [
+        (1.0, 0.2, 100.0, "Brilliant work."),
+        (1.0, 0.85, 100.0, "The product shipped"),
+        (0.3, 0.2, 100.0, "Utter failure."),
+        (0.8, 0.2, -5.0, "You delivered it"),
+        (0.8, 0.2, 100.0, "The project finished"),
+    ],
+)
+def test_ceo_email(completion, burnout, budget, opening):
+    obs = ProjectObservation(
+        project_completion=completion, average_burnout=burnout, budget_remaining=budget
+    )
+    assert inference.ceo_email(obs).startswith(opening)
