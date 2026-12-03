@@ -26,6 +26,7 @@ def test_tasks_lists_each_scenario_once_with_its_aliases(client):
         "generated_easy",
         "generated_medium",
         "generated_hard",
+        "generated_expert",
     ]
     assert {t["task_id"]: t["aliases"] for t in listed} == {
         "easy": ["small_web_launch"],
@@ -38,6 +39,7 @@ def test_tasks_lists_each_scenario_once_with_its_aliases(client):
         "generated_easy": [],
         "generated_medium": ["generated"],
         "generated_hard": [],
+        "generated_expert": [],
     }
     assert {t["task_id"]: t["seeded"] for t in listed} == {
         t["task_id"]: t["task_id"].startswith("generated") for t in listed

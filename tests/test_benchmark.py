@@ -151,7 +151,7 @@ def test_the_command_line_needs_a_config_or_baselines_only():
 def test_the_committed_leaderboard_is_current():
     data = json.loads((REPO_ROOT / "docs" / "leaderboard.json").read_text(encoding="utf-8"))
     assert data["scoring_version"] == SCORING_VERSION
-    rendered = benchmark.render_leaderboard(data["rows"], data["scenarios"])
+    rendered = benchmark.render_leaderboard(data["rows"], data["scenarios"], data.get("expert"))
     assert (REPO_ROOT / "docs" / "LEADERBOARD.md").read_text(encoding="utf-8") == rendered
 
 
@@ -163,3 +163,25 @@ def test_the_committed_baseline_rows_match_a_fresh_run():
         for scenario, cell in row["scores"].items():
             expected = committed[row["label"]]["scores"][scenario]
             assert cell == pytest.approx(expected), (row["label"], scenario)
+
+
+def test_the_committed_expert_table_matches_a_fresh_run():
+    data = json.loads((REPO_ROOT / "docs" / "leaderboard.json").read_text(encoding="utf-8"))
+    expert = data["expert"]
+    assert expert["scenarios"] == ["generated_expert"]
+    committed = {row["label"]: row for row in expert["rows"]}
+    assert set(committed) == set(benchmark.BASELINE_POLICIES)
+    fresh = benchmark.expert_block(list(committed), seeds=10, date="")
+    for row in fresh["rows"]:
+        for scenario, cell in row["scores"].items():
+            expected = committed[row["label"]]["scores"][scenario]
+            assert cell == pytest.approx(expected), (row["label"], scenario)
+
+
+def test_the_expert_table_is_separate_from_the_main_table():
+    data = json.loads((REPO_ROOT / "docs" / "leaderboard.json").read_text(encoding="utf-8"))
+    assert "generated_expert" not in data["scenarios"]
+    for row in data["rows"]:
+        assert "generated_expert" not in row["scores"]
+    board = (REPO_ROOT / "docs" / "LEADERBOARD.md").read_text(encoding="utf-8")
+    assert "## Expert" in board

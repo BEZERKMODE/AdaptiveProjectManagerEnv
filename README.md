@@ -158,8 +158,9 @@ Besides the hand-authored scenarios, `apm_env/tasks/generator.py` generates a wh
 | `generated_easy` | 5–7 | 3 | 0.25 | 0 | 50% | 30% |
 | `generated_medium` (alias `generated`) | 8–10 | 4 | 0.30 | 2 | 30% | 20% |
 | `generated_hard` | 12–15 | 5 | 0.35 | 5 | 5% | 10% |
+| `generated_expert` | 16–20 | 5–6 | 0.50 | 8 | 0% | 5% |
 
-For these task ids **`reset(seed=N)` is honoured**: it generates scenario N (scenario 0 without a seed), with no warning. The seed is also the scenario's own seed, which drives effort uncertainty and the other random mechanics, so the same seed gives the same project and, for the same actions, the same trajectory. Fixed scenarios still ignore a seed and warn. Slack is the deadline's margin over an estimate of the shortest schedule (the larger of the critical path's effort and the total effort spread over the team, both inflated for ramp-up, effort uncertainty and rest), plus a day per disruption. Generated scenarios are scored by the base grader; `generated_medium` and `generated_hard` have technical debt, like the hand-authored medium and hard scenarios (the `technical_debt` knob overrides it). `/tasks` lists them with `"seeded": true` and the figures of seed 0.
+For these task ids **`reset(seed=N)` is honoured**: it generates scenario N (scenario 0 without a seed), with no warning. The seed is also the scenario's own seed, which drives effort uncertainty and the other random mechanics, so the same seed gives the same project and, for the same actions, the same trajectory. Fixed scenarios still ignore a seed and warn. Slack is the deadline's margin over an estimate of the shortest schedule (the larger of the critical path's effort and the total effort spread over the team, both inflated for ramp-up, effort uncertainty and rest), plus a day per disruption. Generated scenarios are scored by the base grader; `generated_medium`, `generated_hard` and `generated_expert` have technical debt, like the hand-authored medium and hard scenarios (the `technical_debt` knob overrides it). The **expert** preset goes past hard on every knob and adds three of the hand-authored scenarios' traps: half the team are juniors (proficiency 0.6 in all their skills, `junior_share` / `junior_level`), team-wide communication overhead (`communication_overhead` 0.02) and a contractor who arrives two days after hiring (`contractor_lead_time` 2). Its deadline estimate accounts for the juniors and the communication cost (each critical task's effort over the best level anyone has in its skill, the total over the team's summed mean levels times the communication factor), so with no slack the schedule is tight rather than impossible; the other presets' estimates, and their scenarios, are unchanged. `/tasks` lists them with `"seeded": true` and the figures of seed 0.
 
 ```python
 from apm_env.tasks.generator import generate_scenario
@@ -170,6 +171,29 @@ config = generate_scenario(
 )  # knobs override the preset
 obs = AdaptiveProjectManagerEnv().reset(task_id="generated_hard", seed=7)  # play it
 ```
+
+### Curriculum
+
+`apm_env/tasks/curriculum.py` orders every hand-authored scenario and every generator preset into four stages, easy to expert (`CURRICULUM`, `curriculum_task_ids()`); within a stage, entries are ordered by the heuristic's score. Train on a stage until the agent does well, then move on (generated entries with many train seeds).
+
+| Stage | Task ids, in order | Heuristic (stage mean) | Idle | Random |
+|-------|--------------------|-----------------------:|-----:|-------:|
+| easy | `open_source_release`, `easy`, `generated_easy` | 0.863 | 0.294 | 0.310 |
+| medium | `generated_medium`, `medium`, `security_incident_response`, `mobile_app_launch` | 0.636 | 0.276 | 0.228 |
+| hard | `generated_hard`, `data_platform_migration`, `hard` | 0.537 | 0.237 | 0.125 |
+| expert | `generated_expert` | 0.493 | 0.258 | 0.111 |
+
+A stage's score is the mean of its entries' scores; a generated entry is averaged over the first 20 held-out (test-split) projects, a fixed one is its usual baseline. Reproduce with `uv run python scripts/evaluate.py --curriculum` (`--split` and `--n` pick the generated projects; it prints the per-scenario table and the per-stage means). Difficulty is measured, not just labelled: `tests/test_curriculum.py` checks that the heuristic's stage mean falls from each stage to the next (by at least 0.03, over 10 held-out projects per generated entry) and that the fixed entries of a stage are in score order. It is **not** monotone entry by entry across stages: generated projects have no designed traps (the team covers every skill, there are no single points of failure), so `generated_hard` (0.645) is easier for the heuristic than the hand-authored medium-tier scenarios (0.551–0.628). Idle doesn't fall monotonically either (it scores what a project pays for doing nothing, not how hard it is to do well).
+
+**Expert baselines** (`generated_expert`, 20 held-out projects; a separate table, also in [docs/LEADERBOARD.md](docs/LEADERBOARD.md), not part of the main tables or their means):
+
+| Policy | `generated_expert` |
+|--------|------|
+| Random | 0.111 ± 0.030 |
+| Idle (never acts) | 0.258 ± 0.000 |
+| Heuristic | **0.493 ± 0.081** |
+
+The heuristic scores 0.645 on `generated_hard` over the same seeds, so expert costs it about 0.15 (its best expert project scores 0.766, its best hard one 0.876).
 
 > Full task specifications: [Tasks.md](Tasks.md)
 
@@ -535,9 +559,10 @@ The [generated scenarios](#generated-scenarios) are split by seed into two disjo
    ```bash
    uv run python scripts/evaluate.py --split test --n 100              # heuristic, random, idle; 100 test projects per difficulty
    uv run python scripts/evaluate.py --split train --n 100             # the same on training projects, for the gap
+   uv run python scripts/evaluate.py --split test --n 100 --scenarios generated_expert   # the expert preset
    ```
 
-   With `--split`, every policy plays the first `--n` projects of the split for each scenario (`generated_easy`, `generated_medium` and `generated_hard` unless `--scenarios` names generated ones; a fixed scenario is rejected); a stochastic policy is seeded with each project's seed. The results record the split and the project seeds (`scenario_seeds`), and each episode its `scenario_seed`.
+   With `--split`, every policy plays the first `--n` projects of the split for each scenario (`generated_easy`, `generated_medium`, `generated_hard` and `generated_expert` unless `--scenarios` names generated ones; a fixed scenario is rejected); a stochastic policy is seeded with each project's seed. The results record the split and the project seeds (`scenario_seeds`), and each episode its `scenario_seed`.
 3. Quote the test mean ± standard deviation per difficulty, the train–test gap (a large gap means the agent memorised its training projects), the number of test projects, and `SCORING_VERSION`. The fixed scenarios (`easy`, `medium`, `hard`) are a further held-out check: they are never generated.
 
 Both `scripts/evaluate.py` and `inference.py` take `--trajectories DIR` to also write every episode (observations, actions, rewards with their breakdown, final score) as JSONL; the format is in [docs/TRAJECTORIES.md](docs/TRAJECTORIES.md).
@@ -739,6 +764,7 @@ One-time maintainer setup:
 │   │   ├── loader.py                # Loads and validates scenario files
 │   │   ├── generator.py             # Procedural scenarios from a seed (generated_*)
 │   │   ├── splits.py                # Disjoint train/test seeds for generated scenarios
+│   │   ├── curriculum.py            # CURRICULUM: scenarios and presets in stages, easy to expert
 │   │   ├── easy.py, medium.py, hard.py  # get_*_task(): load the matching scenario file
 │   │   ├── sim_config.py            # SimConfig: tuning constants, overridable per scenario
 │   │   ├── skills.py                # Skill matching and related skills

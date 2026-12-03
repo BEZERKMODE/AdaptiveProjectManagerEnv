@@ -12,6 +12,16 @@ Final scores (0 to 1) on the shipped scenarios, from `scripts/benchmark.py`. Eve
 
 **Fallbacks** are the steps the heuristic policy played because the model's request failed or its reply was not a valid action; a row with fallbacks is partly the heuristic's score.
 
+## Expert
+
+The expert generator preset (`generated_expert`, harder than `generated_hard` on every knob; see the README's Curriculum section), on the first 20 projects of the held-out test split. A separate table: it is not part of the main table or its mean.
+
+| Agent | Type | `generated_expert` | SCORING_VERSION | Date |
+|---|---|---:|:---:|---|
+| heuristic | baseline | 0.493 ± 0.081 | 2 | 2026-12-03 |
+| idle | baseline | 0.258 ± 0.000 | 2 | 2026-12-03 |
+| random | baseline | 0.111 ± 0.030 | 2 | 2026-12-03 |
+
 ## Settings
 
 - **heuristic**: deterministic, one episode per scenario.

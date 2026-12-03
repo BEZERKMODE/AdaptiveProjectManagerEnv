@@ -20,12 +20,20 @@ stochastic policy is seeded with each project's seed, so it too plays one
 episode per project. Only generated scenarios take a split; without
 --scenarios it uses generated_easy, generated_medium and generated_hard.
 
+Curriculum (--curriculum): every policy plays the scenarios of the
+curriculum (apm_env/tasks/curriculum.py), easy to expert; the generated ones
+on the first --n seeds of --split (default: test), the fixed ones as usual.
+Besides the per-scenario table it prints each stage's mean score (the mean
+of its scenarios' means), which is also stored in results.json under
+meta.curriculum.
+
 Usage (from the repository root):
     python scripts/evaluate.py                                  # all policies, all hand-authored scenarios, 10 seeds
     python scripts/evaluate.py --policies heuristic random --scenarios easy --seeds 3
     python scripts/evaluate.py --output-dir outputs/eval-v2     # where results.json/.csv go
     python scripts/evaluate.py --trajectories outputs/traj      # also log every episode as JSONL
     python scripts/evaluate.py --split test --n 100             # 100 held-out generated projects per scenario
+    python scripts/evaluate.py --curriculum --policies heuristic   # stage by stage, easy to expert
 
 Outputs (in --output-dir, default outputs/evaluation/):
     results.json  {"meta": {...}, "summary": [...], "episodes": [...]}
@@ -48,12 +56,13 @@ from apm_env.graders import SCORING_VERSION  # noqa: E402
 from apm_env.policies import POLICY_REGISTRY, EpisodeOutcome, make_policy, run_episode  # noqa: E402
 from apm_env.server.info import package_version  # noqa: E402
 from apm_env.tasks import SHIPPED_SCENARIOS, TASK_REGISTRY, is_seeded  # noqa: E402
+from apm_env.tasks.curriculum import CURRICULUM, curriculum_task_ids  # noqa: E402
 from apm_env.tasks.splits import SPLITS, split_seeds  # noqa: E402
 from apm_env.trajectories import TrajectoryWriter, trajectory_filename  # noqa: E402
 
 # Every hand-authored scenario
 DEFAULT_SCENARIOS = SHIPPED_SCENARIOS
-GENERATED_SCENARIOS = ("generated_easy", "generated_medium", "generated_hard")
+GENERATED_SCENARIOS = ("generated_easy", "generated_medium", "generated_hard", "generated_expert")
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "outputs" / "evaluation"
 
 SUMMARY_FIELDS = (
@@ -158,6 +167,41 @@ def summarize(episodes: Sequence[EpisodeOutcome]) -> List[Dict[str, Any]]:
     return rows
 
 
+def stage_summary(summary: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    Each policy's mean score per curriculum stage: the mean of its scenarios' means.
+
+    One row per (policy, stage), stages in curriculum order; a stage none of
+    whose scenarios was played is left out.
+    """
+    means = {(row["policy"], row["scenario"]): row["score_mean"] for row in summary}
+    policies = list(dict.fromkeys(row["policy"] for row in summary))
+    rows = []
+    for policy in policies:
+        for stage in CURRICULUM:
+            played = [means[(policy, t)] for t in stage.task_ids if (policy, t) in means]
+            if played:
+                rows.append(
+                    {
+                        "policy": policy,
+                        "stage": stage.name,
+                        "scenarios": len(played),
+                        "score_mean": statistics.fmean(played),
+                    }
+                )
+    return rows
+
+
+def format_stages(stages: Sequence[Dict[str, Any]]) -> str:
+    lines = [f"{'policy':<12} {'stage':<8} {'scenarios':>9}  {'score mean':>10}"]
+    lines.append("-" * len(lines[0]))
+    for row in stages:
+        lines.append(
+            f"{row['policy']:<12} {row['stage']:<8} {row['scenarios']:>9}  {row['score_mean']:>10.4f}"
+        )
+    return "\n".join(lines)
+
+
 def write_results(
     output_dir: Path,
     episodes: Sequence[EpisodeOutcome],
@@ -241,9 +285,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         default=20,
         help="With --split: generated projects per scenario, its first N seeds (default: 20)",
     )
+    parser.add_argument(
+        "--curriculum",
+        action="store_true",
+        help="Play the curriculum's scenarios (apm_env/tasks/curriculum.py) and report each "
+        "stage's mean; generated ones on --split (default: test)",
+    )
     args = parser.parse_args(argv)
     if args.seeds < 1:
         parser.error("--seeds must be at least 1")
+    if args.curriculum:
+        return _main_curriculum(parser, args)
     scenarios = args.scenarios
     scenario_seeds: Optional[List[int]] = None
     if args.split is not None:
@@ -290,6 +342,57 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     print(
         f"\nscoring_version={SCORING_VERSION} package_version={meta['package_version']}; " + detail
+    )
+    print(f"Wrote {args.output_dir / 'results.json'} and {args.output_dir / 'results.csv'}")
+    return 0
+
+
+def _main_curriculum(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
+    """--curriculum: fixed scenarios as usual, generated ones on the split's first N seeds."""
+    if args.scenarios is not None:
+        parser.error("--curriculum plays the curriculum's scenarios; drop --scenarios")
+    if args.n < 1:
+        parser.error("--n must be at least 1")
+    split = args.split or "test"
+    scenario_seeds = split_seeds(split, args.n)
+    scenarios = curriculum_task_ids()
+    fixed = [s for s in scenarios if not is_seeded(TASK_REGISTRY[s])]
+    generated = [s for s in scenarios if is_seeded(TASK_REGISTRY[s])]
+    episodes = evaluate(args.policies, fixed, args.seeds, args.trajectories)
+    episodes += evaluate(
+        args.policies, generated, args.seeds, args.trajectories, scenario_seeds=scenario_seeds
+    )
+    # Back in curriculum order (stable within a scenario)
+    order = {task_id: i for i, task_id in enumerate(scenarios)}
+    policy_order = {name: i for i, name in enumerate(args.policies)}
+    episodes.sort(key=lambda ep: (policy_order[ep.policy], order[ep.task_id]))
+    summary = summarize(episodes)
+    stages = stage_summary(summary)
+    meta = {
+        "policies": args.policies,
+        "scenarios": scenarios,
+        "seeds": args.seeds,
+        "split": split,
+        "scenario_seeds": scenario_seeds,
+        "scoring_version": SCORING_VERSION,
+        "package_version": package_version(),
+        "curriculum": {
+            "stages": [{"name": st.name, "task_ids": list(st.task_ids)} for st in CURRICULUM],
+            "summary": stages,
+        },
+        "note": (
+            f"Curriculum: fixed scenarios as usual; generated ones on the {split} split "
+            f"(seeds {_seed_range(scenario_seeds)}), one episode per policy and project. A "
+            "stage's score is the mean of its scenarios' mean scores."
+        ),
+    }
+    write_results(args.output_dir, episodes, summary, meta)
+    print(format_table(summary))
+    print()
+    print(format_stages(stages))
+    print(
+        f"\nscoring_version={SCORING_VERSION} package_version={meta['package_version']}; "
+        + meta["note"]
     )
     print(f"Wrote {args.output_dir / 'results.json'} and {args.output_dir / 'results.csv'}")
     return 0

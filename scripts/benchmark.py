@@ -10,6 +10,11 @@ model plays every scenario in-process through the same loop as inference.py
 (scripts/llm_eval.py); the built-in policies (heuristic, random, idle) are
 run by scripts/evaluate.py, the random policy over seeds 0..--seeds-1.
 
+The built-in policies are also run on the expert generator preset
+(generated_expert, plan #112) over EXPERT_PROJECTS held-out projects (the
+first seeds of the test split); the leaderboard lists them in a separate
+table, outside the main table and its mean.
+
 The leaderboard's rows live in docs/leaderboard.json; a run replaces the
 rows it produced (by label) and keeps the others, so models can be added one
 run at a time. Rows scored under another SCORING_VERSION are dropped:
@@ -43,6 +48,7 @@ if str(REPO_ROOT) not in sys.path:
 import inference  # noqa: E402
 from apm_env.graders import SCORING_VERSION  # noqa: E402
 from apm_env.tasks import SHIPPED_SCENARIOS  # noqa: E402
+from apm_env.tasks.splits import split_seeds  # noqa: E402
 from scripts import evaluate  # noqa: E402
 from scripts.llm_eval import (  # noqa: E402
     LLMEpisode,
@@ -56,6 +62,10 @@ from scripts.llm_eval import (  # noqa: E402
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "outputs" / "benchmark"
 DEFAULT_LEADERBOARD = REPO_ROOT / "docs" / "LEADERBOARD.md"
 BASELINE_POLICIES = ("heuristic", "random", "idle")
+# The expert table: the expert generator preset on the first held-out projects
+EXPERT_SCENARIOS = ("generated_expert",)
+EXPERT_SPLIT = "test"
+EXPERT_PROJECTS = 20
 
 # Keys a model entry may set, with the defaults used when neither the entry
 # nor the config's "defaults" sets them.
@@ -179,18 +189,33 @@ def llm_rows(
     return rows
 
 
-def baseline_rows(policies: Sequence[str], scenarios: Sequence[str], seeds: int, date: str):
-    """Leaderboard rows for the built-in policies (scripts/evaluate.py)."""
-    summary = evaluate.summarize(evaluate.evaluate(policies, scenarios, seeds))
+def baseline_rows(
+    policies: Sequence[str],
+    scenarios: Sequence[str],
+    seeds: int,
+    date: str,
+    scenario_seeds: Optional[Sequence[int]] = None,
+):
+    """
+    Leaderboard rows for the built-in policies (scripts/evaluate.py).
+
+    With ``scenario_seeds`` (generated scenarios), each policy plays one
+    episode per generated project, a stochastic one seeded with its seed.
+    """
+    summary = evaluate.summarize(
+        evaluate.evaluate(policies, scenarios, seeds, scenario_seeds=scenario_seeds)
+    )
     rows = []
     for policy in policies:
         mine = [r for r in summary if r["policy"] == policy]
         seeds_text = mine[0]["seeds"] if mine else ""
-        settings = (
-            "deterministic, one episode per scenario"
-            if seeds_text == "deterministic"
-            else f"mean over seeds {seeds_text}"
-        )
+        if scenario_seeds is not None:
+            projects = mine[0]["scenario_seeds"] if mine else ""
+            settings = f"mean over {len(scenario_seeds)} generated projects (seeds {projects})"
+        elif seeds_text == "deterministic":
+            settings = "deterministic, one episode per scenario"
+        else:
+            settings = f"mean over seeds {seeds_text}"
         rows.append(
             {
                 "label": policy,
@@ -249,8 +274,47 @@ def _score_text(cell: Optional[Dict[str, Any]]) -> str:
     return f"{cell['mean']:.3f}"
 
 
-def render_leaderboard(rows: Sequence[Dict[str, Any]], scenarios: Sequence[str]) -> str:
-    """docs/LEADERBOARD.md for ``rows``, best mean score first."""
+def expert_block(policies: Sequence[str], seeds: int, date: str) -> Dict[str, Any]:
+    """The expert table's data: the built-in policies on the expert preset's held-out projects."""
+    projects = split_seeds(EXPERT_SPLIT, EXPERT_PROJECTS)
+    return {
+        "scenarios": list(EXPERT_SCENARIOS),
+        "split": EXPERT_SPLIT,
+        "projects": EXPERT_PROJECTS,
+        "rows": baseline_rows(policies, EXPERT_SCENARIOS, seeds, date, scenario_seeds=projects),
+    }
+
+
+def _render_expert(expert: Dict[str, Any]) -> List[str]:
+    scenarios = expert["scenarios"]
+    names = " | ".join(f"`{s}`" for s in scenarios)
+    lines = [
+        "## Expert",
+        "",
+        "The expert generator preset (`generated_expert`, harder than `generated_hard` on "
+        "every knob; see the README's Curriculum section), on the first "
+        f"{expert['projects']} projects of the held-out {expert['split']} split. A "
+        "separate table: it is not part of the main table or its mean.",
+        "",
+        f"| Agent | Type | {names} | SCORING_VERSION | Date |",
+        "|---|---|" + "---:|" * len(scenarios) + ":---:|---|",
+    ]
+    ordered = sorted(expert["rows"], key=lambda r: -(row_mean(r, scenarios) or -1.0))
+    for row in ordered:
+        cells = " | ".join(_score_text(row["scores"].get(s)) for s in scenarios)
+        lines.append(
+            f"| {row['label']} | {'LLM' if row['kind'] == 'llm' else 'baseline'} | {cells} | "
+            f"{row['scoring_version']} | {row.get('date', '')} |"
+        )
+    return lines + [""]
+
+
+def render_leaderboard(
+    rows: Sequence[Dict[str, Any]],
+    scenarios: Sequence[str],
+    expert: Optional[Dict[str, Any]] = None,
+) -> str:
+    """docs/LEADERBOARD.md for ``rows``, best mean score first (and the expert table, if any)."""
     ordered = sorted(rows, key=lambda r: -(row_mean(r, scenarios) or -1.0))
     names = " | ".join(s.replace("_", " ").capitalize() for s in scenarios)
     lines = [
@@ -287,6 +351,10 @@ def render_leaderboard(rows: Sequence[Dict[str, Any]], scenarios: Sequence[str])
         "request failed or its reply was not a valid action; a row with fallbacks is "
         "partly the heuristic's score.",
         "",
+    ]
+    if expert:
+        lines += _render_expert(expert)
+    lines += [
         "## Settings",
         "",
     ]
@@ -411,24 +479,28 @@ def main(argv: Optional[List[str]] = None) -> int:
         episodes += run_model(model, args.scenarios, args.dry_run, quiet=not args.verbose)
     rows = llm_rows(models, episodes, meta["date"], args.dry_run)
     rows += baseline_rows(args.baselines, args.scenarios, args.seeds, meta["date"])
+    expert = expert_block(args.baselines, args.seeds, meta["date"]) if args.baselines else None
 
     write_results(args.output_dir, episodes, summarize(episodes), {**meta, "rows": rows})
 
     data_path = leaderboard.with_name("leaderboard.json")
     old_rows: List[Dict[str, Any]] = []
     if data_path.exists():
-        old_rows = json.loads(data_path.read_text(encoding="utf-8")).get("rows", [])
+        old = json.loads(data_path.read_text(encoding="utf-8"))
+        old_rows = old.get("rows", [])
+        if expert is None and str(old.get("scoring_version")) == str(SCORING_VERSION):
+            expert = old.get("expert")  # keep the last expert table
     all_rows = merge_rows(old_rows, rows)
     leaderboard.parent.mkdir(parents=True, exist_ok=True)
-    data_path.write_text(
-        json.dumps(
-            {"scoring_version": SCORING_VERSION, "scenarios": args.scenarios, "rows": all_rows},
-            indent=2,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-    leaderboard.write_text(render_leaderboard(all_rows, args.scenarios), encoding="utf-8")
+    payload: Dict[str, Any] = {
+        "scoring_version": SCORING_VERSION,
+        "scenarios": args.scenarios,
+        "rows": all_rows,
+    }
+    if expert is not None:
+        payload["expert"] = expert
+    data_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    leaderboard.write_text(render_leaderboard(all_rows, args.scenarios, expert), encoding="utf-8")
 
     for row in sorted(all_rows, key=lambda r: -(row_mean(r, args.scenarios) or -1.0)):
         mean = row_mean(row, args.scenarios)
