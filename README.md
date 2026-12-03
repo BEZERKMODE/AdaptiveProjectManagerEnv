@@ -391,6 +391,8 @@ API_BASE_URL=https://router.huggingface.co/v1
 MODEL_NAME=Qwen/Qwen2.5-72B-Instruct
 ```
 
+Where the environment runs: with `LOCAL_IMAGE_NAME` (or `IMAGE_NAME`) set, as in `.env.example`, each run starts a container from that image (build it first: `docker build -t adaptive-project-manager:latest .`), which is how OpenEnv submissions are run; with neither set, the environment runs in the same process and no Docker is needed. `--in-process` and `--docker` override this either way. The simulation is identical; in-process, an episode cut short by `--max-steps` can also be graded.
+
 `API_BASE_URL` and `MODEL_NAME` are the defaults for `--base-url` and `--model`. Other options: `--temperature` (0.3), `--max-tokens` (500), `--timeout` seconds per request (60), `--retries` (3; timeouts, connection errors, 408/409/429 and 5xx responses are retried after 1s, 2s, 4s, ..., up to 30s), `--tasks` (easy medium hard) and `--max-steps` (50; an episode still running then is scored by the grader on its last state). `uv run python inference.py --help` lists them all.
 
 Replies are structured output: each request asks for JSON matching the action's schema (`response_format` of type `json_schema`, strict, generated from `ProjectAction`), and every reply is validated against `ProjectAction` with pydantic. `--response-format json_object` asks only for a JSON object, `--response-format text` for none; an endpoint that rejects the format with a 400 or 422 is switched to `text` for the rest of the run (a `[WARN]` on stderr), where the JSON is also found inside prose or a code fence.
