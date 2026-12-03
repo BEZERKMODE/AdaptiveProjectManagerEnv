@@ -71,6 +71,34 @@ that section as the GitHub release notes.
   policies), both runnable with `--dry-run` and no endpoint; the benchmark
   generates `docs/LEADERBOARD.md`, which so far lists only the built-in
   policies.
+- Optional simulation mechanics (Phase 6). All are opt-in, turned on by a
+  scenario's `sim_config` (or its `stakeholders` key); the shipped
+  scenarios turn none on, so their behaviour, scores, golden trajectories
+  and `SCORING_VERSION` are unchanged. The LLM prompt and action schema
+  describe a mechanic only when it is on.
+  - `stochastic_risks`: each risk happens with its `probability` (seeded);
+    events may name their risk with `risk_id`.
+  - `risk_mitigation`: `ProjectAction.mitigate_risks` pays to scale down a
+    known risk's events.
+  - `ProjectAction.rest`: give employees a day off (always available).
+  - Skill proficiency levels from 0 to 1 (`EmployeeState.skill_levels`),
+    and `skill_practice` to raise them by working.
+  - `contractor_lead_time` and `contractor_release`
+    (`ProjectAction.release_contractor`).
+  - `communication_overhead`: a team-wide productivity cost that grows with
+    the number of people working.
+  - `scope_negotiation`: `ProjectAction.cut_scope` drops a task (or splits
+    a started one) for a satisfaction cost; cut tasks count as undelivered
+    and forfeit the early-finish bonus, so cutting never beats doing.
+  - `quality_tracking`: per-task work quality and bugs that escape at
+    release; the final score then gives 10% to a quality score.
+  - Several stakeholders (`stakeholders`), each weighting the tasks they
+    care about; the satisfaction the grader uses is their
+    influence-weighted mean.
+  - `partial_observability`: noisy, seeded effort estimates and risks
+    hidden until they happen; the grader still uses the true state.
+  - `weekends`: a 7-day calendar whose weekend days are not worked but
+    count toward the deadline.
 
 ### Changed
 
