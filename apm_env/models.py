@@ -4,7 +4,7 @@ Data models for the Adaptive Project Manager Environment.
 The AdaptiveProjectManagerEnv simulates software project management under uncertainty.
 """
 
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from openenv.core.env_server.types import Action, Observation
 from pydantic import BaseModel, Field, model_validator
@@ -212,6 +212,14 @@ class ProjectState(BaseModel):
         default=0, description="Tasks escalated to critical so far this episode"
     )
     task_id: str = Field(default="", description="Current task/scenario ID")
+    settled_days: int = Field(
+        default=0,
+        description=(
+            "Days after `day` up to the deadline that were settled with no progress because "
+            "a failure ended the episode early; the grader treats the project as ending on "
+            "day + settled_days"
+        ),
+    )
 
     @model_validator(mode="after")
     def _default_budget_original(self) -> "ProjectState":
@@ -288,6 +296,16 @@ class ProjectObservation(Observation):
             "raw_reward split into its components (completion, unblock, critical_path_bonus, "
             "skill_match, time_cost, overdue, burnout, reassignment; penalties are negative). "
             "The components sum to raw_reward"
+        ),
+    )
+    # Top-level, like final_score, so it survives OpenEnv's HTTP serializer.
+    settlement: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "Set when a failure (budget_exhausted, burnout_collapse, deadlock, stall) ended "
+            "the episode before its deadline: the remaining days were settled with no "
+            "progress before grading. Keys: reason, days, cost, satisfaction_before, "
+            "satisfaction_after"
         ),
     )
     # Top-level for the same reason as final_score: OpenEnv's HTTP serializer

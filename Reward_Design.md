@@ -258,6 +258,8 @@ where:
 
 Each term is in $[0,1]$, which keeps them comparable. $F_{\text{base}}$ is clamped to $[0,1]$; the medium and hard scenarios then apply the adjustments below, and the result is clamped to $[0,1]$ again.
 
+**Failures are settled to the deadline.** An episode that ends early because the project failed (budget exhausted, full-team burnout collapse, deadlock, stall) is not graded as it stands: that would reward failing sooner, with fewer days of running costs and of stakeholders watching the project slip. Before grading, every remaining day up to `total_days` is settled as a day with no progress: the current team's running costs are charged (staff, and a contractor already hired; no overtime premium) and stakeholder satisfaction is updated against the schedule. Burnout is left as it is (no recovery credit for a collapsed team), no scheduled events happen, and the settled days (`ProjectState.settled_days`) count as used for the deadline score's early-finish bonus. The observation's `day` stays the day of the failure; its `settlement` field (`reason`, `days`, `cost`, `satisfaction_before`, `satisfaction_after`) and message report the settlement. A project that ends because all its work is resolved, or on the deadline, is graded as it stands. The test suite checks that a settled score never exceeds the score of the same project stood down and left idle to the deadline.
+
 ---
 
 ## Component Definitions
@@ -279,7 +281,7 @@ In scope means every task except a cancelled buy-vs-build alternative. Deferred 
 $$
 T = \begin{cases}
 0 & \text{if any in-scope task on the scenario's critical path is unfinished} \\
-0.8 + \min\left(\frac{\text{total days} - \text{day}}{\text{total days}}, 0.2\right) & \text{otherwise}
+0.8 + \min\left(\frac{\text{total days} - \text{day} - \text{settled days}}{\text{total days}}, 0.2\right) & \text{otherwise}
 \end{cases}
 $$
 
@@ -424,7 +426,8 @@ Defense:
 
 - the step penalty applies every day the team average is above 0.6,
 - burned-out employees (above 0.8) work at half speed, and a fully burned-out team ends the episode,
-- the team-health component, plus the hard grader's extra penalty above 0.6.
+- the team-health component, plus the hard grader's extra penalty above 0.6,
+- a collapse doesn't freeze the score: the days left to the deadline are settled with no progress (running costs, falling satisfaction) before grading, so collapsing the team sooner can't score better than collapsing it later.
 
 ---
 

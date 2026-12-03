@@ -79,7 +79,7 @@ def test_make_policy_rejects_unknown_names():
 def test_heuristic_scores_are_pinned():
     # Same numbers as the golden trajectories (tests/golden/), recorded from this policy.
     scores = {t: _play(HeuristicPolicy(), t)[1].final_score for t in TASK_IDS}
-    assert scores == pytest.approx({"easy": 0.8710, "medium": 0.4344, "hard": 0.2392}, abs=1e-4)
+    assert scores == pytest.approx({"easy": 0.8710, "medium": 0.4220, "hard": 0.1767}, abs=1e-4)
 
 
 @pytest.mark.parametrize("task_id", TASK_IDS)

@@ -40,6 +40,14 @@ Version history:
            delay) draws from its own stream derived from the scenario seed,
            instead of all sharing one random.Random(seed); every scenario's
            random draws changed once
+         - an episode ended early by a failure (budget exhausted, burnout
+           collapse, deadlock, stall) has its remaining days settled before
+           grading: the current team's running costs are charged and
+           stakeholder satisfaction is updated for each day with no progress
+           (burnout unchanged), and the settled days count as used for the
+           early-finish bonus, so failing early can't lock in a better score
+           (found by the exploit suite: permanent overtime on hard collapsed
+           the team sooner and outscored the heuristic)
 """
 
 SCORING_VERSION = "2"

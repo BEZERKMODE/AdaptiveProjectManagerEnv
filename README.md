@@ -169,7 +169,7 @@ This forces a planning decision: concentrate people on one blocker, or distribut
 | Pair-programming immunity | Tasks completed by two or more people never spawn technical-debt bugs, offsetting the coordination overhead. |
 | Buy vs. build (hard) | Two mutually exclusive tasks offer alternative paths; completing one cancels the other and rewires downstream dependencies. |
 | Daily cost | Each available employee costs `daily_burn_rate / team size` per day, so a full team costs the scenario's burn rate and absent employees cost nothing. A contractor adds 50% of the burn rate per day; overtime adds 30% of the day's staff cost. |
-| Early termination | Episodes end early on budget exhaustion, full-team burnout collapse (all available employees ≥ 0.9) or deadlock. |
+| Early termination | Episodes end early on budget exhaustion, full-team burnout collapse (all available employees ≥ 0.9), deadlock or stall. Such a failure doesn't freeze the score: the remaining days up to the deadline are settled as days with no progress (the current team's running costs are charged and stakeholder satisfaction keeps falling behind schedule; burnout stays as it is) before grading, so failing early never grades better than failing late. The final observation's `settlement` field and message report it. |
 
 ### Scheduled Events
 
@@ -246,7 +246,7 @@ At episode end, the grader computes a normalized score in [0.0, 1.0]:
 Score = 0.35 × Completion + 0.25 × Deadline + 0.15 × Budget + 0.15 × TeamHealth + 0.10 × Satisfaction
 ```
 
-Each component is normalized to [0, 1]. Completion is weighted by priority (critical 4, high 3, medium 2, low 1). Priorities and the critical path are always the scenario's own (`original_priority`, `original_is_critical_path`): escalating a task changes neither its completion weight, nor the deadline check, nor its step-reward completion bonus. The deadline component is 0 unless every critical-path task is done; then it is 0.8 plus an early-finish bonus of up to 0.2 (unused days / total days). Episodes never run past the deadline, so there is no separate lateness penalty. The budget component is measured against the scenario's original budget (`budget_original`): 0.7 plus up to 0.3 for savings when under it, and 0.7 minus the overspend ratio when over it. Emergency funding raises `budget_total` so the project can keep going, but never raises the budget score. Satisfaction starts at 1.0 and is updated every day: it rises by 0.02 (up to 1.0) when the delivered share of the scenario's critical path, weighted by each task's estimated effort, keeps up with the share of the timeline used, and otherwise falls by 0.1 × the gap; a scenario without critical-path tasks is judged on all its tasks. The weights reflect real PM priorities: delivery matters most, but burning the team or blowing the budget produces a lower score even with 100% task completion.
+Each component is normalized to [0, 1]. Completion is weighted by priority (critical 4, high 3, medium 2, low 1). Priorities and the critical path are always the scenario's own (`original_priority`, `original_is_critical_path`): escalating a task changes neither its completion weight, nor the deadline check, nor its step-reward completion bonus. The deadline component is 0 unless every critical-path task is done; then it is 0.8 plus an early-finish bonus of up to 0.2 (unused days / total days; days settled after a failure count as used). Episodes never run past the deadline, so there is no separate lateness penalty. The budget component is measured against the scenario's original budget (`budget_original`): 0.7 plus up to 0.3 for savings when under it, and 0.7 minus the overspend ratio when over it. Emergency funding raises `budget_total` so the project can keep going, but never raises the budget score. Satisfaction starts at 1.0 and is updated every day: it rises by 0.02 (up to 1.0) when the delivered share of the scenario's critical path, weighted by each task's estimated effort, keeps up with the share of the timeline used, and otherwise falls by 0.1 × the gap; a scenario without critical-path tasks is judged on all its tasks. The weights reflect real PM priorities: delivery matters most, but burning the team or blowing the budget produces a lower score even with 100% task completion.
 
 The step reward and terminal grader are intentionally aligned: optimizing step rewards should also optimize the final score. This prevents the common failure where an agent learns to maximize intermediate rewards while producing poor final outcomes.
 
@@ -300,6 +300,7 @@ class ProjectObservation(BaseModel):
     raw_reward: float  # Unscaled step reward (0 right after reset)
     reward_breakdown: Dict[str, float]  # raw_reward per component; sums to raw_reward
     final_score: Optional[float]  # Grader score, set on the final observation
+    settlement: Optional[Dict]  # Set when a failure ended the episode early (see Early termination)
     scoring_version: str  # Version of the reward and grading rules
 ```
 
