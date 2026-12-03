@@ -16,6 +16,8 @@ File format (top-level keys):
                                      default to empty lists)
 Employees, tasks and risks take the fields of their models; unknown keys
 anywhere in them are errors, so a typo can't silently fall back to a default.
+A scheduled event may name the risk it belongs to with ``risk_id``
+(tasks/risks.py).
 """
 
 import copy

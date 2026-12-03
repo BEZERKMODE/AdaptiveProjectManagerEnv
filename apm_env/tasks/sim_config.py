@@ -132,6 +132,18 @@ class SimConfig(BaseModel):
         4, ge=1, description="Days a burnout_check penalty lasts if the event omits it"
     )
 
+    # Optional mechanics (Phase 6). Each is off by default, so the shipped
+    # scenarios behave exactly as before; a scenario turns one on in its
+    # sim_config.
+    stochastic_risks: bool = Field(
+        False,
+        description=(
+            "Each risk happens on its trigger_day with its probability (drawn from the "
+            "'risks' random stream); the scheduled events linked to a risk that doesn't "
+            "happen are skipped"
+        ),
+    )
+
     @model_validator(mode="after")
     def _check_ranges(self) -> "SimConfig":
         if self.effort_uncertainty_min > self.effort_uncertainty_max:

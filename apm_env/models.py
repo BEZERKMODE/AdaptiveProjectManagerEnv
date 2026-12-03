@@ -147,20 +147,28 @@ class RiskState(BaseModel):
     """
     State of a risk event.
 
-    Risks are informational: what happens on a risk's day is the scenario's
-    scheduled event for that day. ``triggered`` turns True on ``trigger_day``
-    (when a scheduled event fires that day), whatever ``probability`` says.
-    ``probability`` and ``mitigated`` are reserved: nothing reads them yet.
-    Stochastic risks (plan #94) and mitigation actions (plan #95) will use them.
+    A risk forecasts what may happen on its ``trigger_day``; the scenario's
+    scheduled events linked to it do the damage (tasks/risks.py: an event's
+    explicit ``risk_id``, or else the one risk due on the event's day).
+
+    By default risks are deterministic: ``probability`` is not used and
+    ``triggered`` turns True on ``trigger_day`` when a scheduled event fires
+    that day. With the ``stochastic_risks`` sim_config option, the risk
+    happens on ``trigger_day`` with ``probability`` (``triggered`` turns True
+    then), and its linked events are skipped if it doesn't. ``mitigated`` is
+    reserved: nothing sets or reads it yet (mitigation actions are plan #95).
     """
 
     id: str = Field(..., description="Unique risk identifier")
     name: str = Field(default="", description="Risk description")
     probability: float = Field(
         default=0.0,
+        ge=0.0,
+        le=1.0,
         description=(
-            "Reserved, not used yet: probability of occurrence (0-1). Risks currently "
-            "trigger on trigger_day regardless (stochastic risks are planned)"
+            "Probability that the risk happens on its trigger_day (0-1). Only used with "
+            "the stochastic_risks sim_config option; otherwise every risk with a "
+            "scheduled event happens on its day"
         ),
     )
     impact: str = Field(default="", description="Description of impact")

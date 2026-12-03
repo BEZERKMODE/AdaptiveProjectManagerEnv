@@ -52,6 +52,9 @@ class EngineState:
     # Random streams, one per mechanic (see stream_rng); reset() seeds them
     _effort_rng: random.Random  # Effort uncertainty when a task starts
     _tech_debt_rng: random.Random  # Delay before a tech-debt bug appears
+    _risk_rng: random.Random  # Whether a risk happens (stochastic risks)
+    # Risk id -> whether it happened, drawn on its trigger_day (stochastic risks)
+    _risk_outcomes: Dict[str, bool]
     _messages: List[str]
     _cumulative_reward: float
     _done: bool
@@ -98,6 +101,7 @@ class EngineState:
     EMERGENCY_FUNDING_SATISFACTION_COST: float
     MAX_REPRIORITIZATIONS: int
     BURNOUT_CHECK_DEFAULT_DURATION: int
+    STOCHASTIC_RISKS: bool
     # Other constants
     CONTRACTOR_SKILLS: Tuple[str, ...]
     REWARD_COMPONENTS: Tuple[str, ...]

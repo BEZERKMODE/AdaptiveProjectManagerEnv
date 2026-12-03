@@ -185,15 +185,42 @@ def _num(x: float) -> str:
     return f"{x:g}"
 
 
+def optional_mechanics(
+    env_cls: Union[Type[AdaptiveProjectManagerEnv], AdaptiveProjectManagerEnv],
+) -> List[str]:
+    """
+    Prompt lines for the optional mechanics enabled on ``env_cls``.
+
+    The optional mechanics (SimConfig's Phase 6 options) are off by default,
+    so the shipped scenarios' prompt has none of these lines; a mechanic is
+    only described when it is on, so the prompt never mentions rules the
+    episode doesn't have.
+    """
+    e = env_cls
+    lines: List[str] = []
+    if e.STOCHASTIC_RISKS:
+        lines.append(
+            "RANDOM RISKS: each project risk happens on its trigger day only with its "
+            "probability; when it doesn't happen, the disruption it forecasts is skipped."
+        )
+    return lines
+
+
 def build_system_prompt(
-    env_cls: Type[AdaptiveProjectManagerEnv] = AdaptiveProjectManagerEnv,
+    env_cls: Union[Type[AdaptiveProjectManagerEnv], AdaptiveProjectManagerEnv] = (
+        AdaptiveProjectManagerEnv
+    ),
 ) -> str:
     """
     The system prompt, with every number taken from the simulation's constants.
 
     The mechanics it describes are the environment's; the numbers come from
-    the class constants on ``env_cls`` (SimConfig's defaults) and the
-    constants above, so tuning the simulation updates the prompt.
+    the constants on ``env_cls`` (SimConfig's defaults) and the constants
+    above, so tuning the simulation updates the prompt. ``env_cls`` may also
+    be an environment after reset(), whose constants include its scenario's
+    sim_config: then the prompt also describes the optional mechanics the
+    scenario turns on (optional_mechanics). SYSTEM_PROMPT is built from the
+    class, i.e. the shipped scenarios, which turn none on.
     """
     e = env_cls
     coordination = [1 / (1 + e.COORDINATION_OVERHEAD * (n - 1)) for n in (2, 3, 4)]
@@ -205,7 +232,7 @@ def build_system_prompt(
     w = SCORE_WEIGHTS
     terminal = e.REWARD_TERMINAL_SCORE / e.REWARD_NORMALIZE_FACTOR
     funding = f"${e.EMERGENCY_FUNDING_AMOUNT:,.0f}"
-    return textwrap.dedent(f"""
+    body = textwrap.dedent(f"""
         You are a project manager AI for a software development project. Each step is one working day. Your goal is to maximize the final project score by delivering the work before the deadline while managing budget, team health and stakeholder satisfaction.
 
         You must respond with a valid JSON action with this structure:
@@ -240,9 +267,9 @@ def build_system_prompt(
            - "request_emergency_funding": once per episode. Adds {funding} to the budget so the project can keep going, but stakeholder satisfaction drops by {_num(e.EMERGENCY_FUNDING_SATISFACTION_COST)} and the budget score still uses the original budget. Later requests are refused.
            - "none": the default.
         10. ESCALATION: "reprioritized_tasks" raises tasks to critical, at most {e.MAX_REPRIORITIZATIONS} per episode. It does not change how a task is scored; its main use is keeping a low-priority task from being deferred.
-
-        Reply ONLY with the JSON action, no other text.
     """).strip()
+    extras = [f"{n}. {line}" for n, line in enumerate(optional_mechanics(e), start=11)]
+    return "\n".join([body, *extras, "", "Reply ONLY with the JSON action, no other text."])
 
 
 SYSTEM_PROMPT = build_system_prompt()
@@ -842,11 +869,13 @@ def get_model_action(
     allow_fallback: bool = True,
     config: Optional[LLMConfig] = None,
     extra_context: str = "",
+    system_prompt: str = SYSTEM_PROMPT,
 ) -> ProjectAction:
     """
     Get the day's action from the LLM.
 
     extra_context is added to the user prompt (see build_prompt_extras).
+    system_prompt defaults to SYSTEM_PROMPT (the shipped scenarios' rules).
 
     Transient request errors are retried (request_completion). When the call
     still fails or the reply is not a valid action, fall back to the
@@ -871,7 +900,7 @@ def get_model_action(
     )
 
     messages: List[ChatCompletionMessageParam] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_prompt},
     ]
     try:
@@ -962,6 +991,11 @@ async def run_task(
     try:
         result = await env.reset(task_id=task_id)
         obs = result.observation
+        # In process, the prompt can follow the scenario's own sim_config
+        # (optional mechanics it turns on); over HTTP the shipped rules apply.
+        system_prompt = (
+            build_system_prompt(env.env) if isinstance(env, InProcessEnvClient) else SYSTEM_PROMPT
+        )
         if trajectory is not None:
             trajectory.start(task_id, policy=policy_name, seed=None, observation=obs)
         history.append((obs.day, obs.message))
@@ -986,6 +1020,7 @@ async def run_task(
                 allow_fallback=allow_fallback,
                 config=config,
                 extra_context=build_prompt_extras(obs, prompt_options, history),
+                system_prompt=system_prompt,
             )
 
             # Execute action

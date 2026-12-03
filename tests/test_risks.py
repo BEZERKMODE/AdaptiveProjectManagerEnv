@@ -1,10 +1,11 @@
 """
-Tests that pin how risks behave today (plan #62).
+Tests that pin how risks behave by default (plan #62).
 
-RiskState.probability and RiskState.mitigated are reserved: nothing reads
-them yet, and every risk triggers deterministically on its trigger_day. These
-tests document that, so implementing stochastic risks (plan #94) or
-mitigation (plan #95) changes them on purpose.
+With the stochastic_risks sim_config option off (the default, and every
+shipped scenario), RiskState.probability is not read and every risk triggers
+deterministically on its trigger_day; RiskState.mitigated is reserved and
+nothing reads it. These tests document that; tests/test_stochastic_risks.py
+covers the option (plan #94).
 """
 
 import pytest
