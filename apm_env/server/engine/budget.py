@@ -1,6 +1,7 @@
 """Daily running costs."""
 
 from .base import EngineState
+from .contingency import CONTRACTOR_ID
 
 
 class BudgetMixin(EngineState):
@@ -28,12 +29,12 @@ class BudgetMixin(EngineState):
         team_size = max(1, len(self._task_config.get("employees", [])))
         per_employee_rate = daily_rate / team_size
 
-        active_staff = sum(1 for e in ps.employees if e.available and e.id != "contractor_1")
+        active_staff = sum(1 for e in ps.employees if e.available and e.id != CONTRACTOR_ID)
         resting_staff = sum(
-            1 for e in ps.employees if e.id in self._resting and e.id != "contractor_1"
+            1 for e in ps.employees if e.id in self._resting and e.id != CONTRACTOR_ID
         )
         contractor_active = any(
-            e.id == "contractor_1" and (e.available or e.id in self._resting) for e in ps.employees
+            e.id == CONTRACTOR_ID and (e.available or e.id in self._resting) for e in ps.employees
         )
 
         staff_cost = per_employee_rate * active_staff

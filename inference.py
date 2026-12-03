@@ -225,6 +225,18 @@ def optional_mechanics(
             f"proficiency level for them, that level rises by {_num(e.SKILL_PRACTICE_RATE)} "
             f"(up to {_num(e.SKILL_PRACTICE_CAP)}), from the next day on."
         )
+    if e.CONTRACTOR_LEAD_TIME > 0:
+        lines.append(
+            f'HIRING LEAD TIME: a contractor hired with "hire_contractor" starts working '
+            f"{e.CONTRACTOR_LEAD_TIME} day(s) later; the fee is paid at once, the daily cost "
+            "only from their first day."
+        )
+    if e.CONTRACTOR_RELEASE:
+        lines.append(
+            'RELEASING THE CONTRACTOR: "release_contractor": true lets the contractor go '
+            "(also before they start): their daily cost stops and they leave their task. The "
+            "fee is not refunded and no contractor can be hired again."
+        )
     return lines
 
 
@@ -372,7 +384,10 @@ def is_retryable(exc: BaseException) -> bool:
 # ProjectAction fields that belong to an optional mechanic -> the environment
 # constant that turns it on. The LLM's action schema leaves a field out while
 # its mechanic is off (the environment would refuse it anyway).
-OPTIONAL_ACTION_FIELDS = {"mitigate_risks": "RISK_MITIGATION"}
+OPTIONAL_ACTION_FIELDS = {
+    "mitigate_risks": "RISK_MITIGATION",
+    "release_contractor": "CONTRACTOR_RELEASE",
+}
 
 
 def action_json_schema(

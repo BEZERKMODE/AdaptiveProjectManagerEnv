@@ -111,6 +111,8 @@ class EngineState:
     SKILL_PRACTICE: bool
     SKILL_PRACTICE_RATE: float
     SKILL_PRACTICE_CAP: float
+    CONTRACTOR_LEAD_TIME: int
+    CONTRACTOR_RELEASE: bool
     # Other constants
     CONTRACTOR_SKILLS: Tuple[str, ...]
     REWARD_COMPONENTS: Tuple[str, ...]

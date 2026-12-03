@@ -180,6 +180,18 @@ class SimConfig(BaseModel):
     skill_practice_cap: float = Field(
         1.0, ge=0, le=1, description="Level practice can raise a skill to (skill_practice)"
     )
+    contractor_lead_time: int = Field(
+        0,
+        ge=0,
+        description=(
+            "Days from hiring a contractor to their first working day "
+            "(0: they work the day they are hired)"
+        ),
+    )
+    contractor_release: bool = Field(
+        False,
+        description="The agent may let the contractor go (ProjectAction.release_contractor)",
+    )
 
     @model_validator(mode="after")
     def _check_ranges(self) -> "SimConfig":
