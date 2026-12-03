@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from ...graders import GRADER_REGISTRY, SCORING_VERSION
-from ...models import EmployeeState, ProjectObservation, RiskState, TaskState
+from ...models import EmployeeState, ProjectObservation, RiskState, StakeholderState, TaskState
 from .base import EngineState
 
 
@@ -85,6 +85,7 @@ class ObservationMixin(EngineState):
             tasks=[TaskState(**t.model_dump()) for t in ps.tasks],
             employees=[EmployeeState(**e.model_dump()) for e in ps.employees],
             risks=[RiskState(**r.model_dump()) for r in ps.risks],
+            stakeholders=[StakeholderState(**s.model_dump()) for s in ps.stakeholders],
             message=message,
             critical_path_progress=critical_progress,
             done=self._done,

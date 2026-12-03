@@ -352,8 +352,17 @@ $S$ starts at 1.0 and changes in two ways:
 
 - **Every day**, it compares delivered progress with the share of the timeline used, $\text{day} / \text{total days}$. Progress is the effort-weighted share of the scenario's critical path that is done (each done task counts its `original_effort`; in-scope tasks only; a scenario without critical-path tasks is judged on all its tasks). On or ahead of schedule, $S$ rises by 0.02 (up to 1.0); behind it, $S$ falls by $0.1 \times$ the gap.
 - **Emergency funding** (granted once per episode) costs 0.15 immediately.
+- **A scope cut** (optional `scope_negotiation`) costs `scope_cut_satisfaction_cost` × priority share × the undelivered share.
 
 $S$ stays in $[0,1]$. It changes no step reward; it only enters the final score.
+
+**Several stakeholders (optional).** A scenario may define `stakeholders`, each with an `influence` and weights over the tasks they care about. Each stakeholder $k$ has their own satisfaction $S_k$, updated daily by the same rule against their own progress, $\sum_{t \text{ done}} w_{k,t} e_t / \sum_t w_{k,t} e_t$ over the in-scope tasks they weight ($e_t$ = `original_effort`). The $S$ the grader uses is the influence-weighted mean:
+
+$$
+S = \frac{\sum_k \text{influence}_k \, S_k}{\sum_k \text{influence}_k}
+$$
+
+Emergency funding lowers every $S_k$; a scope cut lowers only the stakeholders who weight the cut task (all of them if none does). Without stakeholders (every shipped scenario) $S$ is exactly the single-stakeholder value above; one stakeholder with weight 1 on every critical-path task reproduces it.
 
 ---
 

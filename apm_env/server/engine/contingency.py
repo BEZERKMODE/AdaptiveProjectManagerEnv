@@ -103,9 +103,8 @@ def _request_emergency_funding(env: "ContingencyMixin") -> None:
     if not ps.emergency_funding_used:
         ps.emergency_funding_used = True
         ps.budget_total += env.EMERGENCY_FUNDING_AMOUNT
-        ps.stakeholder_satisfaction = max(
-            0.0, ps.stakeholder_satisfaction - env.EMERGENCY_FUNDING_SATISFACTION_COST
-        )
+        # Every stakeholder pays for it (see StakeholdersMixin._lower_satisfaction)
+        env._lower_satisfaction(env.EMERGENCY_FUNDING_SATISFACTION_COST)
         env._messages.append(
             "Emergency funding requested - Budget +$20k, but Stakeholders are unhappy!"
         )
