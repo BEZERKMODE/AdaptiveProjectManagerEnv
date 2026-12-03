@@ -182,7 +182,7 @@ where:
 - $s = 0.5$ for a partial match (a related skill, listed in `apm_env/tasks/skills.py`),
 - $s = 0$ otherwise.
 
-With proficiency levels (`skill_levels`, optional scenario data), each of the employee's skills gives its credit (1.0 for the required skill, 0.5 for a related one) times its level, and $s$ is the best of these. A skill without a level counts as 1.0, so without levels $s$ is exactly as above.
+With proficiency levels (`skill_levels`, optional scenario data), each of the employee's skills gives its credit (1.0 for the required skill, 0.5 for a related one) times its level, and $s$ is the best of these. A skill without a level counts as 1.0, so without levels $s$ is exactly as above. With the optional `skill_practice` mechanic (`sim_config: {skill_practice: true}`), each day of work on a task raises the worker's level in its required skill by `skill_practice_rate` (default 0.02) up to `skill_practice_cap` (default 1.0), from the next day on; only skills that have a level change.
 
 For $n$ assigned employees:
 

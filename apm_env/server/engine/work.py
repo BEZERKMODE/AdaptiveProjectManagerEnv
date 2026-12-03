@@ -114,6 +114,10 @@ class WorkMixin(EngineState):
                 if emp is not None:
                     emp.days_on_current_task += 1
 
+            # Practice (optional): today's work raises proficiency from tomorrow
+            if self.SKILL_PRACTICE:
+                self._practice(task, employees_by_id)
+
             # Apply work
             task.remaining_effort -= productivity
 
@@ -159,6 +163,29 @@ class WorkMixin(EngineState):
         newly_unblocked = self._sync_blocked_statuses()
 
         return newly_completed, newly_unblocked
+
+    def _practice(self, task: TaskState, employees_by_id: Dict[str, EmployeeState]) -> None:
+        """
+        Raise the proficiency of today's workers in the task's skill (SKILL_PRACTICE).
+
+        Every available employee assigned to the task (those who worked on it
+        today, see _calculate_productivity) who has a level for its
+        required_skill gains SKILL_PRACTICE_RATE, up to SKILL_PRACTICE_CAP; a
+        level already above the cap is left alone. Skills without a level are
+        already at 1.0, and related-skill work trains nothing. Deterministic,
+        and called after today's productivity, so the gain counts from the
+        next day.
+        """
+        skill = task.required_skill
+        for emp_id in task.assigned_employees:
+            emp = employees_by_id.get(emp_id)
+            if emp is None or not emp.available or skill not in emp.skill_levels:
+                continue
+            level = emp.skill_levels[skill]
+            if level < self.SKILL_PRACTICE_CAP:
+                emp.skill_levels[skill] = min(
+                    self.SKILL_PRACTICE_CAP, level + self.SKILL_PRACTICE_RATE
+                )
 
     def _calculate_productivity(
         self, task: TaskState, employees_by_id: Optional[Dict[str, EmployeeState]] = None

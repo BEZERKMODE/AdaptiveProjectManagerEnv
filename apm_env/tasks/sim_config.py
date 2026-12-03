@@ -167,6 +167,19 @@ class SimConfig(BaseModel):
             "0 prevents its events entirely"
         ),
     )
+    skill_practice: bool = Field(
+        False,
+        description=(
+            "Each day of work on a task raises the worker's proficiency level in its "
+            "required skill (EmployeeState.skill_levels) by skill_practice_rate"
+        ),
+    )
+    skill_practice_rate: float = Field(
+        0.02, ge=0, description="Proficiency gained per day of work (skill_practice)"
+    )
+    skill_practice_cap: float = Field(
+        1.0, ge=0, le=1, description="Level practice can raise a skill to (skill_practice)"
+    )
 
     @model_validator(mode="after")
     def _check_ranges(self) -> "SimConfig":

@@ -219,6 +219,12 @@ def optional_mechanics(
             "trigger day, if a disruption is scheduled for it. A mitigated risk's disruption "
             f"{effect}. Mitigation earns no reward itself and doesn't change whether a risk happens."
         )
+    if e.SKILL_PRACTICE:
+        lines.append(
+            "PRACTICE: each day an employee works on a task whose required skill has a "
+            f"proficiency level for them, that level rises by {_num(e.SKILL_PRACTICE_RATE)} "
+            f"(up to {_num(e.SKILL_PRACTICE_CAP)}), from the next day on."
+        )
     return lines
 
 
