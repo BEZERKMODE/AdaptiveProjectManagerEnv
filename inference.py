@@ -103,6 +103,7 @@ from openenv.core.client_types import StepResult
 
 from apm_env.client import AdaptiveProjectManagerClient
 from apm_env.graders import GRADER_REGISTRY
+from apm_env.graders.base_grader import QUALITY_WEIGHT
 from apm_env.graders.hard_grader import (
     BURNOUT_PENALTY_THRESHOLD as HARD_BURNOUT_PENALTY_THRESHOLD,
 )
@@ -248,6 +249,19 @@ def optional_mechanics(
             f"{_num(cost)} x priority (critical 1, high 0.75, medium 0.5, low 0.25) x the share "
             "of the task not yet worked (work already done is delivered: a split). Use it to "
             "free people for the critical path, not to raise the score."
+        )
+    if e.QUALITY_TRACKING:
+        lines.append(
+            "QUALITY: each day's work on a task has a quality: the workers' average skill match "
+            f"(x {_num(e.QUALITY_BURNOUT_FACTOR)} for a worker above "
+            f"{_num(e.BURNOUT_PRODUCTIVITY_THRESHOLD)} burnout), x "
+            f"{_num(e.QUALITY_OVERTIME_FACTOR)} on an overtime day; with 2+ people on the task, "
+            f"review recovers {_pct(e.QUALITY_PAIR_BONUS)} of what is missing. A done task's "
+            "quality is the average over its work. When the project ends it is released: each "
+            f"done task escapes a bug with probability (1 - quality) x {_num(e.QUALITY_BUG_RATE)}, "
+            "and the quality score is the share of the delivered effort that shipped clean (0 if "
+            f"nothing was delivered). The final score is {_num(1 - QUALITY_WEIGHT)} x the score "
+            f"above + {_num(QUALITY_WEIGHT)} x the quality score."
         )
     if e.COMMUNICATION_OVERHEAD > 0:
         rate = e.COMMUNICATION_OVERHEAD
@@ -666,9 +680,10 @@ def build_user_prompt(
         mx = f" [exclusive_with: {t.mutually_exclusive_with}]" if t.mutually_exclusive_with else ""
         cost = f" [fixed_cost: ${t.fixed_cost:,.0f}]" if t.fixed_cost > 0 else ""
         deadline = f" | deadline=day {t.deadline_day}" if t.deadline_day is not None else ""
+        quality = f" | quality={t.quality:.2f}" if t.quality is not None else ""
         task_lines.append(
             f"  {status_char} {t.id}: {t.name} | priority={t.priority} | skill={t.required_skill} | "
-            f"effort_rem={t.remaining_effort:.1f} | critical={t.is_critical_path}{deadline}"
+            f"effort_rem={t.remaining_effort:.1f} | critical={t.is_critical_path}{deadline}{quality}"
             f"{mx}{cost}{deps}{assigned}"
         )
 

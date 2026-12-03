@@ -274,6 +274,14 @@ where:
 
 Each term is in $[0,1]$, which keeps them comparable. $F_{\text{base}}$ is clamped to $[0,1]$; the medium and hard scenarios then apply the adjustments below, and the result is clamped to $[0,1]$ again.
 
+**Quality (optional, scenario-level).** A scenario that turns on the `quality_tracking` mechanic adds a quality score $Q$, the share of the delivered effort that shipped without an escaped bug (README, "Optional Mechanics"), with weight $w_Q = 0.1$ (`QUALITY_WEIGHT` in `apm_env/graders/base_grader.py`):
+
+$$
+F_{\text{base}} = (1 - w_Q)(0.35C + 0.25T + 0.15B + 0.15H + 0.10S) + w_Q Q
+$$
+
+before the scenario adjustments. $Q$ is 0 when nothing was delivered, so idling can't collect it. Without the mechanic (every shipped scenario) $F_{\text{base}}$ is unchanged, which is why `SCORING_VERSION` stays 2; `graders/version.py` lists the rule. Scores with quality on are not comparable to scores without it.
+
 **Failures are settled to the deadline.** An episode that ends early because the project failed (budget exhausted, full-team burnout collapse, deadlock, stall) is not graded as it stands: that would reward failing sooner, with fewer days of running costs and of stakeholders watching the project slip. Before grading, every remaining day up to `total_days` is settled as a day with no progress: the current team's running costs are charged (staff, and a contractor already hired; no overtime premium) and stakeholder satisfaction is updated against the schedule. Burnout is left as it is (no recovery credit for a collapsed team), no scheduled events happen, and the settled days (`ProjectState.settled_days`) count as used for the deadline score's early-finish bonus. The observation's `day` stays the day of the failure; its `settlement` field (`reason`, `days`, `cost`, `satisfaction_before`, `satisfaction_after`) and message report the settlement. A project that ends because all its work is resolved, or on the deadline, is graded as it stands. The test suite checks that a settled score never exceeds the score of the same project stood down and left idle to the deadline.
 
 ---

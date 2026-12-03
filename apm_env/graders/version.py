@@ -60,6 +60,10 @@ change any shipped score and the version stays "2":
     - scope_negotiation: a task cut with ProjectAction.cut_scope ("dropped")
       counts as undelivered, and a project with dropped tasks earns no
       early-finish bonus (base_grader._compute_deadline_score)
+    - quality_tracking: the final score is (1 - 0.1) x the usual score +
+      0.1 x the quality score (share of the delivered effort that shipped
+      without an escaped bug), before the scenario's own adjustments
+      (base_grader.QUALITY_WEIGHT)
 """
 
 SCORING_VERSION = "2"

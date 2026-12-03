@@ -36,7 +36,12 @@ FINGERPRINTS = {
 # Optional model fields added after the fingerprints were recorded, with their
 # defaults. _canonical leaves them out while they hold the default, so the
 # recorded fingerprints still prove that the shipped content is unchanged.
-LATER_FIELDS = {"skill_levels": {}}
+# Model dumps (add_task event tasks) are filtered the same way.
+LATER_FIELDS = {"skill_levels": {}, "quality": None}
+
+
+def _later_default(key, value):
+    return key in LATER_FIELDS and value == LATER_FIELDS[key]
 
 
 def _canonical(value):
@@ -44,14 +49,10 @@ def _canonical(value):
     if isinstance(value, BaseModel):
         return {
             "__model__": type(value).__name__,
-            **{
-                k: _canonical(v)
-                for k, v in value.__dict__.items()
-                if not (k in LATER_FIELDS and v == LATER_FIELDS[k])
-            },
+            **{k: _canonical(v) for k, v in value.__dict__.items() if not _later_default(k, v)},
         }
     if isinstance(value, dict):
-        return {k: _canonical(v) for k, v in value.items()}
+        return {k: _canonical(v) for k, v in value.items() if not _later_default(k, v)}
     if isinstance(value, (list, tuple)):
         return [_canonical(v) for v in value]
     return value

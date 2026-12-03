@@ -35,6 +35,7 @@ from .engine import (
     ContingencyMixin,
     EventsMixin,
     ObservationMixin,
+    QualityMixin,
     RewardsMixin,
     ScopeMixin,
     StakeholdersMixin,
@@ -70,6 +71,7 @@ class AdaptiveProjectManagerEnv(
     AssignmentsMixin,
     ScopeMixin,
     WorkMixin,
+    QualityMixin,
     TaskStatusMixin,
     BurnoutMixin,
     BudgetMixin,
@@ -183,6 +185,11 @@ class AdaptiveProjectManagerEnv(
     COMMUNICATION_OVERHEAD = _DEFAULTS.communication_overhead
     SCOPE_NEGOTIATION = _DEFAULTS.scope_negotiation
     SCOPE_CUT_SATISFACTION_COST = _DEFAULTS.scope_cut_satisfaction_cost
+    QUALITY_TRACKING = _DEFAULTS.quality_tracking
+    QUALITY_OVERTIME_FACTOR = _DEFAULTS.quality_overtime_factor
+    QUALITY_BURNOUT_FACTOR = _DEFAULTS.quality_burnout_factor
+    QUALITY_PAIR_BONUS = _DEFAULTS.quality_pair_bonus
+    QUALITY_BUG_RATE = _DEFAULTS.quality_bug_rate
 
     # --- Other constants (not tunable per scenario) ---
     # Default contractor skills; a scenario can override them with "contractor_skills"
@@ -224,6 +231,8 @@ class AdaptiveProjectManagerEnv(
         self._resting: Set[str] = set()
         # Effort worked on each task so far (scope cuts report the delivered share)
         self._work_done: Dict[str, float] = {}
+        # Task id -> [quality x work, work] so far (quality_tracking option)
+        self._quality_work: Dict[str, List[float]] = {}
         # Constants the current scenario's sim_config set on this instance
         self._sim_config_overrides: Dict[str, Any] = {}
 
@@ -318,6 +327,7 @@ class AdaptiveProjectManagerEnv(
         self._risk_outcomes = {}
         self._resting = set()
         self._work_done = {}
+        self._quality_work = {}
 
         # Create project state from task config
         # Day 0: nothing has been worked yet; the first step works day 1.
@@ -481,6 +491,11 @@ class AdaptiveProjectManagerEnv(
 
         # 10. Check termination
         self._check_termination()
+
+        # 10.5 With quality tracking, the finished project is released: bugs
+        # escape from low-quality work before grading
+        if self._done and self.QUALITY_TRACKING:
+            self._release()
 
         # 11. The final step also pays the terminal reward (see _terminal_reward)
         terminal = self._terminal_reward() if self._done else 0.0

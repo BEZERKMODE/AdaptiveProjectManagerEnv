@@ -1,6 +1,6 @@
 """Build the agent's observation from the project state."""
 
-from typing import Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from ...graders import GRADER_REGISTRY, SCORING_VERSION
 from ...models import EmployeeState, ProjectObservation, RiskState, TaskState
@@ -9,6 +9,10 @@ from .base import EngineState
 
 class ObservationMixin(EngineState):
     """Build the agent's observation from the project state."""
+
+    if TYPE_CHECKING:
+        # Defined by QualityMixin.
+        def _quality_report(self) -> Optional[Dict[str, Any]]: ...
 
     def _grade(self) -> float:
         """The scenario grader's score for the current project state."""
@@ -91,4 +95,5 @@ class ObservationMixin(EngineState):
             final_score=computed_final_score,  # Direct field for serialization
             settlement=dict(self._settlement) if self._settlement is not None else None,
             scoring_version=SCORING_VERSION,  # Survives HTTP, unlike metadata
+            quality=self._quality_report(),
         )

@@ -12,6 +12,7 @@ from .burnout import BurnoutMixin
 from .contingency import ContingencyMixin
 from .events import EventsMixin
 from .observation import ObservationMixin
+from .quality import QualityMixin
 from .rewards import RewardsMixin
 from .scope import ScopeMixin
 from .stakeholders import StakeholdersMixin
@@ -26,6 +27,7 @@ __all__ = [
     "ContingencyMixin",
     "EventsMixin",
     "ObservationMixin",
+    "QualityMixin",
     "RewardsMixin",
     "ScopeMixin",
     "StakeholdersMixin",
