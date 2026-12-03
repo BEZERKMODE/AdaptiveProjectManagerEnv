@@ -24,7 +24,14 @@ class ObservationMixin(EngineState):
 
     def _observed_task(self, task: TaskState) -> TaskState:
         """The task as the agent sees it (a copy; effort estimates under partial observability)."""
-        observed = TaskState(**task.model_dump())
+        # A copy that shares nothing mutable (only the two list fields are
+        # mutable); much cheaper than re-validating a dump (plan #118).
+        observed = task.model_copy(
+            update={
+                "assigned_employees": list(task.assigned_employees),
+                "dependencies": list(task.dependencies),
+            }
+        )
         if self.PARTIAL_OBSERVABILITY:
             factor = self._observed_effort_factor(task.id)
             observed.original_effort = task.original_effort * factor
@@ -40,12 +47,8 @@ class ObservationMixin(EngineState):
         a true effort figure; the event's message reports what happened).
         """
         if not self.PARTIAL_OBSERVABILITY:
-            return [RiskState(**r.model_dump()) for r in self._project.risks]
-        return [
-            RiskState(**{**r.model_dump(), "impact": ""})
-            for r in self._project.risks
-            if r.triggered
-        ]
+            return [r.model_copy() for r in self._project.risks]
+        return [r.model_copy(update={"impact": ""}) for r in self._project.risks if r.triggered]
 
     def _grade(self) -> float:
         """The scenario grader's score for the current project state."""
