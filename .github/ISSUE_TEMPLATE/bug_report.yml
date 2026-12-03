@@ -1,0 +1,47 @@
+name: Bug report
+description: Something behaves wrongly or crashes
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Commands, the scenario (`task_id`, or generator seed), actions taken. A JSONL trajectory (docs/TRAJECTORIES.md) helps.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "Output of `GET /version`, or the commit hash. Include SCORING_VERSION if scores are involved."
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Python and OS
+      placeholder: Python 3.12, macOS 15
+  - type: dropdown
+    id: how
+    attributes:
+      label: How are you running it?
+      options:
+        - In process (uv run)
+        - Local server (uv run server)
+        - Docker
+        - Hugging Face Space
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or traceback
+      render: text

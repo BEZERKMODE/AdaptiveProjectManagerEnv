@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest an improvement (action, observation field, tool, documentation)
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+    validations:
+      required: true
+  - type: dropdown
+    id: scoring
+    attributes:
+      label: Would it change rewards or final scores?
+      description: If yes, it needs a SCORING_VERSION bump (see CONTRIBUTING.md).
+      options:
+        - "No"
+        - "Yes"
+        - "Not sure"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
