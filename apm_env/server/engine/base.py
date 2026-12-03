@@ -2,7 +2,7 @@
 
 import hashlib
 import random
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple, TypeVar
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Set, Tuple, TypeVar
 
 from ...models import EmployeeState, ProjectState, TaskState
 
@@ -65,6 +65,8 @@ class EngineState:
     _pending_bugs: List[Dict[str, Any]]
     # Temporary productivity penalties: {"employee_id", "factor", "until_day"}
     _productivity_penalties: List[Dict[str, Any]]
+    # Employees given today off with ProjectAction.rest (BurnoutMixin)
+    _resting: Set[str]
 
     # Tuning constants (SimConfig fields), set on AdaptiveProjectManagerEnv
     BURNOUT_WORK_RATE: float
@@ -73,6 +75,7 @@ class EngineState:
     BURNOUT_PRODUCTIVITY_THRESHOLD: float
     BURNOUT_PRODUCTIVITY_PENALTY: float
     BURNOUT_COLLAPSE_THRESHOLD: float
+    REST_RECOVERY_RATE: float
     COORDINATION_OVERHEAD: float
     OVERTIME_PRODUCTIVITY_BOOST: float
     OVERTIME_PRODUCTIVITY_CAP: float

@@ -267,6 +267,14 @@ class ProjectAction(Action):
         "defer_low_priority_work",
         "request_emergency_funding",
     ] = Field(default="none", description="Contingency action to take")
+    rest: List[str] = Field(
+        default_factory=list,
+        description=(
+            "IDs of employees to give today off: they don't work today (assignments for "
+            "them are rejected; they keep their current task and are still paid) and recover "
+            "more burnout than an idle day"
+        ),
+    )
     mitigate_risks: List[str] = Field(
         default_factory=list,
         description=(

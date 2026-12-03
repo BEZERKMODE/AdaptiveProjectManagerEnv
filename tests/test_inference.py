@@ -492,7 +492,13 @@ jsonschema = pytest.importorskip("jsonschema")
 def test_the_action_schema_is_strict_and_follows_project_action():
     schema = inference.action_json_schema()
     assert schema["additionalProperties"] is False
-    assert schema["required"] == ["assignments", "reprioritized_tasks", "contingency_action"]
+    # Fields of optional mechanics that are off (mitigate_risks) are left out
+    assert schema["required"] == [
+        "assignments",
+        "reprioritized_tasks",
+        "contingency_action",
+        "rest",
+    ]
     assert "metadata" not in schema["properties"]
     item = schema["properties"]["assignments"]["items"]
     assert item["additionalProperties"] is False
@@ -508,6 +514,7 @@ def test_the_schema_accepts_exactly_what_project_action_accepts():
         "assignments": [{"employee_id": "emp_1", "task_id": "task_1"}],
         "reprioritized_tasks": ["task_2"],
         "contingency_action": "hire_contractor",
+        "rest": ["emp_2"],
     }
     validator.validate(good)
     assert inference.parse_action_response(json.dumps(good)) == ProjectAction(**good)

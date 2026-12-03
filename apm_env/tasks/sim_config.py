@@ -42,6 +42,11 @@ class SimConfig(BaseModel):
     burnout_collapse_threshold: float = Field(
         0.9, ge=0, le=1, description="Burnout level considered collapsed"
     )
+    rest_recovery_rate: float = Field(
+        0.15,
+        ge=0,
+        description="Burnout decrease on a day off given with ProjectAction.rest",
+    )
 
     # Productivity mechanics
     coordination_overhead: float = Field(

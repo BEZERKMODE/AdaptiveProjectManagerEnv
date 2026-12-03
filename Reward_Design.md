@@ -505,6 +505,19 @@ Defense:
 
 ---
 
+### Risk 10: Farm Days Off
+
+An agent may rest employees to cut burnout penalties, or rest and return them to re-earn assignment bonuses.
+
+Defense:
+
+- a day off has no reward component: resting an idle employee earns exactly the idle reward,
+- a rested employee keeps their task, so returning is not a new assignment and earns no skill-match bonus,
+- the day's work is lost and the employee is still paid,
+- the exploit suite includes resting everyone every day, the heuristic with the whole team off every other day, and the heuristic resting everyone at work whenever it moves no one; all score and earn less than the heuristic.
+
+---
+
 ## Known Gaps
 
 These are known weaknesses of the current shaping, documented rather than hidden:
