@@ -178,6 +178,7 @@ class AdaptiveProjectManagerEnv(
     SKILL_PRACTICE_CAP = _DEFAULTS.skill_practice_cap
     CONTRACTOR_LEAD_TIME = _DEFAULTS.contractor_lead_time
     CONTRACTOR_RELEASE = _DEFAULTS.contractor_release
+    COMMUNICATION_OVERHEAD = _DEFAULTS.communication_overhead
 
     # --- Other constants (not tunable per scenario) ---
     # Default contractor skills; a scenario can override them with "contractor_skills"

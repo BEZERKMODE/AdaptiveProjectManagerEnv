@@ -96,6 +96,9 @@ class WorkMixin(EngineState):
         # scheduled), so one index of each serves the whole loop
         tasks_by_id = self._tasks_by_id()
         employees_by_id = self._employees_by_id()
+        # Team-wide communication overhead (optional): fixed for the day
+        # before any task finishes
+        team_factor = self._communication_factor(tasks_by_id)
 
         for task in ps.tasks:
             if task.status != "in_progress":
@@ -106,6 +109,8 @@ class WorkMixin(EngineState):
 
             # Calculate productivity
             productivity = self._calculate_productivity(task, employees_by_id)
+            if team_factor != 1.0:
+                productivity *= team_factor
 
             # Increment ramp-up counters for all assigned employees
             # (after productivity calc so day 0 = penalty, day 1+ = full speed)
@@ -163,6 +168,37 @@ class WorkMixin(EngineState):
         newly_unblocked = self._sync_blocked_statuses()
 
         return newly_completed, newly_unblocked
+
+    def _working_today(self, tasks_by_id: Optional[Dict[str, TaskState]] = None) -> int:
+        """People who work today: available and assigned to a task in progress."""
+        if tasks_by_id is None:
+            tasks_by_id = self._tasks_by_id()
+        count = 0
+        for emp in self._project.employees:
+            if not emp.available or emp.assigned_task_id is None:
+                continue
+            task = tasks_by_id.get(emp.assigned_task_id)
+            if task is not None and task.status == "in_progress":
+                count += 1
+        return count
+
+    def _communication_factor(self, tasks_by_id: Optional[Dict[str, TaskState]] = None) -> float:
+        """
+        Today's team-wide productivity multiplier (COMMUNICATION_OVERHEAD).
+
+        1 / (1 + COMMUNICATION_OVERHEAD x n(n-1)/2), where n is the number of
+        people working today (_working_today) and n(n-1)/2 the number of
+        communication channels between them (Brooks's law). It applies to all
+        work on top of the per-task coordination factor, which only counts
+        the people on the same task. 1.0 when the option is 0 (the default)
+        or at most one person works.
+        """
+        rate = self.COMMUNICATION_OVERHEAD
+        if rate <= 0:
+            return 1.0
+        n = self._working_today(tasks_by_id)
+        channels = n * (n - 1) / 2
+        return 1 / (1 + rate * channels)
 
     def _practice(self, task: TaskState, employees_by_id: Dict[str, EmployeeState]) -> None:
         """
