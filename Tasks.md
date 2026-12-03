@@ -18,6 +18,8 @@ Expected policy ordering is:
 - simple heuristic performs reasonably,
 - planning-based agent performs best.
 
+The baseline scores below are measured with `python scripts/evaluate.py` (default settings: every policy on every scenario, the random policy over seeds 0–9, shown as mean ± sample standard deviation) under `SCORING_VERSION` 2; the scenarios are fixed, so the heuristic and idle policies always give the same score. Strong-agent figures are targets, not measurements. The README's [Baseline Scores](README.md#baseline-scores) discusses them, and [docs/LEADERBOARD.md](docs/LEADERBOARD.md) lists benchmarked agents.
+
 ---
 
 ## Common Structure Across All Tasks
@@ -89,13 +91,14 @@ It contains no major disruptions, so a strong heuristic baseline should perform 
 - Starting with T5 is suboptimal because it does not advance the critical path.
 - Strong behavior starts T1 and T2 early to unblock downstream tasks.
 
-### Expected Performance
+### Baseline Performance
 
-| Policy | Expected Score |
+| Policy | Score |
 | --- | --- |
-| Random | 0.15–0.30 |
-| Heuristic Baseline | 0.80–0.90 |
-| Strong Agent | 0.95+ |
+| Random (seeds 0–9) | 0.310 ± 0.184 |
+| Idle (never acts) | 0.313 |
+| Heuristic baseline | 0.893 |
+| Strong agent (target, not measured) | 0.95+ |
 
 ---
 
@@ -182,13 +185,14 @@ Dependencies:
 
 Greedy shortest-task-first policies often miss the deadline because critical long work starts too late.
 
-### Expected Performance
+### Baseline Performance
 
-| Policy | Expected Score |
+| Policy | Score |
 | --- | --- |
-| Random | 0.10–0.20 |
-| Heuristic Baseline | 0.55–0.70 |
-| Strong Agent | 0.75–0.85 |
+| Random (seeds 0–9) | 0.200 ± 0.061 |
+| Idle (never acts) | 0.275 |
+| Heuristic baseline | 0.628 |
+| Strong agent (target, not measured) | 0.75–0.85 |
 
 ---
 
@@ -270,13 +274,14 @@ Example:
 
 Agents must plan several steps ahead rather than maximize immediate reward.
 
-### Expected Performance
+### Baseline Performance
 
-| Policy | Expected Score |
+| Policy | Score |
 | --- | --- |
-| Random | 0.00–0.05 |
-| Heuristic Baseline | 0.13 |
-| Strong Agent | 0.30–0.50 |
+| Random (seeds 0–9) | 0.023 ± 0.048 |
+| Idle (never acts) | 0.184 |
+| Heuristic baseline | 0.425 |
+| Strong agent (target, not measured) | 0.55–0.70 |
 
 ---
 

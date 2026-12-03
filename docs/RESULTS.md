@@ -6,6 +6,10 @@
 
 ---
 
+> **Historical report.** This is the test report of April 7, 2026, before scores were versioned (implicitly `SCORING_VERSION` 1). The reward and grader have changed since (see [CHANGELOG.md](../CHANGELOG.md)), so its scores and rewards are not comparable with current ones, and some mechanics it describes have changed. Current baseline scores are in section 9.0 below, the README's [Baseline Scores](../README.md#baseline-scores) and [LEADERBOARD.md](LEADERBOARD.md).
+
+---
+
 ## Executive Summary
 
 The AdaptiveProjectManagerEnv has been fully implemented and tested. All core functionality works correctly, including task management, employee assignments, burnout mechanics, scheduled events, and grading. The environment successfully differentiates between difficulty levels, with the easy task consistently scoring higher than medium and hard tasks using the same heuristic policy.
@@ -252,7 +256,25 @@ All graders tested for bound compliance:
 
 ## 9. Full Episode Tests
 
-### 9.1 Heuristic Policy Performance
+### 9.0 Current Baselines (`SCORING_VERSION` 2)
+
+Regenerated with `python scripts/evaluate.py` (default settings: heuristic, random and idle on every scenario; the random policy over seeds 0–9, mean ± sample standard deviation). Length is the number of steps; return is the sum of the step rewards, including the terminal reward of 20 × the final score.
+
+| Policy | Scenario | Final score | Length | Return |
+|--------|----------|-------------|--------|--------|
+| heuristic | easy | 0.893 | 11 | 18.76 |
+| heuristic | medium | 0.628 | 18 | 14.25 |
+| heuristic | hard | 0.425 | 22 | 10.81 |
+| random | easy | 0.310 ± 0.184 | 9.4 (mean) | 6.38 (mean) |
+| random | medium | 0.200 ± 0.061 | 11.7 (mean) | 4.21 (mean) |
+| random | hard | 0.023 ± 0.048 | 14.2 (mean) | 0.85 (mean) |
+| idle | easy | 0.313 | 12 | 6.19 |
+| idle | medium | 0.275 | 18 | 5.40 |
+| idle | hard | 0.184 | 22 | 2.64 |
+
+The rest of this section is the April 2026 measurement, kept as it was.
+
+### 9.1 Heuristic Policy Performance (April 2026, historical)
 
 **Policy:** Assign available employees to highest-priority tasks matching their skills.
 
