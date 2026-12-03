@@ -50,6 +50,15 @@ rl = [
     "gymnasium>=1.0.0",
     "numpy>=1.24",
 ]
+# Training example examples/train_ppo.py (plan #116): MaskablePPO from
+# sb3-contrib, which pulls in PyTorch. Separate from rl so that installing the
+# wrapper doesn't download PyTorch.
+rl-train = [
+    "gymnasium>=1.0.0",
+    "numpy>=1.24",
+    "stable-baselines3>=2.3.0",
+    "sb3-contrib>=2.3.0",
+]
 
 [project.scripts]
 # Server entry point - enables running via: uv run --project . server

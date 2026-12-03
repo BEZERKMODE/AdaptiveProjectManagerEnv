@@ -624,6 +624,8 @@ obs, info = env.reset(seed=0)
 masks = env.unwrapped.action_masks()
 ```
 
+[examples/train_ppo.py](examples/README.md) trains sb3-contrib's MaskablePPO on it (`uv sync --extra rl-train`, which pulls in PyTorch), evaluating against the heuristic and random policies as it goes.
+
 ### Run Locally (No Docker)
 
 ```python
@@ -819,6 +821,7 @@ One-time maintainer setup:
 ├── openenv.yaml                     # OpenEnv spec configuration
 ├── pyproject.toml                   # Dependencies (uv-managed)
 ├── Dockerfile                       # Container definition
+├── examples/                        # RL training examples and their smoke-run results (examples/README.md)
 ├── scripts/
 │   ├── local_verify.py              # Checks scenario configs and inference log format
 │   ├── quick_test.py                # Smoke-tests one episode against the Docker image
