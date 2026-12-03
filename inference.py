@@ -21,6 +21,13 @@ Command-line options:
                    errors, 408/409/429 and 5xx responses) with exponential
                    backoff: 1s, 2s, 4s, ... capped at 30s (default 3). Other
                    errors (e.g. 400, 401) are not retried.
+    --response-format {json_schema,json_object,text}
+                   How the reply is constrained to the action's JSON schema
+                   (default json_schema: OpenAI structured outputs, strict).
+                   json_object asks only for some JSON object; text sends no
+                   response_format. If the endpoint rejects the format (HTTP
+                   400/422), the run switches to text and says so on stderr.
+                   Either way the reply is validated against ProjectAction.
     --tasks ID...  Scenarios to run (default: easy medium hard).
     --max-steps N  Steps per episode before it is cut short and graded on its
                    last state (default 50).
@@ -47,7 +54,8 @@ A failed episode prints [ERROR] task=<task_name> <exception> before its
 [STATS] and [END] lines (score 0).
 
 A fallback is a day the heuristic policy played because the LLM call raised
-(api_errors) or its reply was not a valid action (parse_errors). A score with
+(api_errors) or its reply was not a valid action (parse_errors: not JSON, or
+JSON that fails ProjectAction's schema validation). A score with
 fallbacks > 0 is partly the heuristic's, not the model's. api_errors counts
 requests that still failed after their retries; retries counts the retried
 attempts. Each retry is also reported on stderr as a [RETRY] line.
@@ -63,7 +71,7 @@ import textwrap
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Type
+from typing import Any, Callable, Dict, List, Optional, Type
 
 import openai
 from openai import OpenAI
@@ -74,7 +82,7 @@ from apm_env.graders import GRADER_REGISTRY
 from apm_env.graders.hard_grader import (
     BURNOUT_PENALTY_THRESHOLD as HARD_BURNOUT_PENALTY_THRESHOLD,
 )
-from apm_env.models import Assignment, EmployeeState, ProjectAction, TaskState
+from apm_env.models import EmployeeState, ProjectAction, TaskState
 from apm_env.names import DEFAULT_IMAGE
 from apm_env.policies import heuristic_action
 from apm_env.server.environment import AdaptiveProjectManagerEnv
@@ -115,6 +123,9 @@ REQUEST_TIMEOUT = 60.0  # seconds per LLM request
 MAX_RETRIES = 3  # retries of a failed request, after the first attempt
 BACKOFF_INITIAL = 1.0  # seconds before the first retry; doubles each time
 BACKOFF_MAX = 30.0
+# How replies are constrained to the action schema (--response-format)
+RESPONSE_FORMATS = ("json_schema", "json_object", "text")
+RESPONSE_FORMAT = "json_schema"
 
 # Final-score weights of the base grader (graders/base_grader.py); the
 # graders hard-code them, tests/test_system_prompt.py checks they still match.
@@ -252,6 +263,9 @@ class LLMConfig:
     max_retries: int = MAX_RETRIES
     backoff_initial: float = BACKOFF_INITIAL
     backoff_max: float = BACKOFF_MAX
+    # "json_schema", "json_object" or "text"; see response_format_param().
+    # request_completion switches it to "text" if the endpoint rejects it.
+    response_format: str = RESPONSE_FORMAT
 
     def backoff(self, retry: int) -> float:
         """Seconds to wait before retry number ``retry`` (1, 2, ...)."""
@@ -271,6 +285,60 @@ def is_retryable(exc: BaseException) -> bool:
     return False
 
 
+def action_json_schema() -> Dict[str, Any]:
+    """
+    The JSON schema of the reply the LLM must give, derived from ProjectAction.
+
+    It is ProjectAction's own schema without the OpenEnv "metadata" field,
+    with Assignment inlined and in the form OpenAI's strict structured
+    outputs require: every object closed (additionalProperties false), every
+    property required, no defaults. Generated from the model, so it follows
+    any change to the action.
+    """
+    schema = ProjectAction.model_json_schema()
+    defs = schema.pop("$defs", {})
+
+    def clean(node: Any) -> Any:
+        if isinstance(node, list):
+            return [clean(v) for v in node]
+        if not isinstance(node, dict):
+            return node
+        if "$ref" in node:
+            return clean(defs[node["$ref"].rsplit("/", 1)[-1]])
+        out = {k: clean(v) for k, v in node.items() if k not in ("default", "title", "properties")}
+        if "properties" in node:
+            props = {name: clean(v) for name, v in node["properties"].items() if name != "metadata"}
+            out["properties"] = props
+            out["additionalProperties"] = False
+            out["required"] = list(props)
+        return out
+
+    result: Dict[str, Any] = clean(schema)
+    return result
+
+
+def response_format_param(kind: str) -> Optional[Dict[str, Any]]:
+    """The request's response_format for --response-format ``kind`` (None for "text")."""
+    if kind == "json_schema":
+        return {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "project_action",
+                "strict": True,
+                "schema": action_json_schema(),
+            },
+        }
+    if kind == "json_object":
+        return {"type": "json_object"}
+    if kind == "text":
+        return None
+    raise ValueError(f"unknown response format {kind!r} (known: {', '.join(RESPONSE_FORMATS)})")
+
+
+# Statuses with which endpoints reject a response_format they don't support
+UNSUPPORTED_FORMAT_STATUSES = {400, 422}
+
+
 def request_completion(
     client: OpenAI,
     messages: List[ChatCompletionMessageParam],
@@ -284,9 +352,19 @@ def request_completion(
     Each attempt has config.timeout seconds. A retryable error (is_retryable)
     is retried up to config.max_retries times, waiting config.backoff(n)
     before retry n; the last error, or any other error, is raised.
+
+    The request asks for config.response_format (structured output). If the
+    endpoint rejects the request with a 400 or 422 while a response_format
+    was sent, the format is assumed unsupported: config.response_format is
+    switched to "text" for this and every later request (reported once on
+    stderr as a [WARN] line), and the reply is parsed from plain text.
     """
     attempt = 0
     while True:
+        kwargs: Dict[str, Any] = {}
+        response_format = response_format_param(config.response_format)
+        if response_format is not None:
+            kwargs["response_format"] = response_format
         try:
             completion = client.chat.completions.create(
                 model=config.model,
@@ -295,9 +373,23 @@ def request_completion(
                 max_tokens=config.max_tokens,
                 stream=False,
                 timeout=config.timeout,
+                **kwargs,
             )
             return (completion.choices[0].message.content or "").strip()
         except Exception as exc:
+            if (
+                response_format is not None
+                and isinstance(exc, openai.APIStatusError)
+                and exc.status_code in UNSUPPORTED_FORMAT_STATUSES
+            ):
+                print(
+                    f"[WARN] the endpoint rejected response_format={config.response_format} "
+                    f"({exc.status_code}: {exc}); asking for plain-text JSON from now on",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                config.response_format = "text"
+                continue
             if attempt >= config.max_retries or not is_retryable(exc):
                 raise
             attempt += 1
@@ -418,34 +510,36 @@ def build_user_prompt(
 
 
 def parse_action_response(response: str) -> Optional[ProjectAction]:
-    """Parse LLM response into a ProjectAction."""
-    try:
-        # Clean up response - find JSON object
-        response = response.strip()
+    """
+    The ProjectAction in an LLM reply, or None if there is no valid one.
 
-        # Try to find JSON in the response
+    The reply should be exactly the JSON object of action_json_schema(), as
+    structured output gives it. Plain-text replies (--response-format text,
+    or an endpoint without structured output) may wrap it in prose or a code
+    fence, so if the whole reply isn't JSON the text from the first "{" to
+    the last "}" is tried instead. The object is validated by ProjectAction
+    itself: unknown keys, a missing employee_id or task_id, wrong types or
+    an unknown contingency_action make the reply invalid (a parse error);
+    reprioritized_tasks and contingency_action may be left out.
+    """
+    response = response.strip()
+    try:
+        data = json.loads(response)
+    except ValueError:
         start_idx = response.find("{")
         end_idx = response.rfind("}")
-
-        if start_idx == -1 or end_idx == -1:
+        if start_idx == -1 or end_idx <= start_idx:
             return None
-
-        json_str = response[start_idx : end_idx + 1]
-        data = json.loads(json_str)
-
-        assignments = [
-            Assignment(employee_id=a["employee_id"], task_id=a["task_id"])
-            for a in data.get("assignments", [])
-        ]
-
-        return ProjectAction(
-            assignments=assignments,
-            reprioritized_tasks=data.get("reprioritized_tasks", []),
-            contingency_action=data.get("contingency_action", "none"),
-        )
-    # ValueError covers json.JSONDecodeError and pydantic's ValidationError
-    # (e.g. an unknown contingency_action).
-    except (ValueError, KeyError, TypeError, AttributeError):
+        try:
+            data = json.loads(response[start_idx : end_idx + 1])
+        except ValueError:
+            return None
+    if not isinstance(data, dict) or "metadata" in data:
+        return None
+    try:
+        return ProjectAction.model_validate(data)
+    # pydantic's ValidationError is a ValueError
+    except ValueError:
         return None
 
 
@@ -746,6 +840,12 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         help=f"Retries of a transient LLM error, with exponential backoff (default: {MAX_RETRIES})",
     )
     parser.add_argument(
+        "--response-format",
+        choices=RESPONSE_FORMATS,
+        default=RESPONSE_FORMAT,
+        help=f"How replies are constrained to the action schema (default: {RESPONSE_FORMAT})",
+    )
+    parser.add_argument(
         "--tasks", nargs="+", default=TASKS, help=f"Scenarios to run (default: {' '.join(TASKS)})"
     )
     parser.add_argument(
@@ -790,6 +890,7 @@ async def main(argv: Optional[List[str]] = None) -> int:
         max_tokens=args.max_tokens,
         timeout=args.timeout,
         max_retries=args.retries,
+        response_format=args.response_format,
     )
     # Retries are done by request_completion (counted and reported), so the
     # SDK's own retries are switched off.
