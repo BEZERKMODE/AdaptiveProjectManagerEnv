@@ -14,12 +14,19 @@ Command-line options:
     --no-fallback  Fail the episode when the LLM call fails or its reply can't
                    be parsed, instead of playing that day with the heuristic
                    policy.
+    --keep-going   When an episode fails, score it 0 and go on with the next
+                   task, exiting with status 0. Without it the script stops at
+                   the first failed episode and exits with status 1.
 
 STDOUT FORMAT:
     [START] task=<task_name>
     [STEP] day=<n> action={...} reward=<0.00>
     [STATS] task=<task_name> steps=<n> llm_actions=<n> fallbacks=<n> api_errors=<n> parse_errors=<n>
     [END] task=<task_name> score=<score>
+    [SUMMARY] average_score=<score> errors=<n>
+
+A failed episode prints [ERROR] task=<task_name> <exception> before its
+[STATS] and [END] lines (score 0).
 
 A fallback is a day the heuristic policy played because the LLM call raised
 (api_errors) or its reply was not a valid action (parse_errors). A score with
@@ -155,6 +162,16 @@ def log_stats(task: str, stats: EpisodeStats) -> None:
 
 class LLMActionError(RuntimeError):
     """The LLM gave no usable action and falling back to the heuristic is disabled."""
+
+
+@dataclass
+class EpisodeResult:
+    """The outcome of one episode; error is set (and score 0) when it failed."""
+
+    task_id: str
+    score: float
+    stats: EpisodeStats
+    error: Optional[str] = None
 
 
 class UngradableEpisodeError(RuntimeError):
@@ -492,11 +509,12 @@ async def run_task(
     task_id: str,
     allow_fallback: bool = True,
     max_steps: int = MAX_STEPS,
-) -> float:
+) -> EpisodeResult:
     """
-    Run a single task and return the final score.
+    Run a single task and return its result.
 
-    An episode still running after max_steps is scored by the scenario's
+    Errors are caught, printed as an [ERROR] line and returned in
+    EpisodeResult.error with a score of 0. An episode still running after max_steps is scored by the scenario's
     grader on its last state (see grade_unfinished_episode).
     """
 
@@ -504,6 +522,7 @@ async def run_task(
 
     final_score = 0.0
     stats = EpisodeStats()
+    error: Optional[str] = None
 
     try:
         result = await env.reset(task_id=task_id)
@@ -559,7 +578,8 @@ async def run_task(
             )
 
     except Exception as e:
-        print(f"[ERROR] {e}", flush=True)
+        error = f"{type(e).__name__}: {e}"
+        print(f"[ERROR] task={task_id} {error}", flush=True)
         final_score = 0.0
 
     # Generate CEO Post-Mortem Email
@@ -590,7 +610,44 @@ async def run_task(
 
     log_stats(task=task_id, stats=stats)
     log_end(task=task_id, score=final_score)
-    return final_score
+    return EpisodeResult(task_id=task_id, score=final_score, stats=stats, error=error)
+
+
+async def run_tasks(
+    client: OpenAI,
+    env,
+    tasks: List[str],
+    allow_fallback: bool = True,
+    keep_going: bool = False,
+    max_steps: int = MAX_STEPS,
+) -> int:
+    """
+    Run each task in turn, print a [SUMMARY] line and return the exit status.
+
+    A failed episode stops the run with status 1, unless keep_going: then it
+    counts as a score of 0 and the run goes on (status 0).
+    """
+    results: List[EpisodeResult] = []
+    for task_id in tasks:
+        result = await run_task(
+            client, env, task_id, allow_fallback=allow_fallback, max_steps=max_steps
+        )
+        results.append(result)
+        if result.error is not None and not keep_going:
+            break
+
+    errors = sum(1 for r in results if r.error is not None)
+    avg_score = sum(r.score for r in results) / len(results) if results else 0.0
+    print(f"[SUMMARY] average_score={avg_score:.2f} errors={errors}", flush=True)
+    if errors and not keep_going:
+        failed = next(r for r in results if r.error is not None)
+        print(
+            f"error: task {failed.task_id} failed ({failed.error}); "
+            "pass --keep-going to score failed episodes 0 and continue",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
@@ -602,34 +659,36 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         action="store_true",
         help="Fail the episode instead of playing the heuristic when the LLM gives no usable action",
     )
+    parser.add_argument(
+        "--keep-going",
+        action="store_true",
+        help="Score a failed episode 0 and continue with the next task (exit status 0)",
+    )
     return parser.parse_args(argv)
 
 
-async def main(argv: Optional[List[str]] = None) -> None:
-    """Main inference loop over all tasks."""
+async def main(argv: Optional[List[str]] = None) -> int:
+    """Main inference loop over all tasks; returns the exit status."""
 
     args = parse_args(argv)
     client = OpenAI(base_url=API_BASE_URL, api_key=API_KEY)
 
     env = await AdaptiveProjectManagerClient.from_docker_image(IMAGE_NAME)
 
-    scores = {}
-
     try:
-        for task_id in TASKS:
-            score = await run_task(client, env, task_id, allow_fallback=not args.no_fallback)
-            scores[task_id] = score
-
+        return await run_tasks(
+            client,
+            env,
+            TASKS,
+            allow_fallback=not args.no_fallback,
+            keep_going=args.keep_going,
+        )
     finally:
         try:
             await env.close()
         except Exception:
             pass
 
-    # Summary
-    avg_score = sum(scores.values()) / len(scores) if scores else 0.0
-    print(f"[SUMMARY] average_score={avg_score:.2f}", flush=True)
-
 
 if __name__ == "__main__":
-    asyncio.run(main(sys.argv[1:]))
+    sys.exit(asyncio.run(main(sys.argv[1:])))
