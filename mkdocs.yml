@@ -33,6 +33,8 @@ nav:
       - Problem: Problem.md
       - Architecture: Architecture.md
       - Tasks: Tasks.md
+  - Tutorial:
+      - Write your first policy: first_policy.md
   - Design:
       - State and actions: State_Actions.md
       - Reward design: Reward_Design.md
