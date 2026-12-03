@@ -13,6 +13,7 @@ from typing import Callable, List, Optional, Union
 import pytest
 
 import inference
+from apm_env.graders import grade_hard
 from apm_env.models import ProjectAction, ProjectObservation
 from apm_env.server.environment import AdaptiveProjectManagerEnv
 from inference import EpisodeStats, LLMActionError, get_model_action, run_task
@@ -55,6 +56,15 @@ class InProcessEnv:
 
     async def step(self, action: ProjectAction) -> SimpleNamespace:
         return self._result(self.env.step(action))
+
+    def get_project_state(self):
+        return self.env.get_project_state()
+
+
+class RemoteLikeEnv(InProcessEnv):
+    """Like the Docker/HTTP client: no access to the full project state."""
+
+    get_project_state = None  # type: ignore[assignment]
 
 
 def _model_action(client, obs: ProjectObservation, stats: Optional[EpisodeStats], **kwargs):
@@ -171,3 +181,39 @@ def test_local_verify_accepts_a_log_with_stats_lines(capsys):
     )
     assert local_verify.test_output_parsing(log, "test")
     assert "1 step(s) were played by the heuristic fallback" in capsys.readouterr().out
+
+
+def _final_score(output: str) -> float:
+    match = re.search(r"^\[END\] task=\S+ score=([\d.]+)$", output, re.M)
+    assert match, output
+    return float(match.group(1))
+
+
+def test_an_episode_cut_short_is_scored_by_the_real_grader(capsys):
+    env = InProcessEnv()
+    score = asyncio.run(run_task(StubClient(lambda n: VALID_REPLY), env, "hard", max_steps=3))
+    out = capsys.readouterr().out
+
+    state = env.get_project_state()
+    assert state.day == 3 and not env.env._done
+    assert score == grade_hard(state)
+    assert _final_score(out) == round(score, 2)
+    assert "[WARN] task=hard stopped after 3 steps without finishing" in out
+    assert "[ERROR]" not in out
+
+
+def test_an_episode_that_finishes_is_scored_by_the_environment(capsys):
+    env = InProcessEnv()
+    score = asyncio.run(run_task(StubClient(lambda n: VALID_REPLY), env, "easy"))
+    assert env.env._done
+    assert score == env.env._create_observation().final_score
+    assert "[WARN]" not in capsys.readouterr().out
+
+
+def test_an_episode_cut_short_without_access_to_the_state_is_an_error(capsys):
+    score = asyncio.run(
+        run_task(StubClient(lambda n: VALID_REPLY), RemoteLikeEnv(), "easy", max_steps=2)
+    )
+    out = capsys.readouterr().out
+    assert score == 0.0
+    assert "[ERROR]" in out and "step limit" in out
