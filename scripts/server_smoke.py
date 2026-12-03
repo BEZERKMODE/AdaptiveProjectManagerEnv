@@ -71,7 +71,7 @@ def wait_for_health(base_url: str, timeout: float) -> None:
     check(True, "GET /health")
 
 
-def check_http(base_url: str) -> None:
+def check_http(base_url: str, expect_version: Optional[str]) -> None:
     status, body = request(base_url, "GET", "/tasks")
     task_ids = [t["task_id"] for t in json.loads(body)["tasks"]] if status == 200 else []
     check({"easy", "medium", "hard"} <= set(task_ids), f"GET /tasks lists {task_ids}")
@@ -82,6 +82,8 @@ def check_http(base_url: str) -> None:
         info.get("scoring_version") == SCORING_VERSION and bool(info.get("version")),
         f"GET /version: {info}",
     )
+    if expect_version is not None:
+        check(info.get("version") == expect_version, f"package version is {expect_version}")
 
     status, body = request(base_url, "GET", "/dashboard")
     check(status == 200 and "<html" in body.lower(), "GET /dashboard serves the page")
@@ -132,11 +134,14 @@ def main() -> None:
     parser.add_argument(
         "--wait", type=float, default=120.0, help="seconds to wait for /health (default: 120)"
     )
+    parser.add_argument(
+        "--expect-version", help="fail unless GET /version reports this package version"
+    )
     args = parser.parse_args()
     base_url = args.base_url.rstrip("/")
 
     wait_for_health(base_url, args.wait)
-    check_http(base_url)
+    check_http(base_url, args.expect_version)
     asyncio.run(check_websocket_episode(base_url))
     print("[SUCCESS] server smoke test passed")
 

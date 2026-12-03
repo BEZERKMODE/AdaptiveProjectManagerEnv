@@ -26,6 +26,13 @@ RUN apt-get update && \
 ARG BUILD_MODE=in-repo
 ARG ENV_NAME=adaptive-project-manager
 
+# Package version (reported by GET /version). setuptools-scm reads it from the
+# git tag, but the build context has no .git, so it is passed in: the Hugging
+# Face deploy sets the Space variable APM_VERSION (Spaces hand variables to the
+# build as build arguments); without it the image reports 0.0.0+unknown.
+ARG APM_VERSION=0.0.0+unknown
+ENV SETUPTOOLS_SCM_PRETEND_VERSION_FOR_OPENENV_ADAPTIVE_PROJECT_MANAGER=${APM_VERSION}
+
 # Build the venv on the base image's Python: the runtime stage has only that
 # one, so a Python uv downloaded here would be missing there. Fail instead.
 ENV UV_PYTHON_DOWNLOADS=never

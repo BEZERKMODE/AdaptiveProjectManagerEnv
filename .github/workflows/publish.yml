@@ -1,0 +1,83 @@
+name: publish
+
+# Publishes the package to PyPI when a release tag (vX.Y.Z) is pushed.
+# setuptools-scm takes the version from that tag. Uses PyPI trusted publishing
+# (OIDC), so there is no API token; the maintainer setup is in README
+# "Releasing".
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+# Never cancel a publish half-way.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build and check the distributions
+    runs-on: ubuntu-latest
+    steps:
+      # Full history and tags: setuptools-scm needs the tag to find the version.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.1
+        with:
+          python-version: "3.12"
+
+      - name: Build
+        run: uv build
+
+      # vX.Y.Z must build exactly X.Y.Z: not a dev version (tag on the wrong
+      # commit, dirty tree) and not a tag that isn't a version at all.
+      - name: Check the version matches the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          expected="${TAG#v}"
+          wheel="$(basename dist/*.whl)"
+          built="$(echo "$wheel" | cut -d- -f2)"
+          echo "tag=$TAG built=$built"
+          test "$built" = "$expected"
+          test -f "dist/openenv_adaptive_project_manager-$expected.tar.gz"
+
+      - name: Smoke-test the wheel in a clean virtual environment
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/wheel-venv"
+          uv pip install --python "$RUNNER_TEMP/wheel-venv/bin/python" dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/wheel-venv/bin/python" -I "$GITHUB_WORKSPACE/scripts/wheel_smoke.py"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  pypi:
+    name: publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    # The PyPI trusted publisher is bound to this workflow file and this
+    # environment; protect the environment (required reviewers, tag rules) in
+    # the repository settings.
+    environment:
+      name: pypi
+      url: https://pypi.org/project/openenv-adaptive-project-manager/
+    permissions:
+      id-token: write  # OIDC token for trusted publishing; nothing else
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@release/v1

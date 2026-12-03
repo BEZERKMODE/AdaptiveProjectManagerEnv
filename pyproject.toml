@@ -1,10 +1,11 @@
 [build-system]
-requires = ["setuptools>=45", "wheel"]
+# setuptools-scm takes the version from the git tag (see [tool.setuptools_scm]).
+requires = ["setuptools>=64", "setuptools-scm>=8", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "openenv-adaptive-project-manager"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Adaptive Project Manager environment for OpenEnv - simulates software project management under uncertainty"
 requires-python = ">=3.10,<3.15"
 dependencies = [
@@ -62,6 +63,24 @@ include = ["apm_env*"]
 "apm_env.tasks" = ["scenarios/*.yaml"]
 # Static dashboard served at /dashboard
 "apm_env.server" = ["static/*.html"]
+
+# The version comes from git: a tag vX.Y.Z builds X.Y.Z; any other commit
+# builds a dev version such as 0.2.1.dev3+g1a2b3c4 (0.1.devN+g... before the
+# first tag). Releases are made by pushing the tag (README "Releasing").
+# Building without git metadata needs the version spelled out in
+# SETUPTOOLS_SCM_PRETEND_VERSION_FOR_OPENENV_ADAPTIVE_PROJECT_MANAGER; the
+# Dockerfile (whose build context has no .git) sets it from the APM_VERSION
+# build argument.
+[tool.setuptools_scm]
+
+[tool.uv]
+# Rebuild the project (and so its version) on `uv sync` when the commit, the
+# tags or the pretend version change, not only when pyproject.toml does.
+cache-keys = [
+    { file = "pyproject.toml" },
+    { git = { commit = true, tags = true } },
+    { env = "SETUPTOOLS_SCM_PRETEND_VERSION_FOR_OPENENV_ADAPTIVE_PROJECT_MANAGER" },
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
