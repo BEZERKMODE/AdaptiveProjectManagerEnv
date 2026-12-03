@@ -19,6 +19,9 @@ def _no_contingency(env: "ContingencyMixin") -> None:
 
 def _request_overtime(env: "ContingencyMixin") -> None:
     """Work overtime today: more productivity, but more burnout and cost."""
+    if env._is_weekend():
+        env._messages.append("No work on a weekend - overtime request refused")
+        return
     # Overtime increases productivity (see _refresh_productivity_modifiers)
     # but also burnout and cost
     env._project.overtime_active = True

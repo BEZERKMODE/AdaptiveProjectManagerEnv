@@ -51,7 +51,7 @@ class Observation(BaseModel):
 
 | Field | Meaning |
 | --- | --- |
-| `day` | Last working day completed (0 right after `reset()`; the first step works day 1) |
+| `day` | Last working day completed (0 right after `reset()`; the first step works day 1). With the optional `weekends` calendar some days are weekend days, not worked but counted |
 | `days_remaining` | Working days left before the deadline (`total_days - day`) |
 | `budget_remaining` | Remaining available budget |
 | `project_completion` | Fraction of total effort completed |

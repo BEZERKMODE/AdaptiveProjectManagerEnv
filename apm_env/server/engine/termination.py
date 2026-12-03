@@ -10,7 +10,7 @@ class TerminationMixin(EngineState):
 
     if TYPE_CHECKING:
         # Defined by BudgetMixin and StakeholdersMixin.
-        def _daily_running_cost(self, overtime: bool) -> float: ...
+        def _daily_running_cost(self, overtime: bool, day: Optional[int] = None) -> float: ...
 
         def _update_stakeholder_satisfaction(self, day: Optional[int] = None) -> None: ...
 
@@ -126,7 +126,7 @@ class TerminationMixin(EngineState):
         satisfaction_before = ps.stakeholder_satisfaction
         cost = 0.0
         for offset in range(1, days + 1):
-            day_cost = self._daily_running_cost(overtime=False)
+            day_cost = self._daily_running_cost(overtime=False, day=ps.day + offset)
             ps.budget_spent += day_cost
             cost += day_cost
             self._update_stakeholder_satisfaction(day=ps.day + offset)

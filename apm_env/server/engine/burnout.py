@@ -51,12 +51,20 @@ class BurnoutMixin(EngineState):
             self._messages.append("Rest rejected: " + "; ".join(rejections))
 
     def _update_burnout(self) -> None:
-        """Update burnout levels for all employees."""
+        """
+        Update burnout levels for all employees.
+
+        A day off (ProjectAction.rest) and a weekend day (weekends option)
+        recover REST_RECOVERY_RATE for everyone at work; time away recovers
+        BURNOUT_RECOVERY_RATE; otherwise work adds burnout and idleness
+        recovers BURNOUT_RECOVERY_RATE.
+        """
         ps = self._project
+        weekend = self._is_weekend()
 
         for emp in ps.employees:
-            if emp.id in self._resting:
-                # A day off given by the agent: the stronger rest rate
+            if emp.id in self._resting or (weekend and emp.available):
+                # A day off given by the agent, or a weekend: the rest rate
                 emp.burnout = max(0.0, emp.burnout - self.REST_RECOVERY_RATE)
                 continue
 

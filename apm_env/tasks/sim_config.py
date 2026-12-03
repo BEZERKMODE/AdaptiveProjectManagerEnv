@@ -17,7 +17,7 @@ schema: tasks/validation.py checks it, and tasks/ must not import server/
 (server imports tasks).
 """
 
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -277,12 +277,39 @@ class SimConfig(BaseModel):
         ),
     )
 
+    weekends: bool = Field(
+        False,
+        description=(
+            "A 7-day calendar: the weekend_days of each week are not worked (no progress, "
+            "the team recovers, reduced running costs) but still count toward total_days"
+        ),
+    )
+    weekend_days: List[int] = Field(
+        default_factory=lambda: [6, 7],
+        description=(
+            "Days of the week (1-7; project day 1 is day 1 of the first week) that are not "
+            "worked (weekends)"
+        ),
+    )
+    weekend_cost_share: float = Field(
+        0.0,
+        ge=0,
+        le=1,
+        description="Share of a working day's running costs charged on a weekend day (weekends)",
+    )
+
     @model_validator(mode="after")
     def _check_ranges(self) -> "SimConfig":
         if self.effort_uncertainty_min > self.effort_uncertainty_max:
             raise ValueError("effort_uncertainty_min must not exceed effort_uncertainty_max")
         if self.tech_debt_min_delay > self.tech_debt_max_delay:
             raise ValueError("tech_debt_min_delay must not exceed tech_debt_max_delay")
+        if any(not 1 <= d <= 7 for d in self.weekend_days):
+            raise ValueError("weekend_days must be days of the week from 1 to 7")
+        if len(set(self.weekend_days)) != len(self.weekend_days):
+            raise ValueError("weekend_days must not repeat a day")
+        if len(self.weekend_days) >= 7:
+            raise ValueError("weekend_days must leave at least one working day a week")
         return self
 
     @staticmethod

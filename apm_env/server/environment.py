@@ -194,6 +194,9 @@ class AdaptiveProjectManagerEnv(
     QUALITY_BUG_RATE = _DEFAULTS.quality_bug_rate
     PARTIAL_OBSERVABILITY = _DEFAULTS.partial_observability
     OBSERVATION_NOISE = _DEFAULTS.observation_noise
+    WEEKENDS = _DEFAULTS.weekends
+    WEEKEND_DAYS = _DEFAULTS.weekend_days
+    WEEKEND_COST_SHARE = _DEFAULTS.weekend_cost_share
 
     # --- Other constants (not tunable per scenario) ---
     # Default contractor skills; a scenario can override them with "contractor_skills"
@@ -455,8 +458,15 @@ class AdaptiveProjectManagerEnv(
         # 0.75 Let timed productivity penalties from earlier events wear off
         self._expire_productivity_penalties()
 
-        # 1. Process scheduled events for this day
+        # 1. Process scheduled events for this day (weekends too)
         self._process_scheduled_events()
+
+        # 1.25 A weekend day (weekends option) is not worked
+        weekend = self._is_weekend()
+        if weekend:
+            self._messages.append(
+                f"Weekend (day {self._project_state.day}): no work today; the team rests"
+            )
 
         # 1.5 Days off: rested employees don't work today
         self._process_rest(action.rest)
@@ -483,8 +493,13 @@ class AdaptiveProjectManagerEnv(
         # 4. Process assignments
         accepted_assignments = self._process_assignments(action.assignments)
 
-        # 5. Progress work on tasks
-        newly_completed, newly_unblocked = self._progress_work()
+        # 5. Progress work on tasks (none on a weekend; tasks added by today's
+        # events still get their blocked status)
+        newly_completed: List[str]
+        if weekend:
+            newly_completed, newly_unblocked = [], self._sync_blocked_statuses()
+        else:
+            newly_completed, newly_unblocked = self._progress_work()
 
         # 6. Update burnout and workload
         self._update_burnout()
