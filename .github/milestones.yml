@@ -1,0 +1,15 @@
+# Milestones matching the roadmap phases. GitHub has no bulk-apply action for
+# milestones, so this file is the reference list: create each one under
+# Issues > Milestones (or with `gh api repos/OWNER/REPO/milestones -f title=...`)
+# and assign pull requests to the phase they belong to.
+- title: "Phase 0: Foundation and repo hygiene"
+- title: "Phase 1: Simulator correctness"
+- title: "Phase 2: Reward and grader integrity"
+- title: "Phase 3: Architecture and code quality"
+- title: "Phase 4: Packaging, server, Docker, release"
+- title: "Phase 5: Inference and baselines"
+- title: "Phase 6: New simulation mechanics"
+- title: "Phase 7: Scenarios and procedural generation"
+- title: "Phase 8: RL tooling"
+- title: "Phase 9: UI and dashboard"
+- title: "Phase 10: Docs and community"

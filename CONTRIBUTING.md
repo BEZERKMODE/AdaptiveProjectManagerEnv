@@ -107,3 +107,21 @@ If unsure, run `scripts/regen_golden.py`: any difference means scores moved.
 Use the issue templates for bugs, features and scenario proposals. For
 security problems follow [SECURITY.md](SECURITY.md) instead of opening a
 public issue.
+
+## Maintainers
+
+One-time and occasional repository settings that files in the repository cannot
+switch on by themselves:
+
+- **Labels.** `.github/labels.yml` defines the labels (kinds, `scoring-change`,
+  `area:*` and `phase:*`). To apply them, run the "sync labels" workflow from the
+  Actions tab (manual dispatch); it creates or updates labels and deletes none.
+- **Milestones.** `.github/milestones.yml` lists one milestone per roadmap phase;
+  create them under Issues > Milestones.
+- **Documentation site.** Settings > Pages > Source: "GitHub Actions"; the `docs`
+  workflow then deploys on every push to `main`.
+- **Security reports.** Enable private vulnerability reporting under Settings >
+  Code security (SECURITY.md relies on it).
+- **Code owners.** `.github/CODEOWNERS` requests a review from `@VirusHacks`
+  on every pull request; require code-owner review in the branch protection rules
+  if you want it enforced.

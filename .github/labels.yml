@@ -1,0 +1,104 @@
+# Label definitions for the repository, in the format of the label-sync
+# action used by .github/workflows/labels.yml (run manually). Applying them
+# creates missing labels and updates colours and descriptions; see
+# CONTRIBUTING.md, "Maintainers".
+#
+# `scoring-change` marks a pull request that changes rewards or final scores
+# (it must bump SCORING_VERSION, see CONTRIBUTING.md).
+
+# Kind
+- name: bug
+  color: d73a4a
+  description: Something behaves wrongly or crashes
+- name: enhancement
+  color: a2eeef
+  description: New feature or improvement
+- name: scenario
+  color: 0e8a16
+  description: A new or changed project scenario
+- name: documentation
+  color: 0075ca
+  description: Documentation only
+- name: question
+  color: d876e3
+  description: A question about using the environment
+- name: dependencies
+  color: 0366d6
+  description: Dependency updates (Dependabot)
+- name: ci
+  color: 5319e7
+  description: Workflows and automation
+
+# Scoring
+- name: scoring-change
+  color: b60205
+  description: Changes rewards or final scores; bumps SCORING_VERSION
+
+# Area
+- name: area:simulation
+  color: 1d76db
+  description: Engine, mechanics and scenarios
+- name: area:grading
+  color: 1d76db
+  description: Step reward, graders and scoring version
+- name: area:server
+  color: 1d76db
+  description: FastAPI server, Docker and the Space
+- name: area:inference
+  color: 1d76db
+  description: inference.py, benchmarks and the leaderboard
+- name: area:rl
+  color: 1d76db
+  description: Gymnasium wrapper, policies and training examples
+- name: area:ui
+  color: 1d76db
+  description: Mission Control dashboard
+- name: area:docs
+  color: 1d76db
+  description: README, the docs site and tutorials
+
+# Roadmap phase
+- name: "phase:0-foundation"
+  color: c5def5
+  description: Foundation and repo hygiene
+- name: "phase:1-correctness"
+  color: c5def5
+  description: Simulator correctness
+- name: "phase:2-scoring"
+  color: c5def5
+  description: Reward and grader integrity
+- name: "phase:3-architecture"
+  color: c5def5
+  description: Architecture and code quality
+- name: "phase:4-packaging"
+  color: c5def5
+  description: Packaging, server, Docker, release
+- name: "phase:5-inference"
+  color: c5def5
+  description: Inference and baselines
+- name: "phase:6-mechanics"
+  color: c5def5
+  description: New simulation mechanics
+- name: "phase:7-scenarios"
+  color: c5def5
+  description: Scenarios and procedural generation
+- name: "phase:8-rl"
+  color: c5def5
+  description: RL tooling
+- name: "phase:9-ui"
+  color: c5def5
+  description: UI and dashboard
+- name: "phase:10-docs"
+  color: c5def5
+  description: Docs and community
+
+# Triage
+- name: good first issue
+  color: 7057ff
+  description: Good for newcomers
+- name: help wanted
+  color: 008672
+  description: Extra attention is needed
+- name: wontfix
+  color: ffffff
+  description: Will not be worked on
