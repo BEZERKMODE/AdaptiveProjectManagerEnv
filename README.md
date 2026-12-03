@@ -229,6 +229,7 @@ sim_config:
 | Option | Default | Behaviour when on |
 |--------|---------|-------------------|
 | `stochastic_risks` | `false` | Each risk happens on its `trigger_day` with its `probability`, drawn from its own random stream seeded from the scenario's seed (so a scenario's outcomes are the same every episode, whatever the agent does). A risk that happens is marked `triggered`; one that doesn't is reported in the message ("did not materialize") and the scheduled events linked to it are skipped. Events linked to no risk always happen. |
+| `risk_mitigation` | `false` | The action's `mitigate_risks` lists risk ids to mitigate that day. A risk can be mitigated once, before its `trigger_day` (that day's events happen before the agent acts), if a scheduled event is linked to it and the budget covers `risk_mitigation_cost` (default $5,000). It is then marked `mitigated`, and its linked events keep `risk_mitigation_impact` (default 0.5) of their impact: an absence lasts that share of its days, rounded down (0 days: no absence); an effort increase and an added task's effort are scaled; a burnout check's slowdown (1 − `productivity_penalty`) is scaled; an impact of 0 prevents the events. Mitigation earns no reward and doesn't change whether a stochastic risk happens. With the option off, requests are refused at no cost (reported in the message). |
 
 **How events link to risks.** A scheduled event may name its risk with `risk_id` (the risk must exist, have a `trigger_day`, and the event can't be before it; one risk can have several events, including later follow-ups). An event without `risk_id` belongs to the one risk whose `trigger_day` is the event's day, if there is exactly one; otherwise it belongs to no risk. The shipped scenarios use the implicit link (one risk and one event per day). The rule is `apm_env/tasks/risks.py`.
 
@@ -305,6 +306,7 @@ class ProjectAction(BaseModel):
         "defer_low_priority_work",
         "request_emergency_funding",
     ]
+    mitigate_risks: List[str] = []  # Risks to mitigate (optional risk_mitigation mechanic)
 
 
 class Assignment(BaseModel):

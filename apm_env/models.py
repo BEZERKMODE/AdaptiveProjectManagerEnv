@@ -155,8 +155,11 @@ class RiskState(BaseModel):
     ``triggered`` turns True on ``trigger_day`` when a scheduled event fires
     that day. With the ``stochastic_risks`` sim_config option, the risk
     happens on ``trigger_day`` with ``probability`` (``triggered`` turns True
-    then), and its linked events are skipped if it doesn't. ``mitigated`` is
-    reserved: nothing sets or reads it yet (mitigation actions are plan #95).
+    then), and its linked events are skipped if it doesn't.
+
+    ``mitigated`` is set when the agent mitigates the risk
+    (ProjectAction.mitigate_risks, with the ``risk_mitigation`` option): its
+    linked events then happen with reduced impact, or not at all.
     """
 
     id: str = Field(..., description="Unique risk identifier")
@@ -177,8 +180,8 @@ class RiskState(BaseModel):
     mitigated: bool = Field(
         default=False,
         description=(
-            "Reserved, not used yet: whether the risk has been mitigated. Nothing sets "
-            "or reads it (mitigation actions are planned)"
+            "Whether the agent has mitigated the risk (risk_mitigation option): its "
+            "linked events happen with reduced impact, or not at all"
         ),
     )
 
@@ -264,6 +267,14 @@ class ProjectAction(Action):
         "defer_low_priority_work",
         "request_emergency_funding",
     ] = Field(default="none", description="Contingency action to take")
+    mitigate_risks: List[str] = Field(
+        default_factory=list,
+        description=(
+            "IDs of risks to mitigate today, each at a budget cost, before their trigger_day. "
+            "Only accepted when the scenario enables the risk_mitigation option; otherwise "
+            "every request is refused (reported in the message) at no cost"
+        ),
+    )
 
 
 # ============================================================================

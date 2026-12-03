@@ -492,6 +492,19 @@ Defense:
 
 ---
 
+### Risk 9: Farm Risk Mitigation
+
+With the optional `risk_mitigation` mechanic, an agent may send `mitigate_risks` every day hoping it pays.
+
+Defense:
+
+- mitigation has no reward component: a mitigation day's dense reward equals the same day without it, and its only effect is a smaller disruption later,
+- each risk can be mitigated once, before its trigger day, and only if a scheduled event is linked to it; repeats and late requests are refused at no cost,
+- each mitigation costs budget (`risk_mitigation_cost`), which the budget score counts,
+- with the mechanic off (every shipped scenario) every request is refused at no cost. The exploit suite (`tests/test_exploit_policies.py`) includes mitigation spam, alone and on top of the heuristic.
+
+---
+
 ## Known Gaps
 
 These are known weaknesses of the current shaping, documented rather than hidden:

@@ -169,6 +169,9 @@ class AdaptiveProjectManagerEnv(
 
     # Optional mechanics, off by default (see SimConfig)
     STOCHASTIC_RISKS = _DEFAULTS.stochastic_risks
+    RISK_MITIGATION = _DEFAULTS.risk_mitigation
+    RISK_MITIGATION_COST = _DEFAULTS.risk_mitigation_cost
+    RISK_MITIGATION_IMPACT = _DEFAULTS.risk_mitigation_impact
 
     # --- Other constants (not tunable per scenario) ---
     # Default contractor skills; a scenario can override them with "contractor_skills"
@@ -412,6 +415,9 @@ class AdaptiveProjectManagerEnv(
         self._project_state.overtime_active = False
         self._apply_contingency(action.contingency_action)
         self._refresh_productivity_modifiers()
+
+        # 2.5 Mitigate risks (only with the risk_mitigation option)
+        self._process_mitigations(action.mitigate_risks)
 
         # 3. Process task reprioritization
         self._process_reprioritization(action.reprioritized_tasks)

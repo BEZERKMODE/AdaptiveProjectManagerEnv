@@ -186,3 +186,47 @@ def test_in_process_runs_send_the_scenarios_own_prompt(monkeypatch):
         inference.run_task(client, inference.InProcessEnvClient(), "medium", max_steps=1)  # type: ignore[arg-type]
     )
     assert "RANDOM RISKS" in calls[0]["messages"][0]["content"]
+
+
+def test_risk_mitigation_is_described_and_offered_only_when_enabled():
+    class Mitigation(AdaptiveProjectManagerEnv):
+        RISK_MITIGATION = True
+        RISK_MITIGATION_COST = 2500.0
+
+    assert "mitigate_risks" not in PROMPT
+    assert "mitigate_risks" not in inference.action_json_schema()["properties"]
+
+    prompt = inference.build_system_prompt(Mitigation)
+    assert '11. RISK MITIGATION: "mitigate_risks" lists risk ids' in prompt
+    assert "each for $2,500 of budget" in prompt
+    assert "keeps 50% of its impact" in prompt
+    schema = inference.action_json_schema(Mitigation)
+    assert schema["required"][-1] == "mitigate_risks"
+    field = schema["properties"]["mitigate_risks"]
+    assert (field["type"], field["items"]) == ("array", {"type": "string"})
+
+    class Prevention(Mitigation):
+        RISK_MITIGATION_IMPACT = 0.0
+
+    assert "disruption is prevented" in inference.build_system_prompt(Prevention)
+
+
+def test_the_user_prompt_lists_risks_only_when_asked(medium_env):
+    obs = medium_env._create_observation()
+    kwargs = dict(
+        day=obs.day,
+        days_remaining=obs.days_remaining,
+        budget_remaining=obs.budget_remaining,
+        project_completion=obs.project_completion,
+        average_burnout=obs.average_burnout,
+        tasks=obs.tasks,
+        employees=obs.employees,
+        message=obs.message,
+    )
+    assert "RISKS:" not in inference.build_user_prompt(**kwargs)
+    prompt = inference.build_user_prompt(**kwargs, risks=obs.risks)
+    assert "RISKS:" in prompt
+    assert (
+        "  risk_1: Backend developer illness | day 6 | probability=1 | "
+        "impact: Backend employee unavailable for 2 days | pending"
+    ) in prompt
