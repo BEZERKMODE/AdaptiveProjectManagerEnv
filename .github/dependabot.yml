@@ -1,0 +1,34 @@
+version: 2
+
+# Weekly update pull requests, one grouped PR per ecosystem so the review
+# load stays small. The `uv` ecosystem updates pyproject.toml constraints and
+# uv.lock together. ruff and mypy are pinned on purpose (the pins must agree
+# with .pre-commit-config.yaml): bump them by hand, together.
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    groups:
+      python-dependencies:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "ruff"
+      - dependency-name: "mypy"
+    labels: ["dependencies"]
+    commit-message:
+      prefix: "build(deps)"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    groups:
+      github-actions:
+        patterns: ["*"]
+    labels: ["dependencies", "ci"]
+    commit-message:
+      prefix: "ci(deps)"
