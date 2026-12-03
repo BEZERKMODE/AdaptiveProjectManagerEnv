@@ -259,6 +259,24 @@ class SimConfig(BaseModel):
         ),
     )
 
+    partial_observability: bool = Field(
+        False,
+        description=(
+            "Observations show each task's effort as a noisy estimate (a fixed, seeded "
+            "factor per task, see observation_noise) and hide risks until they happen; "
+            "the simulation and the grader still use the true values"
+        ),
+    )
+    observation_noise: float = Field(
+        0.25,
+        ge=0,
+        lt=1,
+        description=(
+            "Under partial_observability, each task's observed effort is its true effort x a "
+            "factor drawn once per task from [1 - observation_noise, 1 + observation_noise]"
+        ),
+    )
+
     @model_validator(mode="after")
     def _check_ranges(self) -> "SimConfig":
         if self.effort_uncertainty_min > self.effort_uncertainty_max:

@@ -275,6 +275,15 @@ def optional_mechanics(
             "may conflict. A scope cut lowers only the stakeholders who care about the task "
             "(everyone if nobody does); emergency funding lowers everyone."
         )
+    if e.PARTIAL_OBSERVABILITY:
+        noise = e.OBSERVATION_NOISE
+        lines.append(
+            "PARTIAL OBSERVABILITY: effort figures are estimates. Each task's effort (original "
+            f"and remaining, and effort changes in messages) is shown x a fixed factor between "
+            f"{_num(1 - noise)} and {_num(1 + noise)} that you don't know, drawn once per task; "
+            "project completion uses the same estimates. Risks are only listed once they have "
+            "happened. The work, the reward and the score use the true values."
+        )
     if e.COMMUNICATION_OVERHEAD > 0:
         rate = e.COMMUNICATION_OVERHEAD
         examples = ", ".join(

@@ -148,9 +148,12 @@ class AssignmentsMixin(EngineState):
                 task.remaining_effort *= effort_multiplier
                 if abs(effort_multiplier - 1.0) > 0.1:
                     direction = "harder" if effort_multiplier > 1.0 else "easier"
+                    # In the observed (estimated) units under partial observability
+                    shown = self._observed_effort_factor(task.id)
                     self._messages.append(
                         f"Task '{task.name}' turns out to be {direction} than estimated "
-                        f"(effort: {task.original_effort:.1f} -> {task.remaining_effort:.1f})"
+                        f"(effort: {task.original_effort * shown:.1f} -> "
+                        f"{task.remaining_effort * shown:.1f})"
                     )
 
                 # Apply fixed cost upfront if any

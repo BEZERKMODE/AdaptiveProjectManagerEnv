@@ -53,13 +53,20 @@ def _task_effort_increase(env: "EventsMixin", event: Dict[str, Any]) -> None:
     task = env._tasks_by_id().get(event["task_id"])
     if task is not None and task.status != "done":
         task.remaining_effort += event["effort_increase"]
-        env._messages.append(
-            _message(
-                event,
-                f"Task '{task.name or task.id}' needs more effort than estimated "
-                f"(+{event['effort_increase']:g} effort)",
-            )
+        default = (
+            f"Task '{task.name or task.id}' needs more effort than estimated "
+            f"(+{event['effort_increase']:g} effort)"
         )
+        if env.PARTIAL_OBSERVABILITY:
+            # The increase in the task's observed units; the event's own
+            # message may state the true amount, so it isn't used
+            shown = event["effort_increase"] * env._observed_effort_factor(task.id)
+            default = (
+                f"Task '{task.name or task.id}' needs more effort than estimated "
+                f"(about +{shown:.1f} effort)"
+            )
+            event = {**event, "message": None}
+        env._messages.append(_message(event, default))
 
 
 def _add_task(env: "EventsMixin", event: Dict[str, Any]) -> None:
@@ -252,6 +259,8 @@ class EventsMixin(EngineState):
         rejections: List[str] = []
         for risk_id in risk_ids:
             risk = risks_by_id.get(risk_id)
+            if self.PARTIAL_OBSERVABILITY and risk is not None and not risk.triggered:
+                risk = None  # Hidden: indistinguishable from an unknown id
             reason = None
             if risk is None:
                 reason = "unknown risk"
@@ -299,7 +308,8 @@ class EventsMixin(EngineState):
             self._risk_outcomes[risk.id] = happened
             if happened:
                 risk.triggered = True
-            else:
+            elif not self.PARTIAL_OBSERVABILITY:
+                # Under partial observability a risk stays hidden unless it happens
                 self._messages.append(f"Risk '{risk.name or risk.id}' did not materialize")
 
     def _return_employees(self) -> None:

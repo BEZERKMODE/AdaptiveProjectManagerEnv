@@ -192,6 +192,8 @@ class AdaptiveProjectManagerEnv(
     QUALITY_BURNOUT_FACTOR = _DEFAULTS.quality_burnout_factor
     QUALITY_PAIR_BONUS = _DEFAULTS.quality_pair_bonus
     QUALITY_BUG_RATE = _DEFAULTS.quality_bug_rate
+    PARTIAL_OBSERVABILITY = _DEFAULTS.partial_observability
+    OBSERVATION_NOISE = _DEFAULTS.observation_noise
 
     # --- Other constants (not tunable per scenario) ---
     # Default contractor skills; a scenario can override them with "contractor_skills"
@@ -235,6 +237,8 @@ class AdaptiveProjectManagerEnv(
         self._work_done: Dict[str, float] = {}
         # Task id -> [quality x work, work] so far (quality_tracking option)
         self._quality_work: Dict[str, List[float]] = {}
+        # Task id -> factor its observed effort is shown at (partial_observability)
+        self._effort_noise: Dict[str, float] = {}
         # Constants the current scenario's sim_config set on this instance
         self._sim_config_overrides: Dict[str, Any] = {}
 
@@ -330,6 +334,7 @@ class AdaptiveProjectManagerEnv(
         self._resting = set()
         self._work_done = {}
         self._quality_work = {}
+        self._effort_noise = {}
 
         # Create project state from task config
         # Day 0: nothing has been worked yet; the first step works day 1.
