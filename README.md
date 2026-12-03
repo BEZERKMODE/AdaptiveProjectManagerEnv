@@ -507,7 +507,22 @@ uv run python scripts/evaluate.py                    # heuristic, random, idle o
 uv run python scripts/evaluate.py --policies random --seeds 20 --output-dir outputs/random
 ```
 
-It writes `results.json` (every episode, the summary and the scoring/package versions) and `results.csv` (per policy and scenario: mean, standard deviation, min and max of the final score and the episode length) to `outputs/evaluation/`, and prints the summary. Scenarios are fixed, so seeds only drive stochastic policies (`random`); deterministic ones (`heuristic`, `idle`) run once per scenario.
+It writes `results.json` (every episode, the summary and the scoring/package versions) and `results.csv` (per policy and scenario: mean, standard deviation, min and max of the final score and the episode length) to `outputs/evaluation/`, and prints the summary. The fixed scenarios ignore the seed, so seeds only drive stochastic policies (`random`); deterministic ones (`heuristic`, `idle`) run once per scenario.
+
+### Measuring generalisation: train and test seeds
+
+The [generated scenarios](#generated-scenarios) are split by seed into two disjoint ranges (`apm_env/tasks/splits.py`): **train** seeds 0–999,999 and **test** seeds 1,000,000–1,999,999. `split_seeds(split, n, offset=0)` returns consecutive seeds of a split and `split_of(seed)` says which split a seed is in. The protocol:
+
+1. Train, tune hyperparameters and pick checkpoints using **train** seeds only (`env.reset(task_id="generated_medium", seed=s)` for `s` in `split_seeds("train", n)`). Use a slice of the train range (e.g. `offset=900_000`) as a validation set if you need one.
+2. Report the held-out score on the **test** split, never used before this point:
+
+   ```bash
+   uv run python scripts/evaluate.py --split test --n 100              # heuristic, random, idle; 100 test projects per difficulty
+   uv run python scripts/evaluate.py --split train --n 100             # the same on training projects, for the gap
+   ```
+
+   With `--split`, every policy plays the first `--n` projects of the split for each scenario (`generated_easy`, `generated_medium` and `generated_hard` unless `--scenarios` names generated ones; a fixed scenario is rejected); a stochastic policy is seeded with each project's seed. The results record the split and the project seeds (`scenario_seeds`), and each episode its `scenario_seed`.
+3. Quote the test mean ± standard deviation per difficulty, the train–test gap (a large gap means the agent memorised its training projects), the number of test projects, and `SCORING_VERSION`. The fixed scenarios (`easy`, `medium`, `hard`) are a further held-out check: they are never generated.
 
 Both `scripts/evaluate.py` and `inference.py` take `--trajectories DIR` to also write every episode (observations, actions, rewards with their breakdown, final score) as JSONL; the format is in [docs/TRAJECTORIES.md](docs/TRAJECTORIES.md).
 
@@ -703,6 +718,7 @@ One-time maintainer setup:
 │   │   │   └── hard.yaml            #   Enterprise Migration scenario (seed 9001)
 │   │   ├── loader.py                # Loads and validates scenario files
 │   │   ├── generator.py             # Procedural scenarios from a seed (generated_*)
+│   │   ├── splits.py                # Disjoint train/test seeds for generated scenarios
 │   │   ├── easy.py, medium.py, hard.py  # get_*_task(): load the matching scenario file
 │   │   ├── sim_config.py            # SimConfig: tuning constants, overridable per scenario
 │   │   ├── skills.py                # Skill matching and related skills
