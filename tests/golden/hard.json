@@ -148,7 +148,7 @@
       "assignments": [
         {
           "employee_id": "emp_2",
-          "task_id": "task_4"
+          "task_id": "task_5"
         }
       ],
       "reprioritized_tasks": [],
@@ -355,13 +355,13 @@
     },
     {
       "day": 13,
-      "reward": -0.009749999999999998,
-      "raw_reward": -0.3899999999999999,
+      "reward": -0.02225,
+      "raw_reward": -0.8899999999999999,
       "reward_breakdown": {
         "completion": 0.0,
         "unblock": 0.0,
         "critical_path_bonus": 0.0,
-        "skill_match": 0.5,
+        "skill_match": 0.0,
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": -0.6399999999999999,
@@ -425,12 +425,12 @@
       "task_4": {
         "status": "in_progress",
         "priority": "high",
-        "remaining_effort": 0.5258391085268477
+        "remaining_effort": 1.6796852623730014
       },
       "task_5": {
         "status": "in_progress",
         "priority": "critical",
-        "remaining_effort": 2.6221667270519795
+        "remaining_effort": 2.1455780982894384
       },
       "task_6": {
         "status": "blocked",

@@ -50,6 +50,7 @@ from apm_env.client import AdaptiveProjectManagerClient
 from apm_env.graders import GRADER_REGISTRY
 from apm_env.models import Assignment, EmployeeState, ProjectAction, TaskState
 from apm_env.names import DEFAULT_IMAGE
+from apm_env.policies import heuristic_action
 
 
 def load_local_env_file(path: str = ".env") -> None:
@@ -303,135 +304,13 @@ def get_heuristic_action(
     days_remaining: int,
     average_burnout: float,
 ) -> ProjectAction:
-    """
-    Fallback heuristic policy.
-
-    Strategy:
-    - Prioritize tasks that unblock the most downstream work
-    - Assign best skill-matching available employee
-    - Also reassign idle employees sitting on tasks that have other workers
-    - Use contingency actions strategically based on schedule gap
-    """
-    assignments = []
-    assigned_emp_ids = set()
-
-    # Build a map of how many downstream tasks each task unblocks
-    task_map = {t.id: t for t in tasks}
-    downstream_count = {}
-    for t in tasks:
-        count = 0
-        for other in tasks:
-            if t.id in other.dependencies and other.status != "done":
-                count += 1
-        downstream_count[t.id] = count
-
-    # Sort tasks: critical path first, then by downstream unlock value, then priority
-    priority_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-
-    # Filter to workable tasks (not finished, cancelled, deferred or blocked)
-    available_tasks = []
-    for t in tasks:
-        if t.status in ["done", "cancelled", "deferred", "blocked"]:
-            continue
-        # Check if dependencies are met
-        deps_met = all(
-            task_map.get(dep_id) and task_map[dep_id].status == "done" for dep_id in t.dependencies
-        )
-        if deps_met or t.status == "in_progress":
-            available_tasks.append(t)
-
-    available_tasks.sort(
-        key=lambda t: (
-            priority_order.get(t.priority, 4),
-            not t.is_critical_path,
-            -downstream_count.get(t.id, 0),  # More downstream = higher priority
-            t.remaining_effort,
-        )
-    )
-
-    # Get available employees: unassigned first, then those on lower-priority work
-    unassigned_employees = [e for e in employees if e.available and e.assigned_task_id is None]
-
-    # Also consider employees currently on low-priority tasks that could be reassigned
-    # to higher-priority work (only if their current task has other workers or is low priority)
-    reassignable_employees = []
-    for e in employees:
-        if not e.available or e.assigned_task_id is None:
-            continue
-        current_task = task_map.get(e.assigned_task_id)
-        if (
-            current_task
-            and current_task.priority in ["low", "medium"]
-            and current_task.status == "in_progress"
-        ):
-            # Only reassign if there's higher-priority work needing their skill
-            has_better_work = any(
-                t.required_skill in e.skills
-                and priority_order.get(t.priority, 4) < priority_order.get(current_task.priority, 4)
-                for t in available_tasks
-                if t.id != e.assigned_task_id
-            )
-            if has_better_work:
-                reassignable_employees.append(e)
-
-    all_available = unassigned_employees + reassignable_employees
-
-    # Assign employees to tasks
-    for task in available_tasks:
-        if not all_available:
-            break
-
-        # Find best matching employee
-        best_emp = None
-        best_score: float = -1
-
-        for emp in all_available:
-            if emp.id in assigned_emp_ids:
-                continue
-            score: float = 0
-            if task.required_skill in emp.skills:
-                score = 10  # Exact skill match
-            elif any(s in task.required_skill for s in emp.skills):
-                score = 5  # Partial match
-
-            # Prefer less burned out employees
-            score -= emp.burnout * 5
-
-            # Bonus for unblocking downstream tasks
-            score += downstream_count.get(task.id, 0) * 2
-
-            if score > best_score:
-                best_score = score
-                best_emp = emp
-
-        if best_emp and best_score >= 0:
-            assignments.append(Assignment(employee_id=best_emp.id, task_id=task.id))
-            assigned_emp_ids.add(best_emp.id)
-
-    # Determine contingency action
-    contingency = "none"
-
-    # Calculate schedule gap
-    critical_tasks = [t for t in tasks if t.is_critical_path]
-    critical_done = sum(1 for t in critical_tasks if t.status == "done")
-    critical_total = len(critical_tasks)
-
-    expected_progress = day / (day + days_remaining) if days_remaining > 0 else 1.0
-    actual_progress = critical_done / critical_total if critical_total > 0 else 1.0
-
-    if actual_progress < expected_progress - 0.2:
-        # Behind schedule
-        if average_burnout < 0.4:  # Stricter threshold than before
-            contingency = "request_overtime"
-        elif len(employees) < 5:
-            contingency = "hire_contractor"
-        else:
-            contingency = "defer_low_priority_work"
-
-    return ProjectAction(
-        assignments=assignments,
-        reprioritized_tasks=[],
-        contingency_action=contingency,
+    """The heuristic policy's action (kept for compatibility; see apm_env.policies)."""
+    return heuristic_action(
+        tasks=tasks,
+        employees=employees,
+        day=day,
+        days_remaining=days_remaining,
+        average_burnout=average_burnout,
     )
 
 
