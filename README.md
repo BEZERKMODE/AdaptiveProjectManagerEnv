@@ -672,6 +672,8 @@ With the server running, open `http://localhost:8000/web/` and pick the **Custom
 
 The scenario list has all seven shipped scenarios and the generated presets (`generated_easy` ... `generated_expert`); a seed field appears for the generated ones. Before a reset the panels show the scenario's real first observation.
 
+- **Task timeline.** A Gantt chart of the days played so far: one bar per task and day, showing progress, completion, waiting on dependencies or no work (each state has its own fill pattern and label, not just a colour), with deadline markers. Observations carry no history, so the dashboard records a per-day snapshot of every task in its session history.
+
 ### Docker
 
 ```bash

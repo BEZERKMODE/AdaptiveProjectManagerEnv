@@ -15,9 +15,11 @@ from .ui_core import (
     DEFAULT_SCENARIO,
     LocalManager,
     default_observation,
+    gantt_figure,
     is_generated,
     reset_kwargs,
     scenario_choices,
+    snapshot,
 )
 
 # ============================================================================
@@ -403,13 +405,33 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                     '<div class="event-log" style="height: 250px;">Waiting for telemetry...</div>'
                 )
 
+        # 5. TASK TIMELINE (Gantt chart of the days played so far)
+        gr.HTML('<div class="panel-title">TASK TIMELINE</div>')
+        gantt_plot = gr.Plot(label="Task progress by day (Gantt chart)")
+
         # ========================================================================
         # LOGIC & WIRING
         # ========================================================================
 
+        # Every panel update_ui_components fills, in its return order.
+        ui_outputs = [
+            comp_box,
+            days_box,
+            block_box,
+            budget_box,
+            team_meters,
+            assignment_df,
+            reprio_select,
+            reward_plot,
+            step_rew_box,
+            tot_rew_box,
+            event_log_html,
+            gantt_plot,
+        ]
+
         def update_ui_components(obs_dict, history):
             if not obs_dict:
-                return [gr.update()] * 11
+                return [gr.update()] * len(ui_outputs)
 
             # Format Metrics
             comp_html = f'<div class="metric-card"><div class="metric-label">COMPLETION</div><div class="metric-value">{int(obs_dict.get("project_completion", 0) * 100)}%</div></div>'
@@ -463,6 +485,7 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                 step_rew_html,
                 tot_rew_html,
                 log_html,
+                gantt_figure(history, obs_dict.get("day", 0) + obs_dict.get("days_remaining", 0)),
             ]
 
         def _normalize_observation(serialized: Dict[str, Any]) -> Dict[str, Any]:
@@ -488,6 +511,7 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                     "day": obs.get("day", 1),
                     "message": obs.get("message") or f"Mission reset for task '{task_name}'",
                     "cumulative_reward": 0.0,
+                    "snapshot": snapshot(obs),
                 }
             ]
             return obs, new_history
@@ -549,6 +573,7 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                     "message": obs.get("message")
                     or f"Executed day cycle ({len(action_data['assignments'])} assignments)",
                     "cumulative_reward": cumulative_before + reward,
+                    "snapshot": snapshot(obs),
                 }
             )
             return obs, prev_history
@@ -641,19 +666,7 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
         ).then(
             fn=update_ui_components,
             inputs=[obs_state, history_state],
-            outputs=[
-                comp_box,
-                days_box,
-                block_box,
-                budget_box,
-                team_meters,
-                assignment_df,
-                reprio_select,
-                reward_plot,
-                step_rew_box,
-                tot_rew_box,
-                event_log_html,
-            ],
+            outputs=ui_outputs,
         )
 
         auto_assign_btn.click(
@@ -677,34 +690,9 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
         ).then(
             fn=update_ui_components,
             inputs=[obs_state, history_state],
-            outputs=[
-                comp_box,
-                days_box,
-                block_box,
-                budget_box,
-                team_meters,
-                assignment_df,
-                reprio_select,
-                reward_plot,
-                step_rew_box,
-                tot_rew_box,
-                event_log_html,
-            ],
+            outputs=ui_outputs,
         )
 
-        ui_outputs = [
-            comp_box,
-            days_box,
-            block_box,
-            budget_box,
-            team_meters,
-            assignment_df,
-            reprio_select,
-            reward_plot,
-            step_rew_box,
-            tot_rew_box,
-            event_log_html,
-        ]
         task_selector.change(fn=toggle_seed, inputs=[task_selector], outputs=[seed_input]).then(
             fn=preview_scenario, inputs=[task_selector, seed_input], outputs=ui_outputs
         )
