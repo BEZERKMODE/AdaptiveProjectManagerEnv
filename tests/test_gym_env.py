@@ -452,3 +452,14 @@ def test_make_vec_env_validates():
         make_vec_env(0)
     with pytest.raises(Exception):
         make_vec_env(2, scenario="nope")
+
+
+def test_ansi_render_mode():
+    env = ProjectManagerGymEnv("easy", render_mode="ansi")
+    env.reset(seed=0)
+    text = env.render()
+    assert isinstance(text, str) and "TASKS" in text
+    text.encode("ascii")
+    env.step(np.zeros(env.action_space.shape, dtype=np.int64))
+    assert env.render() != text
+    assert ProjectManagerGymEnv("easy").render() is None

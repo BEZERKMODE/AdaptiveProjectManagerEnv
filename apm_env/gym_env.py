@@ -130,6 +130,7 @@ from .models import (
     TaskState,
 )
 from .policies.base import CONTINGENCIES
+from .render import render_text
 from .server.engine.contingency import CONTRACTOR_ID
 from .server.environment import AdaptiveProjectManagerEnv
 from .tasks import TASK_REGISTRY, UnknownTaskError, is_seeded
@@ -245,10 +246,11 @@ class ProjectManagerGymEnv(gym.Env[FloatArray, IntArray]):
         escalation: Whether escalation choices are ever unmasked.
         mask_unskilled: Mask assignments of an employee with no matching or
             related skill for the task (they would add no work).
-        render_mode: Only None is supported.
+        render_mode: None, or "ansi" (``render()`` returns the ASCII text of
+            apm_env.render.render_text for the current state).
     """
 
-    metadata: Dict[str, Any] = {"render_modes": []}
+    metadata: Dict[str, Any] = {"render_modes": ["ansi"]}
 
     def __init__(
         self,
@@ -261,8 +263,8 @@ class ProjectManagerGymEnv(gym.Env[FloatArray, IntArray]):
         mask_unskilled: bool = True,
         render_mode: Optional[str] = None,
     ) -> None:
-        if render_mode is not None:
-            raise ValueError(f"render_mode {render_mode!r} is not supported")
+        if render_mode not in (None, "ansi"):
+            raise ValueError(f"render_mode {render_mode!r} is not supported (use None or 'ansi')")
         task_ids = [task_id] if isinstance(task_id, str) else list(task_id)
         if not task_ids:
             raise ValueError("task_id must name at least one scenario")
@@ -374,6 +376,12 @@ class ProjectManagerGymEnv(gym.Env[FloatArray, IntArray]):
         reward = float(obs.reward or 0.0)
         info = self._info(obs, dropped=dropped)
         return self._encode(obs), reward, bool(obs.done), False, info
+
+    def render(self) -> Optional[str]:
+        """The current state as ASCII text when ``render_mode="ansi"``, else None."""
+        if self.render_mode != "ansi":
+            return None
+        return render_text(self.observation)
 
     def _info(self, obs: ProjectObservation, dropped: List[str]) -> Dict[str, Any]:
         info: Dict[str, Any] = {
