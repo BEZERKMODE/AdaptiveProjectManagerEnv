@@ -451,6 +451,8 @@ The base image is pinned (`ARG BASE_IMAGE` in the `Dockerfile`). `openenv-base` 
 openenv push --repo-id your-username/adaptive-project-manager
 ```
 
+Releases deploy the project's own Space automatically (see [Releasing](#releasing)).
+
 ---
 
 ## Testing
@@ -513,11 +515,14 @@ The tag starts these workflows:
 
 - `.github/workflows/release.yml` creates the GitHub release with that version's CHANGELOG section as the notes (`python scripts/changelog_section.py v0.2.0` prints them; it fails if the section is missing or empty). Versions such as `0.2.0rc1` become pre-releases.
 - `.github/workflows/publish.yml` builds the sdist and wheel, checks that they carry exactly the tag's version, smoke-tests the wheel and publishes it to PyPI with [trusted publishing](https://docs.pypi.org/trusted-publishers/) (no API token).
+- `.github/workflows/deploy-space.yml` deploys the tagged checkout to the Hugging Face Space with `scripts/deploy_space.py`: one commit with every file not listed in `.hfignore`, deleting Space files that are no longer part of it (`.gitattributes` is kept), after setting the Space variable `APM_VERSION` to the release version (Spaces pass variables to the Docker build, so `/version` reports it). `python scripts/deploy_space.py --version 0.2.0 --dry-run` lists what would be uploaded; the script refuses to upload files git doesn't track.
 
 One-time maintainer setup:
 
 - **PyPI trusted publisher.** On PyPI, add a trusted publisher for the project `openenv-adaptive-project-manager` (for the first release, a "pending" publisher under your account's Publishing settings): owner `VirusHacks`, repository `AdaptiveProjectManagerEnv`, workflow `publish.yml`, environment `pypi`.
 - **GitHub environment `pypi`.** Create it under Settings > Environments, ideally with required reviewers and a deployment rule limited to `v*` tags, so a pushed tag waits for approval before anything is uploaded.
+- **Hugging Face token.** Add the repository (or `huggingface` environment) secret `HF_TOKEN`: a Hugging Face token with write access to the Space. The deploy workflow runs in the GitHub environment `huggingface`, which can be protected the same way.
+- **Space id (optional).** The repository variable `HF_SPACE_ID` (Settings > Secrets and variables > Actions > Variables) selects the Space; without it the workflow deploys to `virustechhacks/adaptive-project-management`.
 
 ---
 
@@ -579,6 +584,7 @@ One-time maintainer setup:
 │   ├── wheel_smoke.py               # Smoke-tests an installed wheel (reset/step, server app)
 │   ├── server_smoke.py              # Smoke-tests a running server, e.g. the Docker image (HTTP + WebSocket)
 │   ├── changelog_section.py         # Prints a version's CHANGELOG.md section (release notes)
+│   ├── deploy_space.py              # Deploys the checkout to the Hugging Face Space (release workflow)
 │   └── validate_deployment.sh/.ps1  # Checks the HF Space, Docker build and `openenv validate`
 ├── tests/                           # pytest suite (`uv run pytest`)
 └── docs/
