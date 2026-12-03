@@ -401,6 +401,15 @@ MODEL_NAME=Qwen/Qwen2.5-72B-Instruct
 
 An episode that fails (the environment errors, or the LLM fails under `--no-fallback`) prints `[ERROR] task=...` and scores 0; the script then stops and exits with status 1. Pass `--keep-going` to score failed episodes 0, run the remaining tasks and exit with status 0; `errors=` in `[SUMMARY]` counts them.
 
+### Evaluate the built-in policies
+
+```bash
+uv run python scripts/evaluate.py                    # heuristic, random, idle on easy/medium/hard
+uv run python scripts/evaluate.py --policies random --seeds 20 --output-dir outputs/random
+```
+
+It writes `results.json` (every episode, the summary and the scoring/package versions) and `results.csv` (per policy and scenario: mean, standard deviation, min and max of the final score and the episode length) to `outputs/evaluation/`, and prints the summary. Scenarios are fixed, so seeds only drive stochastic policies (`random`); deterministic ones (`heuristic`, `idle`) run once per scenario.
+
 ### Run Locally (No Docker)
 
 ```python
@@ -589,6 +598,7 @@ One-time maintainer setup:
 │   ├── quick_test.py                # Smoke-tests one episode against the Docker image
 │   ├── debug_score.py               # Traces episode termination and final score (Docker)
 │   ├── reward_distribution.py       # Measures raw step rewards over many rollouts
+│   ├── evaluate.py                  # Policies x scenarios x seeds -> JSON/CSV results and a summary
 │   ├── regen_golden.py              # Checks or (with --write) regenerates tests/golden/
 │   ├── wheel_smoke.py               # Smoke-tests an installed wheel (reset/step, server app)
 │   ├── server_smoke.py              # Smoke-tests a running server, e.g. the Docker image (HTTP + WebSocket)

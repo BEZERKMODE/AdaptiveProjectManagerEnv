@@ -11,6 +11,7 @@ from apm_env.policies import (
     Policy,
     RandomPolicy,
     make_policy,
+    run_episode,
 )
 from apm_env.server.environment import AdaptiveProjectManagerEnv
 
@@ -204,3 +205,23 @@ def test_random_policy_only_assigns_available_employees_to_workable_tasks(task_i
 def test_idle_policy_never_acts(task_id):
     actions, _ = _play(IdlePolicy(), task_id)
     assert all(a == ProjectAction() for a in actions)
+
+
+# ---------------------------------------------------------------------------
+# run_episode
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("task_id", TASK_IDS)
+def test_run_episode_matches_a_manual_rollout(task_id):
+    outcome = run_episode(RandomPolicy(), task_id, seed=4)
+    actions, final = _play(RandomPolicy(), task_id, seed=4)
+    assert outcome.policy == "random" and outcome.task_id == task_id and outcome.seed == 4
+    assert outcome.final_score == final.final_score
+    assert outcome.steps == len(actions)
+    assert outcome.scoring_version == final.scoring_version
+
+
+def test_only_the_random_policy_is_stochastic():
+    stochastic = {name for name, make in POLICY_REGISTRY.items() if not make().deterministic}
+    assert stochastic == {"random"}
