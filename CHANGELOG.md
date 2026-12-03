@@ -150,6 +150,20 @@ that section as the GitHub release notes.
   task table, team status and recent events. The gym wrapper returns it from
   `render()` with `render_mode="ansi"`, and `scripts/play.py` prints a policy
   playing a scenario.
+- Mission Control dashboard (Phase 9), all in the Gradio UI at `/web/`
+  (Custom tab): a Gantt chart of task progress by day, a replay viewer for
+  JSONL trajectories (upload, or pick a file under `outputs/` or
+  `APM_TRAJECTORY_DIR`), a dependency graph with the critical path
+  highlighted, manual-play controls for rest and (in scenarios that enable
+  them) risk mitigation, contractor release and scope cuts, and an
+  end-of-game score panel (grader components, quality, settlement, terminal
+  reward). The scenario list has every shipped scenario and the generated
+  presets with a seed field, and the panels show the scenario's real first
+  observation before a reset.
+- Accessibility and phone layout: WCAG AA text contrast, status in words and
+  shapes as well as colour, labelled controls, visible focus, reduced-motion
+  support and a stacked layout at about 380px; see `docs/ACCESSIBILITY.md`
+  for what was checked and what needs a manual look.
 
 ### Changed
 
@@ -219,6 +233,11 @@ that section as the GitHub release notes.
 
 ### Removed
 
+- The static dashboard page (`apm_env/server/static/index.html`). It called
+  `/reset` and `/step` over plain HTTP, where every request builds a fresh
+  environment, so it could not play a whole episode. `GET /dashboard` now
+  redirects (307) to the Gradio dashboard at `/web/`; `build_app` no longer
+  takes `dashboard_file`.
 - The unreachable "late" branch of the deadline score.
 - `debug_scripts/` (the two still useful scripts moved to `scripts/`) and the
   unused `server/static/index_part1.html`.
