@@ -6,11 +6,24 @@ Runs an LLM agent (any OpenAI-compatible endpoint) on the easy, medium and
 hard scenarios and prints a structured log of every episode.
 
 Configuration (environment variables or a local .env file):
-    API_BASE_URL   The API endpoint for the LLM.
-    MODEL_NAME     The model identifier to use for inference.
+    API_BASE_URL   The API endpoint for the LLM (default for --base-url).
+    MODEL_NAME     The model identifier to use for inference (default for --model).
     HF_TOKEN       Your Hugging Face / API key.
 
 Command-line options:
+    --model NAME, --base-url URL
+                   Override MODEL_NAME / API_BASE_URL.
+    --temperature T, --max-tokens N
+                   Sampling settings (default 0.3 and 500).
+    --timeout SECONDS
+                   Per-request timeout (default 60).
+    --retries N    Retries of a failed LLM request (timeouts, connection
+                   errors, 408/409/429 and 5xx responses) with exponential
+                   backoff: 1s, 2s, 4s, ... capped at 30s (default 3). Other
+                   errors (e.g. 400, 401) are not retried.
+    --tasks ID...  Scenarios to run (default: easy medium hard).
+    --max-steps N  Steps per episode before it is cut short and graded on its
+                   last state (default 50).
     --no-fallback  Fail the episode when the LLM call fails or its reply can't
                    be parsed, instead of playing that day with the heuristic
                    policy.
@@ -26,7 +39,7 @@ Command-line options:
 STDOUT FORMAT:
     [START] task=<task_name>
     [STEP] day=<n> action={...} reward=<0.00>
-    [STATS] task=<task_name> steps=<n> llm_actions=<n> fallbacks=<n> api_errors=<n> parse_errors=<n>
+    [STATS] task=<task_name> steps=<n> llm_actions=<n> fallbacks=<n> api_errors=<n> parse_errors=<n> retries=<n>
     [END] task=<task_name> score=<score>
     [SUMMARY] average_score=<score> errors=<n>
 
@@ -35,7 +48,9 @@ A failed episode prints [ERROR] task=<task_name> <exception> before its
 
 A fallback is a day the heuristic policy played because the LLM call raised
 (api_errors) or its reply was not a valid action (parse_errors). A score with
-fallbacks > 0 is partly the heuristic's, not the model's.
+fallbacks > 0 is partly the heuristic's, not the model's. api_errors counts
+requests that still failed after their retries; retries counts the retried
+attempts. Each retry is also reported on stderr as a [RETRY] line.
 """
 
 import argparse
@@ -45,11 +60,14 @@ import json
 import os
 import sys
 import textwrap
-from dataclasses import dataclass
+import time
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
+import openai
 from openai import OpenAI
+from openai.types.chat import ChatCompletionMessageParam
 
 from apm_env.client import AdaptiveProjectManagerClient
 from apm_env.graders import GRADER_REGISTRY
@@ -88,6 +106,10 @@ TASKS = ["easy", "medium", "hard"]
 MAX_STEPS = 50  # Maximum steps per task
 TEMPERATURE = 0.3
 MAX_TOKENS = 500
+REQUEST_TIMEOUT = 60.0  # seconds per LLM request
+MAX_RETRIES = 3  # retries of a failed request, after the first attempt
+BACKOFF_INITIAL = 1.0  # seconds before the first retry; doubles each time
+BACKOFF_MAX = 30.0
 
 SYSTEM_PROMPT = textwrap.dedent("""
     You are a project manager AI for a software development project.
@@ -151,6 +173,7 @@ class EpisodeStats:
     llm_actions: int = 0
     api_errors: int = 0
     parse_errors: int = 0
+    retries: int = 0
 
     @property
     def fallbacks(self) -> int:
@@ -162,9 +185,81 @@ def log_stats(task: str, stats: EpisodeStats) -> None:
     print(
         f"[STATS] task={task} steps={stats.steps} llm_actions={stats.llm_actions} "
         f"fallbacks={stats.fallbacks} api_errors={stats.api_errors} "
-        f"parse_errors={stats.parse_errors}",
+        f"parse_errors={stats.parse_errors} retries={stats.retries}",
         flush=True,
     )
+
+
+@dataclass
+class LLMConfig:
+    """How to call the LLM; the defaults come from the environment and the constants above."""
+
+    model: str = field(default_factory=lambda: MODEL_NAME)
+    temperature: float = TEMPERATURE
+    max_tokens: int = MAX_TOKENS
+    timeout: float = REQUEST_TIMEOUT
+    max_retries: int = MAX_RETRIES
+    backoff_initial: float = BACKOFF_INITIAL
+    backoff_max: float = BACKOFF_MAX
+
+    def backoff(self, retry: int) -> float:
+        """Seconds to wait before retry number ``retry`` (1, 2, ...)."""
+        return min(self.backoff_initial * 2 ** (retry - 1), self.backoff_max)
+
+
+# HTTP statuses worth retrying: request timeout, conflict, rate limit
+RETRYABLE_STATUSES = {408, 409, 429}
+
+
+def is_retryable(exc: BaseException) -> bool:
+    """Whether a failed request may succeed if repeated (transient errors only)."""
+    if isinstance(exc, openai.APIConnectionError):  # includes APITimeoutError
+        return True
+    if isinstance(exc, openai.APIStatusError):
+        return exc.status_code in RETRYABLE_STATUSES or exc.status_code >= 500
+    return False
+
+
+def request_completion(
+    client: OpenAI,
+    messages: List[ChatCompletionMessageParam],
+    config: LLMConfig,
+    stats: Optional[EpisodeStats] = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> str:
+    """
+    The LLM's reply to ``messages``, retrying transient errors with backoff.
+
+    Each attempt has config.timeout seconds. A retryable error (is_retryable)
+    is retried up to config.max_retries times, waiting config.backoff(n)
+    before retry n; the last error, or any other error, is raised.
+    """
+    attempt = 0
+    while True:
+        try:
+            completion = client.chat.completions.create(
+                model=config.model,
+                messages=messages,
+                temperature=config.temperature,
+                max_tokens=config.max_tokens,
+                stream=False,
+                timeout=config.timeout,
+            )
+            return (completion.choices[0].message.content or "").strip()
+        except Exception as exc:
+            if attempt >= config.max_retries or not is_retryable(exc):
+                raise
+            attempt += 1
+            delay = config.backoff(attempt)
+            if stats is not None:
+                stats.retries += 1
+            print(
+                f"[RETRY] attempt {attempt + 1}/{config.max_retries + 1} in {delay:.1f}s "
+                f"after {type(exc).__name__}: {exc}",
+                file=sys.stderr,
+                flush=True,
+            )
+            sleep(delay)
 
 
 class LLMActionError(RuntimeError):
@@ -332,16 +427,20 @@ def get_model_action(
     message: str,
     stats: Optional[EpisodeStats] = None,
     allow_fallback: bool = True,
+    config: Optional[LLMConfig] = None,
 ) -> ProjectAction:
     """
     Get the day's action from the LLM.
 
-    When the call raises or the reply is not a valid action, fall back to the
+    Transient request errors are retried (request_completion). When the call
+    still fails or the reply is not a valid action, fall back to the
     heuristic policy and count it in ``stats`` (api_errors or parse_errors);
     with ``allow_fallback=False`` raise LLMActionError instead.
     """
     if stats is None:
         stats = EpisodeStats()
+    if config is None:
+        config = LLMConfig()
 
     user_prompt = build_user_prompt(
         day=day,
@@ -354,18 +453,12 @@ def get_model_action(
         message=message,
     )
 
+    messages: List[ChatCompletionMessageParam] = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user_prompt},
+    ]
     try:
-        completion = client.chat.completions.create(
-            model=MODEL_NAME,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=TEMPERATURE,
-            max_tokens=MAX_TOKENS,
-            stream=False,
-        )
-        response = (completion.choices[0].message.content or "").strip()
+        response = request_completion(client, messages, config, stats)
     except Exception as exc:
         stats.api_errors += 1
         if not allow_fallback:
@@ -395,6 +488,7 @@ async def run_task(
     allow_fallback: bool = True,
     max_steps: int = MAX_STEPS,
     trajectory_dir: Optional[Path] = None,
+    config: Optional[LLMConfig] = None,
 ) -> EpisodeResult:
     """
     Run a single task and return its result.
@@ -406,6 +500,9 @@ async def run_task(
     written there as JSONL; a failed episode's file has no "end" record.
     """
 
+    if config is None:
+        config = LLMConfig()
+
     log_start(task=task_id)
 
     final_score = 0.0
@@ -414,14 +511,14 @@ async def run_task(
     trajectory: Optional[TrajectoryWriter] = None
     if trajectory_dir is not None:
         trajectory = TrajectoryWriter(
-            trajectory_dir / trajectory_filename("llm", MODEL_NAME, task_id)
+            trajectory_dir / trajectory_filename("llm", config.model, task_id)
         )
 
     try:
         result = await env.reset(task_id=task_id)
         obs = result.observation
         if trajectory is not None:
-            trajectory.start(task_id, policy=f"llm:{MODEL_NAME}", seed=None, observation=obs)
+            trajectory.start(task_id, policy=f"llm:{config.model}", seed=None, observation=obs)
 
         for step in range(1, max_steps + 1):
             if result.done:
@@ -441,6 +538,7 @@ async def run_task(
                 message=obs.message,
                 stats=stats,
                 allow_fallback=allow_fallback,
+                config=config,
             )
 
             # Execute action
@@ -529,6 +627,7 @@ async def run_tasks(
     keep_going: bool = False,
     max_steps: int = MAX_STEPS,
     trajectory_dir: Optional[Path] = None,
+    config: Optional[LLMConfig] = None,
 ) -> int:
     """
     Run each task in turn, print a [SUMMARY] line and return the exit status.
@@ -545,6 +644,7 @@ async def run_tasks(
             allow_fallback=allow_fallback,
             max_steps=max_steps,
             trajectory_dir=trajectory_dir,
+            config=config,
         )
         results.append(result)
         if result.error is not None and not keep_going:
@@ -569,6 +669,41 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
+        "--model", default=MODEL_NAME, help=f"Model id (default: $MODEL_NAME or {MODEL_NAME})"
+    )
+    parser.add_argument(
+        "--base-url",
+        default=API_BASE_URL,
+        help=f"OpenAI-compatible endpoint (default: $API_BASE_URL or {API_BASE_URL})",
+    )
+    parser.add_argument(
+        "--temperature", type=float, default=TEMPERATURE, help=f"(default: {TEMPERATURE})"
+    )
+    parser.add_argument(
+        "--max-tokens", type=int, default=MAX_TOKENS, help=f"(default: {MAX_TOKENS})"
+    )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=REQUEST_TIMEOUT,
+        help=f"Seconds per LLM request (default: {REQUEST_TIMEOUT:g})",
+    )
+    parser.add_argument(
+        "--retries",
+        type=int,
+        default=MAX_RETRIES,
+        help=f"Retries of a transient LLM error, with exponential backoff (default: {MAX_RETRIES})",
+    )
+    parser.add_argument(
+        "--tasks", nargs="+", default=TASKS, help=f"Scenarios to run (default: {' '.join(TASKS)})"
+    )
+    parser.add_argument(
+        "--max-steps",
+        type=int,
+        default=MAX_STEPS,
+        help=f"Steps per episode before it is cut short and graded (default: {MAX_STEPS})",
+    )
+    parser.add_argument(
         "--no-fallback",
         action="store_true",
         help="Fail the episode instead of playing the heuristic when the LLM gives no usable action",
@@ -584,14 +719,30 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         metavar="DIR",
         help="Also write each episode to DIR as JSONL (docs/TRAJECTORIES.md)",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.max_steps < 1:
+        parser.error("--max-steps must be at least 1")
+    if args.retries < 0:
+        parser.error("--retries can't be negative")
+    if args.timeout <= 0:
+        parser.error("--timeout must be positive")
+    return args
 
 
 async def main(argv: Optional[List[str]] = None) -> int:
     """Main inference loop over all tasks; returns the exit status."""
 
     args = parse_args(argv)
-    client = OpenAI(base_url=API_BASE_URL, api_key=API_KEY)
+    config = LLMConfig(
+        model=args.model,
+        temperature=args.temperature,
+        max_tokens=args.max_tokens,
+        timeout=args.timeout,
+        max_retries=args.retries,
+    )
+    # Retries are done by request_completion (counted and reported), so the
+    # SDK's own retries are switched off.
+    client = OpenAI(base_url=args.base_url, api_key=API_KEY, timeout=args.timeout, max_retries=0)
 
     env = await AdaptiveProjectManagerClient.from_docker_image(IMAGE_NAME)
 
@@ -599,10 +750,12 @@ async def main(argv: Optional[List[str]] = None) -> int:
         return await run_tasks(
             client,
             env,
-            TASKS,
+            args.tasks,
             allow_fallback=not args.no_fallback,
             keep_going=args.keep_going,
+            max_steps=args.max_steps,
             trajectory_dir=args.trajectories,
+            config=config,
         )
     finally:
         try:
