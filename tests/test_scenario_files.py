@@ -34,6 +34,7 @@ FINGERPRINTS = {
     "mobile_app_launch": "c66a95536bde4e5e903f27412ca7e3a5b7232a4e29f6a5178ac9864ff8072d1f",
     "data_platform_migration": "cda9ef109c92a5afcb77eda1dbcb1e507a3755d7492fe4b30cc58fdab02c569a",
     "security_incident_response": "36a66953d99b06998a763da19538e290a8db913a73f5a85c7bcb0371d6fd44e2",
+    "open_source_release": "9f3ac9b48238643aff64d7d82612550418bc9f541e821de70e05d303e8688c8e",
 }
 
 
@@ -96,6 +97,8 @@ def test_every_scenario_file_is_registered():
         ("data_migration", "data_platform_migration"),
         ("security_incident_response", "security_incident_response"),
         ("incident_response", "security_incident_response"),
+        ("open_source_release", "open_source_release"),
+        ("oss_release", "open_source_release"),
     ],
 )
 def test_registry_loads_the_scenario_files(alias, name):
@@ -113,6 +116,8 @@ def test_registry_loads_the_scenario_files(alias, name):
         "data_migration",
         "security_incident_response",
         "incident_response",
+        "open_source_release",
+        "oss_release",
     }
     assert TASK_REGISTRY[alias]() == load_scenario(name)
 

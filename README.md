@@ -106,6 +106,7 @@ Three difficulty levels, each modeling a real software delivery scenario. Diffic
 | `mobile_app_launch` (medium) | Mobile App Launch | 4 | 10+1 | 18 | 2024 | Designer out (day 4), app store privacy task due day 11 (day 7), beta crashes +2 effort (day 10); three stakeholders |
 | `data_platform_migration` (hard) | Data Platform Migration | 5 | 13+1 | 22 | 7331 | Residency review due day 10 (day 4), senior data engineer out (day 8), backfill +3 effort (day 11), burnout check (day 14), platform engineer out (day 17); buy-vs-build warehouse, junior skill levels, 2-day contractor lead time |
 | `security_incident_response` (medium) | Security Incident Response | 5 | 12+1 | 14 | 4040 | Second backdoor due day 6 (day 3), backend developer quarantined (day 5), corrupted backups +1 effort (day 6), burnout check (day 8); isolation due day 3, regulator notification due day 4; three stakeholders |
+| `open_source_release` (easy) | Open-Source 1.0 Release | 4 | 10+1 | 16 | 1010 | Dependency CVE due day 9 (day 6), lead maintainer away (day 9); three stakeholders |
 
 Each `step()` is one working day. After `reset()` the project is at day 0; the first step works day 1, so a project of N days gives the agent at most N steps, and a disruption listed for day d happens at the start of day d, before that day's work. Observations report the day just worked and `days_remaining = total_days - day`. An employee who is unavailable for N days misses exactly N working days.
 
@@ -117,6 +118,7 @@ Each `step()` is one working day. After `reset()` the project is at day 0; the f
 - **Mobile App Launch** (medium): Does the agent tell criticality from priority? The critical store submission waits on a low-priority listing task, an app store privacy review adds a frontend task with a deadline while both frontend people are on the core screens, and three stakeholders (product, marketing, engineering) care about different tasks.
 - **Data Platform Migration** (hard): Can the agent staff a long chain of scarce-skill work? Buy or build the warehouse, keep the migration chain moving while its only senior engineer is out (the junior works at 0.6 speed), and hire the contractor two days before they are needed.
 - **Security Incident Response** (medium): Can the agent work to deadlines? Isolation, the regulator notification and a newly found backdoor are due on days 3, 4 and 6, long before the end, and all compete for two security people; overtime invites a burnout check.
+- **Open-Source 1.0 Release** (easy): A release chain (API freeze → cleanup → migration guide → release candidate → publish) with a little friction: a dependency CVE only the part-time contributor can patch, and the lead maintainer away for two days. A sensible plan finishes early.
 
 ### Baseline Scores
 
@@ -133,11 +135,11 @@ The heuristic delivers everything on easy (5/5 tasks, a day early) but misses th
 
 **More scenarios.** The same run on the hand-authored scenarios added after the original three ([Tasks.md](Tasks.md) has each one's details):
 
-| Policy | Mobile App Launch (medium) | Data Platform Migration (hard) | Security Incident Response (medium) |
-|--------|------|------|------|
-| Random (seeds 0–9) | 0.189 ± 0.032 | 0.177 ± 0.033 | 0.229 ± 0.039 |
-| Idle (never acts) | 0.269 | 0.266 | 0.288 |
-| Heuristic | **0.551** | **0.541** | **0.609** |
+| Policy | Mobile App Launch (medium) | Data Platform Migration (hard) | Security Incident Response (medium) | Open-Source 1.0 Release (easy) |
+|--------|------|------|------|------|
+| Random (seeds 0–9) | 0.189 ± 0.032 | 0.177 ± 0.033 | 0.229 ± 0.039 | 0.192 ± 0.059 |
+| Idle (never acts) | 0.269 | 0.266 | 0.288 | 0.280 |
+| Heuristic | **0.551** | **0.541** | **0.609** | **0.896** |
 
 **LLM agents.** No LLM has been benchmarked under the current scoring yet; [docs/LEADERBOARD.md](docs/LEADERBOARD.md) is where benchmarked agents are listed, and `scripts/benchmark.py` adds models (see [Benchmark models and the leaderboard](#benchmark-models-and-the-leaderboard)). Earlier versions of this README reported one LLM run, kept here for the record:
 
@@ -732,7 +734,8 @@ One-time maintainer setup:
 │   │   │   ├── hard.yaml            #   Enterprise Migration scenario (seed 9001)
 │   │   │   ├── mobile_app_launch.yaml  # Mobile App Launch (seed 2024)
 │   │   │   ├── data_platform_migration.yaml  # Data Platform Migration (seed 7331)
-│   │   │   └── security_incident_response.yaml  # Security Incident Response (seed 4040)
+│   │   │   ├── security_incident_response.yaml  # Security Incident Response (seed 4040)
+│   │   │   └── open_source_release.yaml  # Open-Source 1.0 Release (seed 1010)
 │   │   ├── loader.py                # Loads and validates scenario files
 │   │   ├── generator.py             # Procedural scenarios from a seed (generated_*)
 │   │   ├── splits.py                # Disjoint train/test seeds for generated scenarios

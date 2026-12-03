@@ -1,0 +1,173 @@
+# Open-Source 1.0 Release (difficulty: easy)
+#
+# A popular open-source library cutting its 1.0 release: freeze the API,
+# remove what was deprecated, document the migration, and publish.
+# - 4 maintainers, one a part-time contributor (skill proficiency below 1)
+# - 10 tasks (+ a dependency vulnerability found on day 6)
+# - 16 working days
+# - Day 6: a CVE in a dependency must be patched before release (due day 9)
+# - Day 9: the lead maintainer (Ada) is at a conference for 2 days
+# - Three stakeholders: users (the migration guide, the docs, the release),
+#   corporate sponsors (security and test coverage) and contributors
+#   (the deprecation cleanup and the changelog)
+#
+# What it tests: the basics with a little friction. One chain carries the
+# release (API freeze -> deprecation removal -> migration guide -> release
+# candidate -> publish), and the publish step also waits on the changelog,
+# a medium-priority task that a priority-first plan may start late; the
+# CVE patch needs the security skill, which only the part-time Dev has (at
+# 0.8 on backend, full strength on security); and the lead maintainer's
+# absence lands while the release candidate is being prepared. There is
+# slack for a sensible plan, so this is the easy tier.
+#
+# Scenario definition, loaded by tasks/loader.py and checked by
+# tasks/validation.py. Employees, tasks and risks use the fields of
+# EmployeeState, TaskState and RiskState (models.py); a task added by an
+# add_task event is a TaskState too. Fields left out take the model defaults.
+
+task_id: open_source_release
+name: Open-Source 1.0 Release
+seed: 1010
+total_days: 16
+budget_total: 60000.0
+daily_burn_rate: 3000.0  # Maintainer stipends from the sponsors
+# A sponsored contributor from a member company.
+contractor_skills: [backend, testing, documentation]
+employees:
+  - id: emp_1
+    name: Ada
+    skills: [backend, api]
+  - id: emp_2
+    name: Ben
+    skills: [testing, devops]
+  - id: emp_3
+    name: Chloe
+    skills: [documentation, frontend]
+  - id: emp_4
+    name: Dev
+    skills: [security, backend]
+    skill_levels: {backend: 0.8}  # Part-time contributor
+tasks:
+  - id: task_1
+    name: API Freeze and Deprecations
+    priority: critical
+    required_skill: api
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: []
+    is_critical_path: true
+  - id: task_2
+    name: Remove Deprecated Code
+    priority: high
+    required_skill: backend
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: [task_1]
+    is_critical_path: true
+  - id: task_3
+    name: CI Matrix for Supported Platforms
+    priority: high
+    required_skill: devops
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: []
+    is_critical_path: false
+  - id: task_4
+    name: Public API Test Coverage
+    priority: high
+    required_skill: testing
+    original_effort: 3.0
+    remaining_effort: 3.0
+    dependencies: [task_1]
+    is_critical_path: true
+  - id: task_5
+    name: Migration Guide (0.x to 1.0)
+    priority: high
+    required_skill: documentation
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: [task_2]
+    is_critical_path: true
+  - id: task_6
+    name: Docs Site Refresh
+    priority: low
+    required_skill: frontend
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: []
+    is_critical_path: false
+  - id: task_7
+    name: Security Policy and Audit
+    priority: medium
+    required_skill: security
+    original_effort: 1.5
+    remaining_effort: 1.5
+    dependencies: [task_2]
+    is_critical_path: false
+  - id: task_8
+    name: Release Candidate
+    priority: critical
+    required_skill: devops
+    original_effort: 1.0
+    remaining_effort: 1.0
+    dependencies: [task_3, task_4, task_5]
+    is_critical_path: true
+  - id: task_9
+    name: Changelog and Release Notes
+    priority: medium
+    required_skill: documentation
+    original_effort: 1.0
+    remaining_effort: 1.0
+    dependencies: [task_2]
+    is_critical_path: false
+  - id: task_10
+    name: Tag 1.0 and Publish
+    priority: critical
+    required_skill: devops
+    original_effort: 1.0
+    remaining_effort: 1.0
+    dependencies: [task_8, task_9]
+    is_critical_path: true
+risks:
+  - id: risk_1
+    name: Dependency vulnerability
+    probability: 1.0
+    impact: A CVE in a dependency must be patched before release
+    trigger_day: 6
+  - id: risk_2
+    name: Maintainer away
+    probability: 1.0
+    impact: The lead maintainer is at a conference for 2 days
+    trigger_day: 9
+scheduled_events:
+  - day: 6
+    type: add_task
+    task:
+      id: task_11
+      name: Patch Vulnerable Dependency
+      priority: critical
+      required_skill: security
+      original_effort: 1.0
+      remaining_effort: 1.0
+      dependencies: []
+      is_critical_path: true
+      deadline_day: 9
+    message: 'A CVE was published for a dependency: patch it before the release (due day 9)'
+  - day: 9
+    type: employee_unavailable
+    employee_id: emp_1
+    duration: 2
+    message: Ada is giving a talk at a conference and is away for 2 days
+stakeholders:
+  - id: users
+    name: User community
+    influence: 1.0
+    tasks: {task_5: 3.0, task_6: 1.0, task_10: 3.0}
+  - id: sponsors
+    name: Corporate sponsors
+    influence: 1.0
+    tasks: {task_4: 2.0, task_7: 2.0, task_11: 3.0}
+  - id: contributors
+    name: Core contributors
+    influence: 0.5
+    tasks: {task_2: 2.0, task_9: 1.0}

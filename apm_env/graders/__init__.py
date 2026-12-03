@@ -20,6 +20,8 @@ GRADER_REGISTRY = {
     "data_migration": compute_final_score,
     "security_incident_response": compute_final_score,
     "incident_response": compute_final_score,
+    "open_source_release": compute_final_score,
+    "oss_release": compute_final_score,
     # Generated scenarios (tasks/generator.py) have no scenario-specific
     # rules: the base grader scores them.
     "generated_easy": compute_final_score,

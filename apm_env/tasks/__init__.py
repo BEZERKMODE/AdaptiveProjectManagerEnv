@@ -26,6 +26,7 @@ def _scenario_file(name: str) -> Callable[[], Dict[str, Any]]:
 get_mobile_app_launch_task = _scenario_file("mobile_app_launch")
 get_data_platform_migration_task = _scenario_file("data_platform_migration")
 get_security_incident_response_task = _scenario_file("security_incident_response")
+get_open_source_release_task = _scenario_file("open_source_release")
 
 # Generated scenarios (tasks/generator.py), one entry per difficulty; reset()
 # passes its seed to them. "generated" is an alias of the medium difficulty.
@@ -44,6 +45,8 @@ TASK_REGISTRY: Dict[str, Callable[..., Dict[str, Any]]] = {
     "data_migration": get_data_platform_migration_task,
     "security_incident_response": get_security_incident_response_task,
     "incident_response": get_security_incident_response_task,
+    "open_source_release": get_open_source_release_task,
+    "oss_release": get_open_source_release_task,
     "generated_easy": _GENERATED["easy"],
     "generated_medium": _GENERATED["medium"],
     "generated": _GENERATED["medium"],
@@ -60,6 +63,7 @@ SHIPPED_SCENARIOS = (
     "mobile_app_launch",
     "data_platform_migration",
     "security_incident_response",
+    "open_source_release",
 )
 
 
@@ -89,5 +93,6 @@ __all__ = [
     "get_mobile_app_launch_task",
     "get_data_platform_migration_task",
     "get_security_incident_response_task",
+    "get_open_source_release_task",
     "validate_scenario",
 ]
