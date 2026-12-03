@@ -10,6 +10,12 @@ from .base import EngineState
 class ObservationMixin(EngineState):
     """Build the agent's observation from the project state."""
 
+    def _grade(self) -> float:
+        """The scenario grader's score for the current project state."""
+        ps = self._project
+        grader = GRADER_REGISTRY.get(ps.task_id, GRADER_REGISTRY["easy"])
+        return grader(ps)
+
     def _create_observation(
         self,
         reward: float = 0.0,
@@ -59,8 +65,7 @@ class ObservationMixin(EngineState):
         }
         computed_final_score = None
         if self._done:
-            grader = GRADER_REGISTRY.get(ps.task_id, GRADER_REGISTRY["easy"])
-            computed_final_score = grader(ps)
+            computed_final_score = self._grade()
             info["final_score"] = computed_final_score
             if self._settlement is not None:
                 info["settlement"] = dict(self._settlement)

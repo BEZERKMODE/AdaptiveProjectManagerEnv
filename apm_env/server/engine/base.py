@@ -88,6 +88,7 @@ class EngineState:
     PENALTY_BURNOUT_MULTIPLIER: float
     PENALTY_REASSIGNMENT: float
     REWARD_NORMALIZE_FACTOR: float
+    REWARD_TERMINAL_SCORE: float
     TECH_DEBT_QUALITY_THRESHOLD: float
     TECH_DEBT_OVERTIME_PENALTY: float
     TECH_DEBT_BUG_EFFORT_RATIO: float
@@ -111,6 +112,9 @@ class EngineState:
         ) -> bool: ...
 
         def _sync_blocked_statuses(self) -> List[str]: ...
+
+        # Defined by ObservationMixin; used by RewardsMixin for the terminal reward.
+        def _grade(self) -> float: ...
 
     @property
     def _project(self) -> ProjectState:

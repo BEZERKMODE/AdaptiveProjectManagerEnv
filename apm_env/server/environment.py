@@ -145,6 +145,10 @@ class AdaptiveProjectManagerEnv(
     # the scaling linear, so returns stay proportional to the raw reward; the
     # clip only guards states no measured rollout reached.
     REWARD_NORMALIZE_FACTOR = _DEFAULTS.reward_normalize_factor
+    # Paid on the final step: REWARD_TERMINAL_SCORE x final score (raw units),
+    # i.e. 20 x final score after scaling. Chosen so that the return follows
+    # the final score (see Reward_Design.md, "Terminal Reward").
+    REWARD_TERMINAL_SCORE = _DEFAULTS.reward_terminal_score
 
     # Technical debt mechanics (medium/hard only)
     TECH_DEBT_QUALITY_THRESHOLD = _DEFAULTS.tech_debt_quality_threshold
@@ -176,6 +180,7 @@ class AdaptiveProjectManagerEnv(
         "overdue",
         "burnout",
         "reassignment",
+        "terminal_score",
     )
 
     def __init__(self) -> None:
@@ -425,14 +430,19 @@ class AdaptiveProjectManagerEnv(
             accepted_assignments=accepted_assignments,
             prev_assignments=prev_assignments,
         )
-        reward = self._scale_reward(raw_reward)
-        self._cumulative_reward += reward
 
         # 9. Update stakeholder satisfaction
         self._update_stakeholder_satisfaction()
 
         # 10. Check termination
         self._check_termination()
+
+        # 11. The final step also pays the terminal reward (see _terminal_reward)
+        terminal = self._terminal_reward() if self._done else 0.0
+        reward_breakdown["terminal_score"] = terminal
+        raw_reward += terminal
+        reward = self._scale_reward(raw_reward, terminal=terminal)
+        self._cumulative_reward += reward
 
         observation = self._create_observation(
             reward=reward, raw_reward=raw_reward, reward_breakdown=reward_breakdown
