@@ -51,6 +51,7 @@ secrets.yaml
 # Jupyter Notebook
 .ipynb_checkpoints/
 *.ipynb
+!examples/*.ipynb
 
 # macOS
 .DS_Store
