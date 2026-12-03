@@ -43,6 +43,13 @@ dev = [
     "mypy==2.4.1",
     "types-PyYAML>=6.0",
 ]
+# Reinforcement-learning tooling (plan #114): the Gymnasium wrapper
+# apm_env.gym_env. Optional, so the server and the default test job stay
+# light; tests that need it skip without it.
+rl = [
+    "gymnasium>=1.0.0",
+    "numpy>=1.24",
+]
 
 [project.scripts]
 # Server entry point - enables running via: uv run --project . server

@@ -611,6 +611,19 @@ uv run python scripts/benchmark.py --config benchmark.yaml --dry-run   # no endp
 
 The committed leaderboard has only the built-in policies so far; LLM rows need a run with credentials.
 
+### Reinforcement learning (Gymnasium)
+
+`apm_env/gym_env.py` wraps the environment as a `gymnasium.Env` for RL libraries; it needs the optional `rl` extra (`uv sync --extra rl`). `ProjectManagerGymEnv` encodes the observation as a fixed-size `Box` (tasks, employees and risks padded to `max_tasks`/`max_employees`/`max_risks` slots; the layout is in the module docstring and `observation_layout()`), the action as a `MultiDiscrete` (per employee: keep, rest or assign to a task slot; the contingency; escalation; risk mitigation; contractor release), and exposes `action_masks()` in sb3-contrib's MaskablePPO convention. Generated scenarios draw their project seed from the train split (or `split="test"`), so a fixed `reset(seed=...)` replays the same episode. The step reward is the environment's `reward`; `info` has the breakdown and, at the end, `final_score`.
+
+```python
+import gymnasium as gym
+import apm_env.gym_env  # registers apm_env/ProjectManager-v0
+
+env = gym.make("apm_env/ProjectManager-v0", task_id=["easy", "generated_easy"])
+obs, info = env.reset(seed=0)
+masks = env.unwrapped.action_masks()
+```
+
 ### Run Locally (No Docker)
 
 ```python
@@ -750,6 +763,7 @@ One-time maintainer setup:
 │   ├── client.py                    # HTTP/WebSocket environment client
 │   ├── names.py                     # Distribution, import, env and image names (see Names)
 │   ├── trajectories.py              # JSONL episode logs (docs/TRAJECTORIES.md)
+│   ├── gym_env.py                   # Gymnasium wrapper with action masks (`rl` extra)
 │   ├── server/
 │   │   ├── app.py                   # FastAPI application (`apm_env.server.app:app`)
 │   │   ├── info.py                  # GET /tasks and GET /version

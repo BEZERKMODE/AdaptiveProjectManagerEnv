@@ -16,14 +16,26 @@ def _normalize(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def _runtime_requirements() -> set:
-    """Names of the installed project's non-extra requirements."""
+# Modules that only work with an optional extra installed: path -> extra.
+# Their imports must be declared in that extra instead of the core
+# dependencies (plan #114).
+OPTIONAL_FILES = {"apm_env/gym_env.py": "rl"}
+
+
+def _requirements(extra=None) -> set:
+    """Names of the installed project's core requirements, or those of ``extra``."""
     names = set()
     for requirement in requires(DISTRIBUTION) or []:
-        if "extra ==" in requirement:
+        marker = re.search(r"extra\s*==\s*['\"]([^'\"]+)['\"]", requirement)
+        if (marker.group(1) if marker else None) != extra:
             continue
         names.add(_normalize(re.split(r"[\s\[<>=!~;]", requirement, maxsplit=1)[0]))
     return names
+
+
+def _runtime_requirements() -> set:
+    """Names of the installed project's non-extra requirements."""
+    return _requirements()
 
 
 def _top_level_imports(path: Path) -> set:
@@ -36,11 +48,16 @@ def _top_level_imports(path: Path) -> set:
     return modules
 
 
-def _third_party_imports() -> dict:
-    """Map each imported third-party module to the files importing it."""
+def _third_party_imports(optional=False) -> dict:
+    """
+    Map each imported third-party module to the files importing it: those of
+    the core files, or with ``optional`` those of OPTIONAL_FILES.
+    """
     files = sorted((REPO_ROOT / "apm_env").rglob("*.py")) + [REPO_ROOT / "inference.py"]
     found: dict = {}
     for path in files:
+        if (path.relative_to(REPO_ROOT).as_posix() in OPTIONAL_FILES) != optional:
+            continue
         for module in _top_level_imports(path):
             if module in sys.stdlib_module_names or module == "apm_env":
                 continue
@@ -63,3 +80,23 @@ def test_imported_module_is_a_declared_dependency(module):
         f"{module} (imported by {IMPORTS[module]}) comes from {sorted(distributions)}, "
         "which is not a direct dependency in pyproject.toml"
     )
+
+
+OPTIONAL_IMPORTS = _third_party_imports(optional=True)
+
+
+def test_the_scan_finds_the_optional_imports():
+    assert {"gymnasium", "numpy"} <= set(OPTIONAL_IMPORTS)
+
+
+@pytest.mark.parametrize("module", sorted(OPTIONAL_IMPORTS))
+def test_optional_module_is_declared_in_its_extra(module):
+    """Checked without the extra installed too (then by the module's own name)."""
+    extras = {OPTIONAL_FILES[path] for path in OPTIONAL_IMPORTS[module]}
+    distributions = {_normalize(d) for d in packages_distributions().get(module, [])}
+    candidates = distributions or {_normalize(module)}
+    for extra in extras:
+        assert candidates & _requirements(extra), (
+            f"{module} (imported by {OPTIONAL_IMPORTS[module]}) is not declared in the "
+            f"{extra!r} extra in pyproject.toml"
+        )
