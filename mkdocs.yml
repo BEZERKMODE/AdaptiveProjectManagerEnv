@@ -1,0 +1,44 @@
+site_name: Adaptive Project Manager Environment
+site_description: An OpenEnv reinforcement-learning environment that simulates software project management under uncertainty.
+site_url: https://virushacks.github.io/AdaptiveProjectManagerEnv/
+repo_url: https://github.com/VirusHacks/AdaptiveProjectManagerEnv
+repo_name: VirusHacks/AdaptiveProjectManagerEnv
+edit_uri: edit/main/docs/
+
+# The pages are the Markdown files in docs/ (also readable on GitHub as they
+# are). The README, CHANGELOG and CONTRIBUTING live in the repository root and
+# are linked to on GitHub, not copied.
+docs_dir: docs
+strict: true
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.suggest
+
+markdown_extensions:
+  - tables
+  - admonition
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+nav:
+  - Home: index.md
+  - Understand the problem:
+      - Problem: Problem.md
+      - Architecture: Architecture.md
+      - Tasks: Tasks.md
+  - Design:
+      - State and actions: State_Actions.md
+      - Reward design: Reward_Design.md
+  - Results:
+      - Leaderboard: LEADERBOARD.md
+      - Results (historical report): RESULTS.md
+  - Reference:
+      - Trajectory format: TRAJECTORIES.md
+      - Accessibility: ACCESSIBILITY.md

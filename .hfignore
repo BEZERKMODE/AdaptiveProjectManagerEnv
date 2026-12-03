@@ -9,3 +9,4 @@ __pycache__/
 outputs/
 tests/
 test_*.py
+site/

@@ -2,7 +2,7 @@
 
 docs/leaderboard.json holds the built-in policies' scores, and
 tests/test_benchmark.py checks it against a fresh run; these tests check that
-the README and Tasks.md quote the same numbers, so a change to the simulation
+the README and docs/Tasks.md quote the same numbers, so a change to the simulation
 or the scoring can't leave stale baselines in the docs.
 """
 
@@ -59,7 +59,7 @@ def test_the_readme_baseline_tables_are_current(policy, label, bold):
     ],
 )
 def test_the_tasks_doc_baselines_are_current(policy, label):
-    tasks_md = (REPO_ROOT / "Tasks.md").read_text(encoding="utf-8")
+    tasks_md = (REPO_ROOT / "docs" / "Tasks.md").read_text(encoding="utf-8")
     sections = tasks_md.split("### Baseline Performance")[1:]
     assert len(sections) == len(SCENARIOS)
     scores = _scores()[policy]

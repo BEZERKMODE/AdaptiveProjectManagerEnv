@@ -35,7 +35,7 @@ def rollout(task_id: str, policy: Policy) -> List[float]:
     while not obs.done:
         obs = env.step(policy.act(obs))
         # The dense part only: the final step's terminal_score is scaled
-        # separately and never clipped (Reward_Design.md, "Terminal Reward").
+        # separately and never clipped (docs/Reward_Design.md, "Terminal Reward").
         raws.append(obs.raw_reward - obs.reward_breakdown["terminal_score"])
     return raws
 

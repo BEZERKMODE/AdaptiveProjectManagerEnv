@@ -154,7 +154,7 @@ class AdaptiveProjectManagerEnv(
     REWARD_NORMALIZE_FACTOR = _DEFAULTS.reward_normalize_factor
     # Paid on the final step: REWARD_TERMINAL_SCORE x final score (raw units),
     # i.e. 20 x final score after scaling. Chosen so that the return follows
-    # the final score (see Reward_Design.md, "Terminal Reward").
+    # the final score (see docs/Reward_Design.md, "Terminal Reward").
     REWARD_TERMINAL_SCORE = _DEFAULTS.reward_terminal_score
 
     # Technical debt mechanics (scenarios that set technical_debt)

@@ -6,7 +6,7 @@
 
 ---
 
-> **Historical report.** This is the test report of April 7, 2026, before scores were versioned (implicitly `SCORING_VERSION` 1). The reward and grader have changed since (see [CHANGELOG.md](../CHANGELOG.md)), so its scores and rewards are not comparable with current ones, and some mechanics it describes have changed. Current baseline scores are in section 9.0 below, the README's [Baseline Scores](../README.md#baseline-scores) and [LEADERBOARD.md](LEADERBOARD.md).
+> **Historical report.** This is the test report of April 7, 2026, before scores were versioned (implicitly `SCORING_VERSION` 1). The reward and grader have changed since (see [CHANGELOG.md](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/blob/main/CHANGELOG.md)), so its scores and rewards are not comparable with current ones, and some mechanics it describes have changed. Current baseline scores are in section 9.0 below, the README's [Baseline Scores](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/blob/main/README.md#baseline-scores) and [LEADERBOARD.md](LEADERBOARD.md).
 
 ---
 

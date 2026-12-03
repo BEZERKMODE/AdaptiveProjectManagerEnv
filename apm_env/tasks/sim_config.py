@@ -94,14 +94,14 @@ class SimConfig(BaseModel):
     penalty_reassignment: float = Field(
         0.5, ge=0, description="Per accepted reassignment off an unfinished task"
     )
-    # reward = clip(raw / reward_normalize_factor, -1, 1); see Reward_Design.md
+    # reward = clip(raw / reward_normalize_factor, -1, 1); see docs/Reward_Design.md
     # and the note on REWARD_NORMALIZE_FACTOR in server/environment.py.
     reward_normalize_factor: float = Field(
         40.0, gt=0, description="Divisor that scales the raw step reward"
     )
     # Terminal reward: the final step also pays reward_terminal_score x the
     # final score (raw units), scaled by reward_normalize_factor but not
-    # clipped, so the episode return follows the grader (Reward_Design.md).
+    # clipped, so the episode return follows the grader (docs/Reward_Design.md).
     reward_terminal_score: float = Field(
         800.0, ge=0, description="Raw reward per unit of final score, paid on the final step"
     )

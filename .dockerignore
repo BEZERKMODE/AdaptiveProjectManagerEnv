@@ -93,3 +93,6 @@ secrets.yaml
 logs/
 tmp/
 .tmp/
+
+# Built documentation site
+site/

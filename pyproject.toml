@@ -69,6 +69,12 @@ llm-train = [
     "accelerate>=1.0.0",
 ]
 
+# Documentation site (plan #128): `uv run --extra docs mkdocs serve`.
+docs = [
+    "mkdocs>=1.6.0",
+    "mkdocs-material>=9.5.0",
+]
+
 [project.scripts]
 # Server entry point - enables running via: uv run --project . server
 server = "apm_env.server.app:main"
