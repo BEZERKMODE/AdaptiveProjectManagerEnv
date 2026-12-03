@@ -1,0 +1,231 @@
+# Data Platform Migration (difficulty: hard)
+#
+# Moving a company's analytics from an on-premise warehouse to a cloud
+# data platform, with the old system running until the new one reconciles.
+# - 5 employees, two of them junior (skill proficiency below 1)
+# - 13 tasks, including the buy-vs-build pair task_3/task_4
+#   (+ a data-residency review added on day 4)
+# - 22 working days
+# - Day 4: the auditors add a data-residency review (due day 10)
+# - Day 8: the senior data engineer (Priya) is out for 3 days
+# - Day 11: legacy data is dirtier than profiled: Historical Backfill +3 effort
+# - Day 14: if the team is burned out, migration and database work halves
+#   for 3 days
+# - Day 17: the platform engineer (Hiro) is pulled onto a legacy outage for
+#   2 days
+# - Contractors take 2 days to start (sim_config contractor_lead_time)
+#
+# What it tests: buy-vs-build on the critical path (a managed warehouse
+# costs 20,000 up front but takes 1 day of infrastructure work; a
+# self-hosted cluster is free but takes 5 days of the only platform
+# engineer); a long migration chain (schema -> ingestion -> backfill ->
+# reconciliation -> decommission) that needs the scarce migration skill,
+# held at full strength only by Priya; juniors who work at reduced speed
+# (Lucas at 0.6 on migration), so who does what matters, not just who is
+# free; and a contractor who must be hired ahead of need, since they only
+# arrive two days later.
+#
+# Scenario definition, loaded by tasks/loader.py and checked by
+# tasks/validation.py. Employees, tasks and risks use the fields of
+# EmployeeState, TaskState and RiskState (models.py); a task added by an
+# add_task event is a TaskState too. Fields left out take the model defaults.
+
+task_id: data_platform_migration
+name: Data Platform Migration
+seed: 7331
+total_days: 22
+budget_total: 140000.0
+daily_burn_rate: 5000.0
+# A migration consultancy: data and platform specialists.
+contractor_skills: [migration, database, infrastructure]
+sim_config:
+  contractor_lead_time: 2
+employees:
+  - id: emp_1
+    name: Priya
+    skills: [database, migration]
+  - id: emp_2
+    name: Lucas
+    skills: [migration, database]
+    skill_levels: {migration: 0.6, database: 0.8}  # Junior data engineer
+  - id: emp_3
+    name: Grace
+    skills: [backend, api]
+  - id: emp_4
+    name: Hiro
+    skills: [devops, infrastructure, documentation]
+  - id: emp_5
+    name: Fatima
+    skills: [security, compliance, qa]
+    skill_levels: {qa: 0.7}  # A governance lead who can run QA, slowly
+tasks:
+  - id: task_1
+    name: Data Inventory and Lineage
+    priority: high
+    required_skill: database
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: []
+    is_critical_path: true
+  - id: task_2
+    name: Cloud Landing Zone
+    priority: critical
+    required_skill: infrastructure
+    original_effort: 3.0
+    remaining_effort: 3.0
+    dependencies: []
+    is_critical_path: true
+  - id: task_3
+    name: Adopt Managed Warehouse (Buy)
+    priority: critical
+    required_skill: infrastructure
+    original_effort: 1.0
+    remaining_effort: 1.0
+    dependencies: [task_2]
+    is_critical_path: true
+    mutually_exclusive_with: task_4
+    fixed_cost: 20000.0
+  - id: task_4
+    name: Self-Hosted Cluster (Build)
+    priority: critical
+    required_skill: devops
+    original_effort: 5.0
+    remaining_effort: 5.0
+    dependencies: [task_2]
+    is_critical_path: true
+    mutually_exclusive_with: task_3
+  - id: task_5
+    name: Schema Translation
+    priority: critical
+    required_skill: database
+    original_effort: 3.0
+    remaining_effort: 3.0
+    dependencies: [task_1]
+    is_critical_path: true
+  - id: task_6
+    name: Ingestion Pipelines
+    priority: critical
+    required_skill: migration
+    original_effort: 4.0
+    remaining_effort: 4.0
+    # Needs a warehouse, whichever way it is provisioned
+    dependencies: [task_3, task_4, task_5]
+    is_critical_path: true
+  - id: task_7
+    name: Historical Backfill
+    priority: high
+    required_skill: migration
+    original_effort: 3.0
+    remaining_effort: 3.0
+    dependencies: [task_6]
+    is_critical_path: true
+  - id: task_8
+    name: Access Controls and PII Masking
+    priority: critical
+    required_skill: security
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: [task_5]
+    is_critical_path: true
+  - id: task_9
+    name: Query API for Consumers
+    priority: high
+    required_skill: api
+    original_effort: 3.0
+    remaining_effort: 3.0
+    dependencies: [task_6]
+    is_critical_path: false
+  - id: task_10
+    name: Dual-Run Reconciliation
+    priority: critical
+    required_skill: qa
+    original_effort: 3.0
+    remaining_effort: 3.0
+    dependencies: [task_7, task_8]
+    is_critical_path: true
+  - id: task_11
+    name: Repoint Dashboards
+    priority: medium
+    required_skill: backend
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: [task_9]
+    is_critical_path: false
+  - id: task_12
+    name: Decommission Legacy Warehouse
+    priority: high
+    required_skill: devops
+    original_effort: 1.0
+    remaining_effort: 1.0
+    dependencies: [task_10]
+    is_critical_path: true
+  - id: task_13
+    name: Platform Runbooks
+    priority: low
+    required_skill: documentation
+    original_effort: 1.0
+    remaining_effort: 1.0
+    dependencies: [task_3, task_4]
+    is_critical_path: false
+risks:
+  - id: risk_1
+    name: Regulatory review
+    probability: 1.0
+    impact: Auditors require a data-residency review
+    trigger_day: 4
+  - id: risk_2
+    name: Key person unavailable
+    probability: 1.0
+    impact: The senior data engineer is out for 3 days
+    trigger_day: 8
+  - id: risk_3
+    name: Legacy data quality
+    probability: 1.0
+    impact: Historical Backfill +3 effort
+    trigger_day: 11
+  - id: risk_4
+    name: Migration fatigue
+    probability: 1.0
+    impact: If average burnout is high, migration and database work halves for 3 days
+    trigger_day: 14
+  - id: risk_5
+    name: Legacy outage
+    probability: 1.0
+    impact: The platform engineer is pulled onto the old system for 2 days
+    trigger_day: 17
+scheduled_events:
+  - day: 4
+    type: add_task
+    task:
+      id: task_14
+      name: Data Residency Review
+      priority: critical
+      required_skill: compliance
+      original_effort: 2.0
+      remaining_effort: 2.0
+      dependencies: []
+      is_critical_path: true
+      deadline_day: 10
+    message: 'Auditors require a data-residency review before customer data moves (due day 10)'
+  - day: 8
+    type: employee_unavailable
+    employee_id: emp_1
+    duration: 3
+    message: Priya is out sick for 3 days
+  - day: 11
+    type: task_effort_increase
+    task_id: task_7
+    effort_increase: 3.0
+    message: Legacy tables are dirtier than profiled (+3 effort for Historical Backfill)
+  - day: 14
+    type: burnout_check
+    threshold: 0.6
+    affected_skills: [migration, database]
+    productivity_penalty: 0.5
+    duration: 3
+    message: Migration fatigue is slowing the data team down
+  - day: 17
+    type: employee_unavailable
+    employee_id: emp_4
+    duration: 2
+    message: Hiro is pulled onto a legacy warehouse outage for 2 days
