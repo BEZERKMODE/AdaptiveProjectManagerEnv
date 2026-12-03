@@ -1,0 +1,44 @@
+name: release
+
+# Creates the GitHub release for a pushed version tag (vX.Y.Z), with that
+# version's CHANGELOG.md section as the notes. publish.yml (PyPI) runs on the
+# same tag.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  github-release:
+    name: create the GitHub release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # create the release
+    steps:
+      - uses: actions/checkout@v7
+
+      # Fails if CHANGELOG.md has no non-empty "## [X.Y.Z]" section. The
+      # script is standard library only, so the runner's python3 will do.
+      - name: Release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python3 scripts/changelog_section.py "$TAG" > "$RUNNER_TEMP/notes.md"
+
+      # A version with a pre-release part (1.2.0rc1, 1.2.0b2, ...) is marked
+      # as a pre-release.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=()
+          if [[ "$TAG" =~ (a|b|rc)[0-9]+$ ]]; then prerelease=(--prerelease); fi
+          gh release create "$TAG" --verify-tag --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" "${prerelease[@]}"
