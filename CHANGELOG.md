@@ -28,6 +28,11 @@ that section as the GitHub release notes.
   20 x the final score on top of its dense reward (`terminal_score` in the
   breakdown; scaled, not clipped), so the episode return follows the final
   score. Final scores are unchanged.
+- Also part of version 2: technical debt is a scenario setting
+  (`sim_config: {technical_debt: true}`) instead of a check for the task
+  ids `medium` and `hard`, so the aliases `startup_mvp_crunch` and
+  `enterprise_migration_crisis` now score exactly like their canonical ids.
+  `medium` and `hard` are unchanged, and so are all published baselines.
 
 ### Added
 
@@ -99,6 +104,38 @@ that section as the GitHub release notes.
     hidden until they happen; the grader still uses the true state.
   - `weekends`: a 7-day calendar whose weekend days are not worked but
     count toward the deadline.
+- Procedural scenarios (`apm_env/tasks/generator.py`): a whole project
+  (task graph, team, budget, timeline, disruptions linked to risks) from a
+  seed and difficulty knobs, validated like the YAML files. Task ids
+  `generated_easy`, `generated_medium` (alias `generated`),
+  `generated_hard` and `generated_expert`; for these `reset(seed=N)` is
+  honoured and generates project N.
+- Disjoint train and test seed ranges for the generated scenarios
+  (`apm_env/tasks/splits.py`) and `scripts/evaluate.py --split train|test
+  --n N` to measure generalisation on held-out projects.
+- Four hand-authored scenarios: Mobile App Launch (`mobile_app_launch`,
+  medium), Data Platform Migration (`data_platform_migration`, hard),
+  Security Incident Response (`security_incident_response`, medium) and
+  Open-Source 1.0 Release (`open_source_release`, easy), each with an alias,
+  baselines in the README and Tasks.md and a column in the leaderboard. The
+  medium- and hard-tier ones have technical debt.
+- An `expert` generator preset (`generated_expert`): larger, denser and
+  tighter than hard, with juniors (`junior_share`, `junior_level`),
+  communication overhead and a contractor lead time; its deadline estimate
+  accounts for both. Its baselines are a separate table in
+  `docs/LEADERBOARD.md` (heuristic 0.493, idle 0.258, random 0.111 over 20
+  held-out projects), outside the main table and its mean.
+- A curriculum (`apm_env/tasks/curriculum.py`, `CURRICULUM`): every
+  scenario and generator preset in four stages from easy to expert, and
+  `scripts/evaluate.py --curriculum` to score policies stage by stage. The
+  heuristic's stage means fall from stage to stage (0.863, 0.636, 0.537,
+  0.493).
+- A beam-search planner (`apm_env/solvers`) that searches the real
+  environment for completing and high-scoring action sequences, and
+  `scripts/solve.py`, which publishes the results with their action
+  sequences in `docs/best_known_scores.json`. Five of the seven
+  hand-authored scenarios are shown completable; the README lists each
+  scenario's best known score as a lower bound on the optimum.
 
 ### Changed
 
@@ -130,6 +167,8 @@ that section as the GitHub release notes.
 
 ### Fixed
 
+- The scenario aliases `startup_mvp_crunch` and `enterprise_migration_crisis`
+  never had technical debt (it was keyed on the task id); see Scoring.
 - Overtime: switched off when not requested; the productivity boost no
   longer compounds.
 - Cancelled tasks count as resolved and are left out of completion, the
