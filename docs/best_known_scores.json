@@ -1,0 +1,1558 @@
+{
+ "scoring_version": "2",
+ "scenarios": [
+  {
+   "task_id": "easy",
+   "best_score": 0.9363699999999999,
+   "completed": true,
+   "days": 9,
+   "completable": true,
+   "completing_score": 0.9363699999999999,
+   "heuristic_score": 0.8933583333333333,
+   "least_undelivered_effort": 0,
+   "settings": {
+    "beam_width": 16,
+    "random_candidates": 16,
+    "seed": 0,
+    "time_limit": null,
+    "objective": "both"
+   },
+   "rollouts": 4428,
+   "runtime_seconds": 5.543382333999034,
+   "timed_out": false,
+   "best_actions": [
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_1"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_2"
+      }
+     ],
+     "contingency_action": "hire_contractor"
+    },
+    {},
+    {
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_2"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_3"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_3"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_4"
+      }
+     ]
+    },
+    {
+     "contingency_action": "request_overtime",
+     "rest": [
+      "emp_2"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_4"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_5"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_5"
+      }
+     ]
+    },
+    {}
+   ],
+   "completing_actions": [
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_1"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_2"
+      }
+     ],
+     "contingency_action": "hire_contractor"
+    },
+    {},
+    {
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_2"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_3"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_3"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_4"
+      }
+     ]
+    },
+    {
+     "contingency_action": "request_overtime",
+     "rest": [
+      "emp_2"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_4"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_5"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_5"
+      }
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "task_id": "medium",
+   "best_score": 0.9621479166666668,
+   "completed": true,
+   "days": 15,
+   "completable": true,
+   "completing_score": 0.9621479166666668,
+   "heuristic_score": 0.6276863425925926,
+   "least_undelivered_effort": 0,
+   "settings": {
+    "beam_width": 16,
+    "random_candidates": 16,
+    "seed": 0,
+    "time_limit": null,
+    "objective": "both"
+   },
+   "rollouts": 6217,
+   "runtime_seconds": 26.478420624975115,
+   "timed_out": false,
+   "best_actions": [
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_2"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_3"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_1"
+      },
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_1"
+      }
+     ],
+     "contingency_action": "hire_contractor"
+    },
+    {
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_2"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_5"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_4"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_4"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_4"
+      },
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_5"
+      }
+     ]
+    },
+    {
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_6"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_6"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_6"
+      }
+     ]
+    },
+    {
+     "rest": [
+      "emp_3"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_6"
+      }
+     ]
+    },
+    {
+     "rest": [
+      "emp_3"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_8"
+      },
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_8"
+      }
+     ]
+    },
+    {
+     "rest": [
+      "contractor_1"
+     ]
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_7"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_9"
+      }
+     ]
+    },
+    {},
+    {}
+   ],
+   "completing_actions": [
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_2"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_3"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_1"
+      },
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_1"
+      }
+     ],
+     "contingency_action": "hire_contractor"
+    },
+    {
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_2"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_5"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_4"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_4"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_4"
+      },
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_5"
+      }
+     ]
+    },
+    {
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_6"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_6"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_6"
+      }
+     ]
+    },
+    {
+     "rest": [
+      "emp_3"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_6"
+      }
+     ]
+    },
+    {
+     "rest": [
+      "emp_3"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_8"
+      },
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_8"
+      }
+     ]
+    },
+    {
+     "rest": [
+      "contractor_1"
+     ]
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_7"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_9"
+      }
+     ]
+    },
+    {},
+    {}
+   ]
+  },
+  {
+   "task_id": "hard",
+   "best_score": 0.5656229438882437,
+   "completed": false,
+   "days": 22,
+   "completable": false,
+   "completing_score": null,
+   "heuristic_score": 0.4249887974052706,
+   "least_undelivered_effort": 6.413191759882863,
+   "settings": {
+    "beam_width": 16,
+    "random_candidates": 16,
+    "seed": 0,
+    "time_limit": null,
+    "objective": "both"
+   },
+   "rollouts": 16646,
+   "runtime_seconds": 79.54845795797883,
+   "timed_out": false,
+   "best_actions": [
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_1"
+      },
+      {
+       "employee_id": "emp_5",
+       "task_id": "task_3"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_1"
+      }
+     ]
+    },
+    {
+     "contingency_action": "request_overtime"
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_2"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_4"
+      },
+      {
+       "employee_id": "emp_5",
+       "task_id": "task_12"
+      }
+     ]
+    },
+    {
+     "contingency_action": "request_overtime"
+    },
+    {
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_4"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_5"
+      }
+     ]
+    },
+    {
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_6"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_7"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    },
+    {
+     "rest": [
+      "emp_3"
+     ]
+    },
+    {
+     "rest": [
+      "emp_3"
+     ]
+    },
+    {},
+    {
+     "rest": [
+      "emp_1",
+      "emp_2",
+      "emp_3"
+     ]
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_15"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_16"
+      },
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_10"
+      }
+     ],
+     "rest": [
+      "emp_1"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_5",
+       "task_id": "task_8"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_9"
+      },
+      {
+       "employee_id": "emp_5",
+       "task_id": "task_17"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_13"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_11"
+      }
+     ],
+     "contingency_action": "request_overtime",
+     "rest": [
+      "emp_2",
+      "emp_3"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_5",
+       "task_id": "task_17"
+      }
+     ],
+     "rest": [
+      "emp_1",
+      "emp_3"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_9"
+      }
+     ],
+     "rest": [
+      "emp_2"
+     ]
+    },
+    {
+     "rest": [
+      "emp_1",
+      "emp_2",
+      "emp_3",
+      "emp_4"
+     ]
+    }
+   ],
+   "completing_actions": null
+  },
+  {
+   "task_id": "mobile_app_launch",
+   "best_score": 0.914220202020202,
+   "completed": true,
+   "days": 14,
+   "completable": true,
+   "completing_score": 0.914220202020202,
+   "heuristic_score": 0.5512752970885324,
+   "least_undelivered_effort": 0,
+   "settings": {
+    "beam_width": 16,
+    "random_candidates": 16,
+    "seed": 0,
+    "time_limit": null,
+    "objective": "both"
+   },
+   "rollouts": 9810,
+   "runtime_seconds": 28.404414291959256,
+   "timed_out": false,
+   "best_actions": [
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_2"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_1"
+      },
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_7"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_2"
+      }
+     ],
+     "contingency_action": "hire_contractor"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_7"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_4"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_3"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_9"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_4"
+      }
+     ]
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_9"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_8"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_5"
+      },
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_6"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_6"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_11"
+      }
+     ]
+    },
+    {
+     "rest": [
+      "emp_2",
+      "emp_3"
+     ]
+    },
+    {},
+    {},
+    {},
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_10"
+      },
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_10"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    }
+   ],
+   "completing_actions": [
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_2"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_1"
+      },
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_7"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_2"
+      }
+     ],
+     "contingency_action": "hire_contractor"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_7"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_4"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_3"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_9"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_4"
+      }
+     ]
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_9"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_8"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_5"
+      },
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_6"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_6"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_11"
+      }
+     ]
+    },
+    {
+     "rest": [
+      "emp_2",
+      "emp_3"
+     ]
+    },
+    {},
+    {},
+    {},
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_10"
+      },
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_10"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    }
+   ]
+  },
+  {
+   "task_id": "data_platform_migration",
+   "best_score": 0.6053663294070271,
+   "completed": false,
+   "days": 22,
+   "completable": false,
+   "completing_score": null,
+   "heuristic_score": 0.5410548676130071,
+   "least_undelivered_effort": 1.5396470043456474,
+   "settings": {
+    "beam_width": 16,
+    "random_candidates": 16,
+    "seed": 0,
+    "time_limit": null,
+    "objective": "both"
+   },
+   "rollouts": 12852,
+   "runtime_seconds": 57.47621870896546,
+   "timed_out": false,
+   "best_actions": [
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_2"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_1"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_1"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_5"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_5"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_5"
+      }
+     ]
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_3"
+      },
+      {
+       "employee_id": "emp_5",
+       "task_id": "task_8"
+      }
+     ]
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_6"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_6"
+      }
+     ],
+     "rest": [
+      "emp_4"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_5",
+       "task_id": "task_14"
+      },
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_13"
+      }
+     ]
+    },
+    {},
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_6"
+      }
+     ]
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_7"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_9"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_7"
+      }
+     ]
+    },
+    {
+     "rest": [
+      "emp_2"
+     ]
+    },
+    {},
+    {
+     "rest": [
+      "emp_2"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_11"
+      }
+     ],
+     "rest": [
+      "emp_1"
+     ]
+    },
+    {
+     "rest": [
+      "emp_2"
+     ]
+    },
+    {
+     "rest": [
+      "emp_1",
+      "emp_2",
+      "emp_3"
+     ]
+    },
+    {
+     "contingency_action": "hire_contractor"
+    },
+    {},
+    {}
+   ],
+   "completing_actions": null
+  },
+  {
+   "task_id": "security_incident_response",
+   "best_score": 0.8724454285714286,
+   "completed": true,
+   "days": 14,
+   "completable": true,
+   "completing_score": 0.8724454285714286,
+   "heuristic_score": 0.6092932890365448,
+   "least_undelivered_effort": 0,
+   "settings": {
+    "beam_width": 16,
+    "random_candidates": 16,
+    "seed": 0,
+    "time_limit": null,
+    "objective": "both"
+   },
+   "rollouts": 7014,
+   "runtime_seconds": 27.18357920803828,
+   "timed_out": false,
+   "best_actions": [
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_1"
+      },
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_1"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_2"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_3"
+      },
+      {
+       "employee_id": "emp_5",
+       "task_id": "task_8"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_4"
+      }
+     ]
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_13"
+      },
+      {
+       "employee_id": "emp_5",
+       "task_id": "task_9"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_6"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_5"
+      }
+     ]
+    },
+    {
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_4"
+      }
+     ],
+     "contingency_action": "request_overtime",
+     "rest": [
+      "emp_2"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_10"
+      }
+     ],
+     "rest": [
+      "emp_1"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_7"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "bug_task_13_6"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "bug_task_13_6"
+      }
+     ],
+     "rest": [
+      "emp_2"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_11"
+      }
+     ]
+    },
+    {
+     "rest": [
+      "emp_2"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_5",
+       "task_id": "task_12"
+      }
+     ]
+    },
+    {}
+   ],
+   "completing_actions": [
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_1"
+      },
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_1"
+      }
+     ],
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_2"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_3"
+      },
+      {
+       "employee_id": "emp_5",
+       "task_id": "task_8"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_4"
+      }
+     ]
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_13"
+      },
+      {
+       "employee_id": "emp_5",
+       "task_id": "task_9"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_6"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_5"
+      }
+     ]
+    },
+    {
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_4"
+      }
+     ],
+     "contingency_action": "request_overtime",
+     "rest": [
+      "emp_2"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_10"
+      }
+     ],
+     "rest": [
+      "emp_1"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_7"
+      },
+      {
+       "employee_id": "emp_1",
+       "task_id": "bug_task_13_6"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "bug_task_13_6"
+      }
+     ],
+     "rest": [
+      "emp_2"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_11"
+      }
+     ]
+    },
+    {
+     "rest": [
+      "emp_2"
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_5",
+       "task_id": "task_12"
+      }
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "task_id": "open_source_release",
+   "best_score": 0.9319437500000001,
+   "completed": true,
+   "days": 13,
+   "completable": true,
+   "completing_score": 0.9319437500000001,
+   "heuristic_score": 0.8956840909090911,
+   "least_undelivered_effort": 0,
+   "settings": {
+    "beam_width": 16,
+    "random_candidates": 16,
+    "seed": 0,
+    "time_limit": null,
+    "objective": "both"
+   },
+   "rollouts": 5818,
+   "runtime_seconds": 18.959366250026505,
+   "timed_out": false,
+   "best_actions": [
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_1"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_3"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_6"
+      }
+     ]
+    },
+    {},
+    {
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_2"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_4"
+      },
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_2"
+      }
+     ]
+    },
+    {
+     "contingency_action": "hire_contractor"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_7"
+      },
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_9"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_5"
+      }
+     ]
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_11"
+      },
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_5"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_8"
+      }
+     ]
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_10"
+      }
+     ]
+    },
+    {
+     "contingency_action": "request_overtime",
+     "rest": [
+      "emp_2"
+     ]
+    },
+    {}
+   ],
+   "completing_actions": [
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_1"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_3"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_6"
+      }
+     ]
+    },
+    {},
+    {
+     "contingency_action": "request_overtime"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_1",
+       "task_id": "task_2"
+      },
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_4"
+      },
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_2"
+      }
+     ]
+    },
+    {
+     "contingency_action": "hire_contractor"
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_7"
+      },
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_9"
+      },
+      {
+       "employee_id": "emp_3",
+       "task_id": "task_5"
+      }
+     ]
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_4",
+       "task_id": "task_11"
+      },
+      {
+       "employee_id": "contractor_1",
+       "task_id": "task_5"
+      }
+     ]
+    },
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_8"
+      }
+     ]
+    },
+    {},
+    {
+     "assignments": [
+      {
+       "employee_id": "emp_2",
+       "task_id": "task_10"
+      }
+     ]
+    },
+    {
+     "contingency_action": "request_overtime",
+     "rest": [
+      "emp_2"
+     ]
+    },
+    {}
+   ]
+  }
+ ]
+}

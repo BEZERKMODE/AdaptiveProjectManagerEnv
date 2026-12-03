@@ -195,6 +195,24 @@ A stage's score is the mean of its entries' scores; a generated entry is average
 
 The heuristic scores 0.645 on `generated_hard` over the same seeds, so expert costs it about 0.15 (its best expert project scores 0.766, its best hard one 0.876).
 
+### Solvability and best known scores
+
+`apm_env/solvers/beam.py` is a planner that searches the real environment: the fixed scenarios are deterministic, so a sequence of actions always plays out the same way. It runs a beam search day by day over a reduced action space (each day a handful of complete plans: which available employee works on which workable task, built by a list scheduler that orders tasks by their remaining critical chain with randomised priorities, team sizes and rest thresholds, plus the heuristic's own action; contingencies limited to none, overtime, hiring the contractor and, when the budget runs low, emergency funding), rates each child by playing it to the end with three rollout policies, and keeps the best few. It runs once ranking by final score and once ranking by undelivered effort, which looks for a plan that delivers everything.
+
+`uv run python scripts/solve.py` runs it on every scenario and writes `docs/best_known_scores.json`, including the action sequences, so every claim can be replayed (`apm_env.solvers.replay`); `tests/test_solver.py` replays them, and also runs the planner itself with a small beam to find a completing plan for each completable scenario (a few seconds).
+
+| Scenario | Completable? | Best known score (lower bound) | Heuristic | Beam (width, random candidates) | Runtime |
+|---|---|---:|---:|---|---:|
+| `easy` | yes (score 0.936) | 0.936 | 0.893 | 16, 16 | 6 s |
+| `medium` | yes (score 0.962) | 0.962 | 0.628 | 16, 16 | 26 s |
+| `hard` | not shown (6.4 effort left at best) | 0.566 | 0.425 | 16, 16 | 80 s |
+| `mobile_app_launch` | yes (score 0.914) | 0.914 | 0.551 | 16, 16 | 28 s |
+| `data_platform_migration` | not shown (1.5 effort left at best) | 0.605 | 0.541 | 16, 16 | 57 s |
+| `security_incident_response` | yes (score 0.872) | 0.872 | 0.609 | 16, 16 | 27 s |
+| `open_source_release` | yes (score 0.932) | 0.932 | 0.896 | 16, 16 | 19 s |
+
+**Completable** means the planner found a sequence that delivers every in-scope task before the deadline (cancelled buy-vs-build alternatives aside), with the score of the best such sequence; it proves the scenario can be finished. "Not shown" is not a proof of the opposite: for `hard` and `data_platform_migration` no completing sequence has been found yet (the figure is the least effort any episode the search played left undelivered). The **best known score** is the best final score of any sequence found, a **lower bound on the optimum**, not the optimum: the search tries a few dozen plans a day out of an enormous action space. The gap to the heuristic (largest on `medium` and `mobile_app_launch`, about 0.35) is headroom that planning alone can reach.
+
 > Full task specifications: [Tasks.md](Tasks.md)
 
 ---
@@ -773,6 +791,8 @@ One-time maintainer setup:
 │   │   ├── heuristic.py             #   HeuristicPolicy, the baseline (inference.py's fallback)
 │   │   ├── random_policy.py         #   RandomPolicy (seeded)
 │   │   └── idle.py                  #   IdlePolicy (never acts)
+│   ├── solvers/                     # Planners that search the real environment
+│   │   └── beam.py                  #   Beam search: completing plans, best known scores
 │   └── graders/
 │       ├── base_grader.py           # Shared multi-dimensional scoring
 │       ├── easy_grader.py           # Easy task grader
@@ -795,6 +815,7 @@ One-time maintainer setup:
 │   ├── prompt_ablation.py           # Prompt variants x scenarios with an LLM (--dry-run without one)
 │   ├── benchmark.py                 # Models + built-in policies x scenarios -> docs/LEADERBOARD.md
 │   ├── benchmark.example.yaml       # Example model list for benchmark.py
+│   ├── solve.py                     # Beam-search planner on every scenario -> docs/best_known_scores.json
 │   ├── regen_golden.py              # Checks or (with --write) regenerates tests/golden/
 │   ├── wheel_smoke.py               # Smoke-tests an installed wheel (reset/step, server app)
 │   ├── server_smoke.py              # Smoke-tests a running server, e.g. the Docker image (HTTP + WebSocket)
