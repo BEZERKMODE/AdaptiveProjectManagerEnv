@@ -16,6 +16,7 @@ quick start, the full list of mechanics and the HTTP API.
 | [Tasks](Tasks.md) | Scenario specifications, teams, dependencies, scheduled events |
 | [State and actions](State_Actions.md) | Observation and action space design |
 | [Reward design](Reward_Design.md) | Reward derivation, weights, anti-exploit defenses |
+| [API reference](API.md) | Generated field tables for the action, observation and state models, the HTTP endpoints and the `Policy` interface |
 | [Leaderboard](LEADERBOARD.md) | Benchmarked models and built-in policies |
 | [Results](RESULTS.md) | The historical test report and the current section |
 | [Trajectory format](TRAJECTORIES.md) | The JSONL episode log schema |

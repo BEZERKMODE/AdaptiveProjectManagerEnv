@@ -40,5 +40,6 @@ nav:
       - Leaderboard: LEADERBOARD.md
       - Results (historical report): RESULTS.md
   - Reference:
+      - API reference: API.md
       - Trajectory format: TRAJECTORIES.md
       - Accessibility: ACCESSIBILITY.md

@@ -96,7 +96,9 @@ If unsure, run `scripts/regen_golden.py`: any difference means scores moved.
 - Add an entry under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md) for any
   user-visible change.
 - Documentation lives in `docs/` and is published with mkdocs; run
-  `uv run --extra docs mkdocs build --strict` after changing it.
+  `uv run --extra docs mkdocs build --strict` after changing it. `docs/API.md` is
+  generated: after changing a model or an endpoint, run
+  `uv run python scripts/gen_api_docs.py` (a test fails when it is stale).
 - Open the pull request against `main` and fill in the template.
   Scenario ideas have their own issue template.
 
