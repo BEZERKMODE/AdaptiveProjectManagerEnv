@@ -471,6 +471,15 @@ uv venv /tmp/apm-wheel --python 3.12 && uv pip install --python /tmp/apm-wheel/b
 (cd /tmp && /tmp/apm-wheel/bin/python -I "$OLDPWD/scripts/wheel_smoke.py")
 ```
 
+The Docker image is checked the same way (CI: `.github/workflows/docker.yml`): build it, start a container and run `scripts/server_smoke.py` against it (`/health`, `/tasks`, `/version`, `/dashboard`, `POST /reset`, the `409` for a session-less `POST /step`, and one full episode over the WebSocket), then check that the container runs as uid 1000 and its `HEALTHCHECK` turns healthy. The script works against any running server, `uv run server` included:
+
+```bash
+docker build -t adaptive-project-manager:latest . && docker run -d -p 8000:8000 adaptive-project-manager:latest
+uv run python scripts/server_smoke.py http://localhost:8000
+```
+
+`tests/test_dockerfile.py` checks the Dockerfile and `.dockerignore` statically (pinned base image and uv, non-root user, health check, what the build context keeps and leaves out), so those run without Docker.
+
 `tests/test_golden.py` replays a fixed action script per scenario and compares every step reward and the final state and score with `tests/golden/*.json`, so any change to the simulation or scoring fails until it is announced. After an intended change, run `python scripts/regen_golden.py` to see what moved, then `python scripts/regen_golden.py --write` to update the files (nothing is written without `--write`), and say so in the commit. Property-based tests (`tests/test_properties.py`, hypothesis) check bounds, the reward breakdown and determinism on random action sequences.
 
 All graders verified for bound compliance: scores always in [0.0, 1.0]. Deterministic seeds ensure reproducible results across runs.
@@ -535,6 +544,7 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 │   ├── reward_distribution.py       # Measures raw step rewards over many rollouts
 │   ├── regen_golden.py              # Checks or (with --write) regenerates tests/golden/
 │   ├── wheel_smoke.py               # Smoke-tests an installed wheel (reset/step, server app)
+│   ├── server_smoke.py              # Smoke-tests a running server, e.g. the Docker image (HTTP + WebSocket)
 │   └── validate_deployment.sh/.ps1  # Checks the HF Space, Docker build and `openenv validate`
 ├── tests/                           # pytest suite (`uv run pytest`)
 └── docs/
