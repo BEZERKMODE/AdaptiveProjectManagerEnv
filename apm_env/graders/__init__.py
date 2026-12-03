@@ -18,6 +18,8 @@ GRADER_REGISTRY = {
     "mobile": compute_final_score,
     "data_platform_migration": compute_final_score,
     "data_migration": compute_final_score,
+    "security_incident_response": compute_final_score,
+    "incident_response": compute_final_score,
     # Generated scenarios (tasks/generator.py) have no scenario-specific
     # rules: the base grader scores them.
     "generated_easy": compute_final_score,
