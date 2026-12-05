@@ -16,6 +16,7 @@ from .ui_core import (
     LocalManager,
     ReplayError,
     build_action_data,
+    burnout_level,
     cuttable_tasks,
     default_observation,
     dependency_figure,
@@ -23,6 +24,7 @@ from .ui_core import (
     is_generated,
     list_trajectory_files,
     load_replay,
+    metric_card,
     replay_frame,
     replay_summary,
     reset_kwargs,
@@ -44,12 +46,12 @@ CUSTOM_CSS = """
     --amber: #FFB84D;
     --cyan: #00D9FF;
     --green: #00FF88;
-    --red: #FF4757;
+    --red: #FF5C6A;
     --bg-dark: #0A0E1A;
     --bg-panel: #151B2D;
     --bg-card: #1E2738;
     --text-primary: #E8EAF0;
-    --text-secondary: #8B93B0;
+    --text-secondary: #A3ABC8;
     --border: #2A3447;
 }
 
@@ -57,20 +59,6 @@ CUSTOM_CSS = """
     background-color: var(--bg-dark) !important;
     font-family: 'IBM Plex Mono', monospace !important;
     color: var(--text-primary) !important;
-}
-
-/* Scanline Effect */
-.gradio-container::after {
-    content: " ";
-    display: block;
-    position: fixed;
-    top: 0; left: 0; bottom: 0; right: 0;
-    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%),
-                linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
-    z-index: 9999;
-    background-size: 100% 2px, 3px 100%;
-    pointer-events: none;
-    opacity: 0.3;
 }
 
 .mc-header {
@@ -130,7 +118,7 @@ CUSTOM_CSS = """
 }
 
 .metric-label {
-    font-size: 10px;
+    font-size: 12px;
     color: var(--text-secondary);
     text-transform: uppercase;
     margin-bottom: 5px;
@@ -158,7 +146,7 @@ CUSTOM_CSS = """
 }
 
 .event-log {
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.4;
     color: var(--text-primary);
     max-height: 300px;
@@ -207,9 +195,35 @@ button.secondary-btn {
 .score-table th, .score-table td { padding: 4px 6px; border-bottom: 1px solid var(--border); text-align: right; }
 .score-table th[scope="row"], .score-table th[scope="col"]:first-child { text-align: left; }
 
+.score-wrap { overflow-x: auto; }
+
+/* Keyboard focus is always visible */
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible,
+[role="combobox"]:focus-visible, [role="listbox"]:focus-visible, summary:focus-visible {
+    outline: 3px solid var(--amber) !important;
+    outline-offset: 2px;
+}
+
+/* No motion for people who ask for none */
+@media (prefers-reduced-motion: reduce) {
+    .status-dot { animation: none; }
+    .progress-bar-fill { transition: none; }
+}
+
+/* Phone layout (about 380px wide): stack the header, shrink type and padding */
+@media (max-width: 480px) {
+    .mc-header { flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 12px; }
+    .mc-title { font-size: 18px !important; letter-spacing: 1px; }
+    .metric-card { padding: 8px; }
+    .metric-value { font-size: 18px; }
+    .event-log { max-height: 200px; }
+    .score-table { font-size: 11px; }
+    .score-table th, .score-table td { padding: 3px 4px; }
+}
+
 .gradio-dropdown label, .gradio-textbox label, .gradio-checkboxgroup label {
     color: var(--cyan) !important;
-    font-size: 10px !important;
+    font-size: 12px !important;
     text-transform: uppercase !important;
 }
 
@@ -231,13 +245,16 @@ def format_burnout_html(name, value):
     elif percent > 40:
         color = "var(--amber)"
 
+    level = burnout_level(value)
     return f"""
     <div style="margin-bottom: 12px;">
-        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px;">
+        <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px;">
             <span>{name}</span>
-            <span style="color: {color};">{percent}% BURNOUT</span>
+            <span style="color: {color};">{percent}% BURNOUT ({level})</span>
         </div>
-        <div class="progress-bar-bg">
+        <div class="progress-bar-bg" role="progressbar" aria-label="{name} burnout"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}"
+             aria-valuetext="{percent}% burnout, {level}">
             <div class="progress-bar-fill" style="width: {percent}%; background: {color};"></div>
         </div>
     </div>
@@ -315,11 +332,11 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
             gr.HTML("""
             <div class="mc-header">
                 <div>
-                    <span class="mc-title">◉ MISSION CONTROL</span>
+                    <h1 class="mc-title">◉ MISSION CONTROL</h1>
                 </div>
                 <div style="display: flex; gap: 30px; font-size: 11px;">
                     <div style="display: flex; align-items: center;">
-                        <span class="status-dot"></span>
+                        <span class="status-dot" aria-hidden="true"></span>
                         <span style="letter-spacing: 1px;">SYSTEM: ACTIVE</span>
                     </div>
                 </div>
@@ -328,33 +345,27 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
 
         with gr.Row():
             # 2. LEFT PANEL: SITUATION
-            with gr.Column(scale=1):
-                gr.HTML('<div class="panel-title">📡 SITUATION</div>')
+            with gr.Column(scale=1, min_width=280):
+                gr.HTML('<h2 class="panel-title"><span aria-hidden="true">📡</span> SITUATION</h2>')
 
                 with gr.Row():
-                    comp_box = gr.HTML(
-                        '<div class="metric-card"><div class="metric-label">COMPLETION</div><div class="metric-value">0%</div></div>'
-                    )
-                    days_box = gr.HTML(
-                        '<div class="metric-card"><div class="metric-label">DAYS LEFT</div><div class="metric-value" style="color: var(--red);">0</div></div>'
-                    )
+                    comp_box = gr.HTML(metric_card("COMPLETION", "0%"))
+                    days_box = gr.HTML(metric_card("DAYS LEFT", "0", color="red"))
 
                 with gr.Row():
-                    block_box = gr.HTML(
-                        '<div class="metric-card"><div class="metric-label">BLOCKED</div><div class="metric-value" style="color: var(--amber);">0</div></div>'
-                    )
-                    budget_box = gr.HTML(
-                        '<div class="metric-card"><div class="metric-label">BUDGET</div><div class="metric-value" style="color: var(--green);">$0</div></div>'
-                    )
+                    block_box = gr.HTML(metric_card("BLOCKED", "0", color="amber"))
+                    budget_box = gr.HTML(metric_card("BUDGET", "$0", color="green"))
 
-                gr.HTML('<div class="panel-title" style="margin-top: 30px;">👥 TEAM STATUS</div>')
+                gr.HTML(
+                    '<h2 class="panel-title" style="margin-top: 30px;"><span aria-hidden="true">👥</span> TEAM STATUS</h2>'
+                )
                 team_meters = gr.HTML(
                     '<div class="event-log">Awaiting personnel deployment...</div>'
                 )
 
             # 3. CENTER PANEL: DECISIONS
-            with gr.Column(scale=1):
-                gr.HTML('<div class="panel-title">🎮 COMMANDS</div>')
+            with gr.Column(scale=1, min_width=280):
+                gr.HTML('<h2 class="panel-title"><span aria-hidden="true">🎮</span> COMMANDS</h2>')
 
                 task_selector = gr.Dropdown(
                     choices=scenario_choices(),
@@ -380,7 +391,6 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                 gr.Markdown("---")
 
                 # Structured Assignment Controls
-                gr.HTML('<div class="metric-label">PERSONNEL ASSIGNMENTS</div>')
                 auto_assign_btn = gr.Button("⚡ AUTO ASSIGN TASKS", variant="secondary")
                 assignment_df = gr.Dataframe(
                     headers=["Employee", "Skill", "Task Assignment"],
@@ -388,7 +398,8 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                     row_count=5,
                     column_count=3,
                     interactive=True,
-                    label=None,
+                    label="PERSONNEL ASSIGNMENTS (edit the Task Assignment column)",
+                    wrap=True,
                 )
 
                 with gr.Row():
@@ -402,9 +413,13 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                         ],
                         value="none",
                         label="CONTINGENCY PROTOCOL",
+                        min_width=140,
                     )
                     reprio_select = gr.Dropdown(
-                        choices=[], multiselect=True, label="PRIORITY ESCALATION"
+                        choices=[],
+                        multiselect=True,
+                        label="PRIORITY ESCALATION",
+                        min_width=140,
                     )
 
                 rest_select = gr.Dropdown(
@@ -437,27 +452,27 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                 )
 
             # 4. RIGHT PANEL: telemetry
-            with gr.Column(scale=1):
-                gr.HTML('<div class="panel-title">📈 TELEMETRY</div>')
+            with gr.Column(scale=1, min_width=280):
+                gr.HTML('<h2 class="panel-title"><span aria-hidden="true">📈</span> TELEMETRY</h2>')
                 reward_plot = gr.Plot(label="Cumulative Reward")
 
                 with gr.Row():
-                    step_rew_box = gr.HTML(
-                        '<div class="metric-card"><div class="metric-label">STEP REWARD</div><div class="metric-value" style="font-size: 18px;">0.00</div></div>'
-                    )
+                    step_rew_box = gr.HTML(metric_card("STEP REWARD", "0.00", size=18))
                     tot_rew_box = gr.HTML(
-                        '<div class="metric-card"><div class="metric-label">TOTAL ACCUMULATED</div><div class="metric-value" style="color: var(--cyan); font-size: 18px;">0.00</div></div>'
+                        metric_card("TOTAL ACCUMULATED", "0.00", color="cyan", size=18)
                     )
 
                 score_box = gr.HTML(score_html(None))
 
-                gr.HTML('<div class="panel-title" style="margin-top: 30px;">📜 LOGGING</div>')
+                gr.HTML(
+                    '<h2 class="panel-title" style="margin-top: 30px;"><span aria-hidden="true">📜</span> LOGGING</h2>'
+                )
                 event_log_html = gr.HTML(
                     '<div class="event-log" style="height: 250px;">Waiting for telemetry...</div>'
                 )
 
         # 5. TASK TIMELINE (Gantt chart of the days played so far)
-        gr.HTML('<div class="panel-title">TASK TIMELINE</div>')
+        gr.HTML('<h2 class="panel-title">TASK TIMELINE</h2>')
         gantt_plot = gr.Plot(label="Task progress by day (Gantt chart)")
 
         # 6. DEPENDENCY GRAPH (critical path highlighted)
@@ -527,10 +542,18 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                 return [gr.update()] * len(ui_outputs)
 
             # Format Metrics
-            comp_html = f'<div class="metric-card"><div class="metric-label">COMPLETION</div><div class="metric-value">{int(obs_dict.get("project_completion", 0) * 100)}%</div></div>'
-            days_html = f'<div class="metric-card"><div class="metric-label">DAYS LEFT</div><div class="metric-value" style="color: var(--red);">{obs_dict.get("days_remaining", 0)}</div></div>'
-            block_html = f'<div class="metric-card"><div class="metric-label">BLOCKED</div><div class="metric-value" style="color: var(--amber);">{obs_dict.get("blocked_tasks", 0)}</div></div>'
-            budget_html = f'<div class="metric-card"><div class="metric-label">BUDGET</div><div class="metric-value" style="color: var(--green);">${int(obs_dict.get("budget_remaining", 0))}</div></div>'
+            comp_html = metric_card(
+                "COMPLETION", f"{int(obs_dict.get('project_completion', 0) * 100)}%"
+            )
+            days_html = metric_card(
+                "DAYS LEFT", f"{obs_dict.get('days_remaining', 0)}", color="red"
+            )
+            block_html = metric_card(
+                "BLOCKED", f"{obs_dict.get('blocked_tasks', 0)}", color="amber"
+            )
+            budget_html = metric_card(
+                "BUDGET", f"${int(obs_dict.get('budget_remaining', 0))}", color="green"
+            )
 
             # Format Team
             team_html = '<div style="padding: 10px;">'
@@ -559,9 +582,11 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
             log_html = f'<div class="event-log" style="height: 250px;">{log_entries}</div>'
 
             # Rewards
-            step_rew_html = f'<div class="metric-card"><div class="metric-label">STEP REWARD</div><div class="metric-value" style="font-size: 18px;">{obs_dict.get("reward", 0):.2f}</div></div>'
+            step_rew_html = metric_card("STEP REWARD", f"{obs_dict.get('reward', 0):.2f}", size=18)
             total_rew = history[-1]["cumulative_reward"] if history else 0
-            tot_rew_html = f'<div class="metric-card"><div class="metric-label">TOTAL ACCUMULATED</div><div class="metric-value" style="color: var(--cyan); font-size: 18px;">{total_rew:.2f}</div></div>'
+            tot_rew_html = metric_card(
+                "TOTAL ACCUMULATED", f"{total_rew:.2f}", color="cyan", size=18
+            )
 
             options = obs_dict.get("ui_options") or {}
 

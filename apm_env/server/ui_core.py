@@ -710,7 +710,7 @@ def score_html(breakdown: Optional[Dict[str, Any]]) -> str:
     lines = [
         '<div class="score-card" role="status">',
         f'<div class="panel-title">EPISODE COMPLETE: FINAL SCORE {b["final_score"]:.3f}</div>',
-        '<table class="score-table"><caption>Grader components</caption>'
+        '<div class="score-wrap"><table class="score-table"><caption>Grader components</caption>'
         '<thead><tr><th scope="col">Component</th><th scope="col">Weight</th>'
         '<th scope="col">Score</th><th scope="col">Points</th></tr></thead><tbody>',
     ]
@@ -734,7 +734,7 @@ def score_html(breakdown: Optional[Dict[str, Any]]) -> str:
     lines.append(
         f"<tr><th scope='row'>Final score</th><td></td><td></td><td>{b['final_score']:.3f}</td></tr>"
     )
-    lines.append("</tbody></table>")
+    lines.append("</tbody></table></div>")
     if b["quality"] is not None:
         bugs = ", ".join(b["escaped_bugs"]) or "none"
         lines.append(f"<p>Quality: escaped bugs in {bugs}.</p>")
@@ -755,3 +755,40 @@ def score_html(breakdown: Optional[Dict[str, Any]]) -> str:
         lines.append(f"<p>Episode return (sum of step rewards): {b['episode_return']:.2f}.</p>")
     lines.append("</div>")
     return "".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Accessible HTML pieces (plan #125)
+# ---------------------------------------------------------------------------
+
+
+def metric_card(
+    label: str, value: str, color: Optional[str] = None, size: Optional[int] = None
+) -> str:
+    """
+    A labelled metric: a named group whose label and value read together.
+
+    ``color`` is one of the palette names (amber, cyan, green, red) and only
+    decorates the value; the label and the value carry the meaning.
+    """
+    style = ""
+    if color:
+        style += f"color: var(--{color});"
+    if size:
+        style += f" font-size: {size}px;"
+    style_attr = f' style="{style.strip()}"' if style else ""
+    return (
+        f'<div class="metric-card" role="group" aria-label="{label}: {value}">'
+        f'<div class="metric-label">{label}</div>'
+        f'<div class="metric-value"{style_attr}>{value}</div></div>'
+    )
+
+
+def burnout_level(value: float) -> str:
+    """The burnout meter's level as a word, so it doesn't rest on the bar's colour."""
+    percent = int(value * 100)
+    if percent > 70:
+        return "HIGH"
+    if percent > 40:
+        return "ELEVATED"
+    return "LOW"
