@@ -26,7 +26,7 @@ from ..models import (
     StakeholderState,
     TaskState,
 )
-from ..tasks import TASK_REGISTRY, UnknownTaskError, validate_scenario
+from ..tasks import TASK_REGISTRY, UnknownTaskError, is_seeded, validate_scenario
 from ..tasks.sim_config import SimConfig
 from ..tasks.skills import DEFAULT_CONTRACTOR_SKILLS
 from .engine import (
@@ -284,10 +284,14 @@ class AdaptiveProjectManagerEnv(
         Reset the environment with a specific task.
 
         Args:
-            seed: Not supported yet: every scenario uses its own fixed seed, so
-                passing a seed has no effect and emits a UserWarning.
+            seed: For a generated scenario ("generated", "generated_easy", ...;
+                tasks/generator.py), which scenario to generate (0 if None):
+                the same seed gives the same project and, for the same
+                actions, the same trajectory. A fixed scenario uses its own
+                seed, so passing one has no effect and emits a UserWarning.
             episode_id: Episode identifier (ignored, we generate our own)
-            task_id: Task identifier ("easy", "medium", "hard" or aliases)
+            task_id: Task identifier (a key of TASK_REGISTRY: "easy", "medium",
+                "hard", "generated", ... or an alias)
             **kwargs: Additional arguments (ignored)
 
         Returns:
@@ -297,13 +301,6 @@ class AdaptiveProjectManagerEnv(
             UnknownTaskError: If the task is unknown (a ValueError).
             ValueError: If the scenario config is invalid.
         """
-        if seed is not None:
-            warnings.warn(
-                f"reset(seed={seed}) is ignored: each scenario uses its own fixed seed.",
-                UserWarning,
-                stacklevel=2,
-            )
-
         # Normalize task_id (over HTTP it can be any JSON value, not just a str)
         if not isinstance(task_id, str):
             raise UnknownTaskError(task_id)
@@ -313,7 +310,18 @@ class AdaptiveProjectManagerEnv(
         if task_id_normalized not in TASK_REGISTRY:
             raise UnknownTaskError(task_id)
 
-        self._task_config = TASK_REGISTRY[task_id_normalized]()
+        loader = TASK_REGISTRY[task_id_normalized]
+        if is_seeded(loader):
+            # A generated scenario: the seed picks the project (0 by default)
+            self._task_config = loader(seed=seed)
+        else:
+            if seed is not None:
+                warnings.warn(
+                    f"reset(seed={seed}) is ignored: each scenario uses its own fixed seed.",
+                    UserWarning,
+                    stacklevel=2,
+                )
+            self._task_config = loader()
         validate_scenario(self._task_config, contractor_skills=self.CONTRACTOR_SKILLS)
         self._apply_sim_config(self._task_config.get("sim_config"))
 

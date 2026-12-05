@@ -3,6 +3,9 @@ Read-only information endpoints: GET /tasks and GET /version.
 
 /tasks describes each shipped scenario (from its YAML file, through
 TASK_REGISTRY) so a client can pick a task_id without reading the source.
+A generated scenario (tasks/generator.py) is described by the one reset()
+gives without a seed (seed 0), and marked "seeded": its figures change with
+reset()'s seed.
 /version reports the package version and SCORING_VERSION, the two numbers to
 quote next to any published score.
 """
@@ -14,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from ..graders.version import SCORING_VERSION
 from ..names import DISTRIBUTION_NAME, ENV_NAME
-from ..tasks import TASK_REGISTRY
+from ..tasks import TASK_REGISTRY, is_seeded
 
 
 class ScenarioSummary(BaseModel):
@@ -29,6 +32,11 @@ class ScenarioSummary(BaseModel):
     total_days: int = Field(description="Working days before the deadline")
     events: int = Field(description="Scheduled events")
     budget: float = Field(description="Starting budget")
+    seeded: bool = Field(
+        default=False,
+        description="Generated from reset()'s seed (figures shown for seed 0); "
+        "fixed scenarios ignore the seed",
+    )
 
 
 class TasksResponse(BaseModel):
@@ -77,6 +85,7 @@ def scenario_summaries() -> List[ScenarioSummary]:
                 total_days=config["total_days"],
                 events=len(events),
                 budget=config["budget_total"],
+                seeded=is_seeded(loader),
             )
         )
     return summaries
