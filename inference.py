@@ -91,7 +91,7 @@ SYSTEM_PROMPT = textwrap.dedent("""
        - "request_overtime": Increase short-term speed; increases long-term burnout.
        - "hire_contractor": Add capacity; reduces budget.
        - "defer_low_priority_work": Drop non-critical scope to focus on blockers.
-       - "request_emergency_funding": Grants +$20k instantly; slashes stakeholder satisfaction.
+       - "request_emergency_funding": Grants +$20k instantly (once per project); slashes stakeholder satisfaction.
        - "none": Default.
     8. LONG-TERM THINKING: Overtime today causes burnout tomorrow. Rushed work results in
        Technical Debt (bugs appearing in backlog 2-4 days later).

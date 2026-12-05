@@ -173,6 +173,9 @@ class ProjectState(BaseModel):
     low_priority_deferred: bool = Field(
         default=False, description="Whether low priority work is deferred"
     )
+    emergency_funding_used: bool = Field(
+        default=False, description="Whether the one-time emergency funding has been granted"
+    )
     stakeholder_satisfaction: float = Field(
         default=1.0, description="Stakeholder satisfaction (0-1)"
     )

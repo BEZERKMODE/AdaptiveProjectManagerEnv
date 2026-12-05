@@ -17,6 +17,7 @@ Version history:
          - escalating tasks to critical is limited to 3 tasks per episode
          - completion rewards and the grader use each task's original
            (scenario-defined) priority and critical flag
+         - emergency funding can be granted once per episode
 """
 
 SCORING_VERSION = "2"

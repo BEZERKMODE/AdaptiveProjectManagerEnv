@@ -197,7 +197,7 @@ Beyond task assignments, the agent can take strategic actions with long-term con
 | `request_overtime` | +20% productivity | Increases burnout faster |
 | `hire_contractor` | Adds a contractor (0.8 productivity, skills set per scenario) | Depletes budget |
 | `defer_low_priority_work` | Marks unfinished low-priority tasks `deferred` (one-time) and frees their employees | Deferred work counts as undelivered in the completion score |
-| `request_emergency_funding` | Adds $20,000 to the budget | Stakeholder satisfaction −0.15 |
+| `request_emergency_funding` | Adds $20,000 to the budget (one-time; later requests are refused at no cost) | Stakeholder satisfaction −0.15 |
 
 These are high-impact choices. Using overtime early may prevent a delay, but the accumulated burnout can trigger cascade failures later. Hiring a contractor saves time but consumes budget that affects the final score.
 
@@ -487,7 +487,7 @@ The environment is designed to support questions such as:
 
 - **Fixed scenarios.** Three hand-authored scenarios with fixed seeds; the `seed` argument to `reset` is currently ignored (passing one emits a `UserWarning`), so generalization to unseen projects is not yet measured.
 - **Deterministic disruptions.** Risks carry a probability field but always fire on their scheduled day.
-- **Reward-shaping loopholes.** Emergency funding can be requested repeatedly. Fixes ship as versioned scoring updates (see [Scoring Version](#scoring-version)) so that results remain comparable.
+- **Scoring changes.** Reward and grader fixes change scores, so results are only comparable within one `scoring_version` (see [Scoring Version](#scoring-version)); scores published before versioning used the implicit version 1.
 - **Baselines.** The LLM baseline uses a single model and prompt; heuristic and random ranges are approximate.
 
 ---
