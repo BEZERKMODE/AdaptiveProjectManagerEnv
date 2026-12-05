@@ -144,15 +144,35 @@ class EmployeeState(BaseModel):
 
 
 class RiskState(BaseModel):
-    """State of a risk event."""
+    """
+    State of a risk event.
+
+    Risks are informational: what happens on a risk's day is the scenario's
+    scheduled event for that day. ``triggered`` turns True on ``trigger_day``
+    (when a scheduled event fires that day), whatever ``probability`` says.
+    ``probability`` and ``mitigated`` are reserved: nothing reads them yet.
+    Stochastic risks (plan #94) and mitigation actions (plan #95) will use them.
+    """
 
     id: str = Field(..., description="Unique risk identifier")
     name: str = Field(default="", description="Risk description")
-    probability: float = Field(default=0.0, description="Probability of occurrence (0-1)")
+    probability: float = Field(
+        default=0.0,
+        description=(
+            "Reserved, not used yet: probability of occurrence (0-1). Risks currently "
+            "trigger on trigger_day regardless (stochastic risks are planned)"
+        ),
+    )
     impact: str = Field(default="", description="Description of impact")
     triggered: bool = Field(default=False, description="Whether risk has been triggered")
     trigger_day: Optional[int] = Field(default=None, description="Day when risk triggers")
-    mitigated: bool = Field(default=False, description="Whether risk has been mitigated")
+    mitigated: bool = Field(
+        default=False,
+        description=(
+            "Reserved, not used yet: whether the risk has been mitigated. Nothing sets "
+            "or reads it (mitigation actions are planned)"
+        ),
+    )
 
 
 class ProjectState(BaseModel):
