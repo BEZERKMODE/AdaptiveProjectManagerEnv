@@ -1,7 +1,7 @@
 """Tests for the id lookups the simulation engine uses instead of linear scans."""
 
-from models import TaskState
-from server.engine.base import index_by_id
+from apm_env.models import TaskState
+from apm_env.server.engine.base import index_by_id
 
 
 def _task(task_id, name):

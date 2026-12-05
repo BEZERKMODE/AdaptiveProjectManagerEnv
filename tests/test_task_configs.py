@@ -1,6 +1,6 @@
 """Tests for the scenario (task) configuration generators."""
 
-from tasks import get_easy_task, get_hard_task, get_medium_task
+from apm_env.tasks import get_easy_task, get_hard_task, get_medium_task
 
 
 def test_easy_task_config():

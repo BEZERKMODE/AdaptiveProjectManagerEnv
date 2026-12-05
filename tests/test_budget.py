@@ -2,7 +2,7 @@
 
 import pytest
 
-from models import ProjectAction
+from apm_env.models import ProjectAction
 
 NO_ACTION = ProjectAction()
 

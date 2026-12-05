@@ -2,10 +2,10 @@
 
 import pytest
 
-from models import Assignment, ProjectAction
-from server.environment import AdaptiveProjectManagerEnv
-from tasks import TASK_REGISTRY, get_easy_task, validate_scenario
-from tasks.sim_config import SimConfig
+from apm_env.models import Assignment, ProjectAction
+from apm_env.server.environment import AdaptiveProjectManagerEnv
+from apm_env.tasks import TASK_REGISTRY, get_easy_task, validate_scenario
+from apm_env.tasks.sim_config import SimConfig
 
 CONTRACTOR_SKILLS = AdaptiveProjectManagerEnv.CONTRACTOR_SKILLS
 WORK_ON_TASK_2 = ProjectAction(assignments=[Assignment(employee_id="emp_2", task_id="task_2")])

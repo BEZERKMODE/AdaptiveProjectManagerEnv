@@ -1,6 +1,6 @@
 """Tests for scheduled events in the medium and hard scenarios."""
 
-from models import Assignment, ProjectAction
+from apm_env.models import Assignment, ProjectAction
 
 
 def _advance_to_day(env, day):

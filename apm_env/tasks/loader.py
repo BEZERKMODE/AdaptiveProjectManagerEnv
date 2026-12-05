@@ -26,8 +26,7 @@ from typing import Any, Dict, List, Type, Union
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from models import EmployeeState, RiskState, TaskState
-
+from ..models import EmployeeState, RiskState, TaskState
 from .skills import DEFAULT_CONTRACTOR_SKILLS
 from .validation import validate_scenario
 

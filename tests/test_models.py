@@ -1,6 +1,6 @@
 """Tests for the Pydantic models."""
 
-from models import (
+from apm_env.models import (
     Assignment,
     EmployeeState,
     ProjectAction,

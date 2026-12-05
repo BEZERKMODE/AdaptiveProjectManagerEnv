@@ -30,26 +30,31 @@ dev = [
 
 [project.scripts]
 # Server entry point - enables running via: uv run --project . server
-server = "server.app:main"
+server = "apm_env.server.app:main"
 
 [tool.setuptools]
 include-package-data = true
-packages = ["server", "server.engine", "tasks", "graders"]
-package-dir = { "" = "." }
+
+# Only the apm_env package goes into the wheel. The top-level models.py,
+# client.py and server/ are checkout-only shims (see README "Project
+# structure"), and inference.py, scripts/ and tests/ run from the checkout.
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["apm_env*"]
 
 [tool.setuptools.package-data]
-"*" = ["*.yaml", "*.md"]
 # Scenario definitions (tasks/scenarios/ is a data directory, not a package)
-"tasks" = ["scenarios/*.yaml"]
+"apm_env.tasks" = ["scenarios/*.yaml"]
+# Static dashboard served at /dashboard
+"apm_env.server" = ["static/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Import test modules without inserting the repo's parent directory into
-# sys.path, and put the repo root on sys.path so `models`, `server`, `tasks`
-# and `graders` import the same way they do at runtime. Note: the repo root
-# has its own __init__.py, so pytest imports it as a package named after the
-# checkout directory; the checkout directory name must therefore be a valid
-# Python identifier until the package layout is fixed (plan #57).
+# Import test modules without inserting their parent directories into
+# sys.path, and put the repo root on sys.path so `apm_env`, `inference` and
+# `tests.golden_trajectories` import from the checkout even without an
+# install. The repo root is not a package, so the checkout directory can have
+# any name.
 addopts = ["--import-mode=importlib"]
 pythonpath = ["."]
 

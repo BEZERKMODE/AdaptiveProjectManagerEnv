@@ -4,8 +4,8 @@ from typing import get_args
 
 import pytest
 
-from models import ProjectAction
-from server.engine.contingency import CONTINGENCY_HANDLERS
+from apm_env.models import ProjectAction
+from apm_env.server.engine.contingency import CONTINGENCY_HANDLERS
 
 
 def test_every_contingency_action_has_a_handler():

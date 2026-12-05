@@ -4,7 +4,7 @@ from typing import Callable
 
 import pytest
 
-from server.environment import AdaptiveProjectManagerEnv
+from apm_env.server.environment import AdaptiveProjectManagerEnv
 
 TASK_IDS = ("easy", "medium", "hard")
 

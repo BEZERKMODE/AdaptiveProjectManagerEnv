@@ -2,14 +2,9 @@
 
 from typing import Any, Dict, Optional
 
+from ...graders import GRADER_REGISTRY, SCORING_VERSION
+from ...models import EmployeeState, ProjectObservation, RiskState, TaskState
 from .base import EngineState
-
-try:
-    from ...graders import GRADER_REGISTRY, SCORING_VERSION
-    from ...models import EmployeeState, ProjectObservation, RiskState, TaskState
-except ImportError:
-    from graders import GRADER_REGISTRY, SCORING_VERSION
-    from models import EmployeeState, ProjectObservation, RiskState, TaskState
 
 
 class ObservationMixin(EngineState):

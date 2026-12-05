@@ -1,5 +1,5 @@
-"""Adaptive Project Manager environment server components."""
+"""Thin entry-point package; the server code lives in ``apm_env.server``.
 
-from .environment import AdaptiveProjectManagerEnv
-
-__all__ = ["AdaptiveProjectManagerEnv"]
+Kept because OpenEnv's tooling (``openenv validate``) expects a top-level
+server/app.py. See server/app.py.
+"""

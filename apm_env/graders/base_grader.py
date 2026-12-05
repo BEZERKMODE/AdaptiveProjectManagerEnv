@@ -14,7 +14,7 @@ Final score formula:
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from models import ProjectState
+    from ..models import ProjectState
 
 
 def compute_final_score(state: "ProjectState") -> float:

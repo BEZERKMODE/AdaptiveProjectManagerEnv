@@ -2,12 +2,8 @@
 
 from typing import Dict, List, Optional
 
+from ...models import TaskState
 from .base import EngineState
-
-try:
-    from ...models import TaskState
-except ImportError:
-    from models import TaskState
 
 
 class TaskStatusMixin(EngineState):

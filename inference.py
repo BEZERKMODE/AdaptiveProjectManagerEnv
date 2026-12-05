@@ -25,8 +25,8 @@ from typing import Dict, List, Optional
 
 from openai import OpenAI
 
-from client import AdaptiveProjectManagerClient
-from models import Assignment, EmployeeState, ProjectAction, TaskState
+from apm_env.client import AdaptiveProjectManagerClient
+from apm_env.models import Assignment, EmployeeState, ProjectAction, TaskState
 
 
 def load_local_env_file(path: str = ".env") -> None:

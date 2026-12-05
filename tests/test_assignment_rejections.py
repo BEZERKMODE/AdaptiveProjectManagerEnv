@@ -2,7 +2,7 @@
 
 import pytest
 
-from models import Assignment, ProjectAction
+from apm_env.models import Assignment, ProjectAction
 
 
 def _assign(*pairs):

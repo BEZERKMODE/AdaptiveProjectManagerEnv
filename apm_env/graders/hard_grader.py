@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING
 from .base_grader import compute_final_score
 
 if TYPE_CHECKING:
-    from models import ProjectState
+    from ..models import ProjectState
 
 # End-of-episode burnout above this average costs extra (see module docstring)
 BURNOUT_PENALTY_THRESHOLD = 0.6

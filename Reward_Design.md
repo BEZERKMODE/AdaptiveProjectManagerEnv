@@ -2,7 +2,7 @@
 
 This document defines the reward function used in `AdaptiveProjectManagerEnv`, explains why each term exists, and shows how the design reduces reward hacking.
 
-The code is the source of truth: the step reward is `_calculate_reward` and `_scale_reward` in `server/environment.py`, and the final score is `graders/`. Every formula and constant below is taken from there. Results are only comparable within one `SCORING_VERSION` (`graders/version.py`, reported in every observation).
+The code is the source of truth: the step reward is `_calculate_reward` and `_scale_reward` in `apm_env/server/environment.py`, and the final score is `apm_env/graders/`. Every formula and constant below is taken from there. Results are only comparable within one `SCORING_VERSION` (`apm_env/graders/version.py`, reported in every observation).
 
 ## At a Glance
 
@@ -108,7 +108,7 @@ The divisor of 40 comes from measuring $R^{\text{raw}}$ over heuristic, idle and
 - $\gamma$: discount factor (training choice).
 - $\lambda$: final-score weight (training choice).
 
-All coefficients are class constants on `AdaptiveProjectManagerEnv`, whose defaults come from `SimConfig` (`tasks/sim_config.py`). The shipped scenarios all use the defaults; a scenario may override them with a `sim_config` mapping.
+All coefficients are class constants on `AdaptiveProjectManagerEnv`, whose defaults come from `SimConfig` (`apm_env/tasks/sim_config.py`). The shipped scenarios all use the defaults; a scenario may override them with a `sim_config` mapping.
 
 ---
 

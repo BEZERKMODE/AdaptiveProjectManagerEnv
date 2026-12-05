@@ -10,7 +10,7 @@ the diff and announce it in the commit (see the script's docstring).
 
 import pytest
 
-from graders import SCORING_VERSION
+from apm_env.graders import SCORING_VERSION
 from tests.golden_trajectories import SCENARIOS, differences, golden_path, load, play
 
 HOW_TO_REGENERATE = (

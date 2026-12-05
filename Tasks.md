@@ -2,7 +2,7 @@
 
 This document defines the three benchmark tasks used to evaluate agents in `AdaptiveProjectManagerEnv`.
 The tasks are intentionally progressive: each level adds a new planning challenge instead of only increasing size.
-Each scenario is defined as data in `tasks/scenarios/<name>.yaml` (format in `tasks/loader.py`) and checked by `tasks/validation.py` when it is loaded.
+Each scenario is defined as data in `apm_env/tasks/scenarios/<name>.yaml` (format in `apm_env/tasks/loader.py`) and checked by `apm_env/tasks/validation.py` when it is loaded.
 
 ## At a Glance
 

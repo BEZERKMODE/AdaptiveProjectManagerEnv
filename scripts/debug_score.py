@@ -17,8 +17,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from client import AdaptiveProjectManagerClient  # noqa: E402
-from models import Assignment, ProjectAction  # noqa: E402
+from apm_env.client import AdaptiveProjectManagerClient  # noqa: E402
+from apm_env.models import Assignment, ProjectAction  # noqa: E402
 
 
 async def debug_scoring():

@@ -8,12 +8,8 @@ action's effect for the current day.
 
 from typing import Callable, Dict
 
+from ...models import EmployeeState
 from .base import EngineState
-
-try:
-    from ...models import EmployeeState
-except ImportError:
-    from models import EmployeeState
 
 
 def _no_contingency(env: "ContingencyMixin") -> None:

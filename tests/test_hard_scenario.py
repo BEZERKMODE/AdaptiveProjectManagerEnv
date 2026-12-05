@@ -2,12 +2,12 @@
 
 import pytest
 
-from graders import grade_hard
-from graders.base_grader import compute_final_score
-from graders.hard_grader import BURNOUT_PENALTY_THRESHOLD
-from models import Assignment, EmployeeState, ProjectAction, ProjectState, TaskState
-from server.environment import AdaptiveProjectManagerEnv
-from tasks import get_hard_task
+from apm_env.graders import grade_hard
+from apm_env.graders.base_grader import compute_final_score
+from apm_env.graders.hard_grader import BURNOUT_PENALTY_THRESHOLD
+from apm_env.models import Assignment, EmployeeState, ProjectAction, ProjectState, TaskState
+from apm_env.server.environment import AdaptiveProjectManagerEnv
+from apm_env.tasks import get_hard_task
 
 BUILD_AUTH = "task_8"
 BUY_AUTH = "task_15"

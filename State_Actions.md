@@ -165,7 +165,7 @@ $$
 where:
 
 - $s = 1.0$ for a strong skill match,
-- $s = 0.5$ for a partial match (a related skill, listed in `tasks/skills.py`),
+- $s = 0.5$ for a partial match (a related skill, listed in `apm_env/tasks/skills.py`),
 - $s = 0$ otherwise.
 
 For $n$ assigned employees:

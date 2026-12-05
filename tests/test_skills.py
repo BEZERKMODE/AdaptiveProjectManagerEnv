@@ -2,10 +2,10 @@
 
 import pytest
 
-from models import ProjectAction
-from server.environment import AdaptiveProjectManagerEnv
-from tasks import TASK_REGISTRY
-from tasks.skills import (
+from apm_env.models import ProjectAction
+from apm_env.server.environment import AdaptiveProjectManagerEnv
+from apm_env.tasks import TASK_REGISTRY
+from apm_env.tasks.skills import (
     EXACT_MATCH,
     KNOWN_SKILLS,
     NO_MATCH,

@@ -2,8 +2,8 @@
 
 import pytest
 
-from models import Assignment, ProjectAction
-from tasks import TASK_REGISTRY
+from apm_env.models import Assignment, ProjectAction
+from apm_env.tasks import TASK_REGISTRY
 
 NO_ACTION = ProjectAction()
 

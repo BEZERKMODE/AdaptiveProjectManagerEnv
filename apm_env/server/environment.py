@@ -15,31 +15,17 @@ from uuid import uuid4
 from openenv.core.env_server.interfaces import Environment
 from openenv.core.env_server.types import State
 
-try:
-    from ..models import (
-        EmployeeState,
-        ProjectAction,
-        ProjectObservation,
-        ProjectState,
-        RiskState,
-        TaskState,
-    )
-    from ..tasks import TASK_REGISTRY, validate_scenario
-    from ..tasks.sim_config import SimConfig
-    from ..tasks.skills import DEFAULT_CONTRACTOR_SKILLS
-except ImportError:
-    from models import (
-        EmployeeState,
-        ProjectAction,
-        ProjectObservation,
-        ProjectState,
-        RiskState,
-        TaskState,
-    )
-    from tasks import TASK_REGISTRY, validate_scenario
-    from tasks.sim_config import SimConfig
-    from tasks.skills import DEFAULT_CONTRACTOR_SKILLS
-
+from ..models import (
+    EmployeeState,
+    ProjectAction,
+    ProjectObservation,
+    ProjectState,
+    RiskState,
+    TaskState,
+)
+from ..tasks import TASK_REGISTRY, validate_scenario
+from ..tasks.sim_config import SimConfig
+from ..tasks.skills import DEFAULT_CONTRACTOR_SKILLS
 from .engine import (
     AssignmentsMixin,
     BudgetMixin,

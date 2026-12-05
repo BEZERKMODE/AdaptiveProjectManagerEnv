@@ -1,8 +1,8 @@
 """Tests for the scoring version reported in every observation."""
 
-from client import AdaptiveProjectManagerClient
-from graders import SCORING_VERSION
-from models import ProjectAction
+from apm_env.client import AdaptiveProjectManagerClient
+from apm_env.graders import SCORING_VERSION
+from apm_env.models import ProjectAction
 
 
 def test_scoring_version_is_a_string():
