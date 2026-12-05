@@ -228,6 +228,7 @@ class Action(BaseModel):
         "request_emergency_funding",
     ]
     rest: list[str]  # employees to give today off; default []
+    release_contractor: bool  # optional contractor_release mechanic; default False
     mitigate_risks: list[str]  # optional risk_mitigation mechanic; default []
 ```
 
@@ -287,6 +288,8 @@ Contingency actions model strategic interventions with delayed consequences.
 | `request_emergency_funding` | Grants +$20,000 instantly (once per episode) but slashes stakeholder satisfaction heavily |
 
 These are high-impact choices and often dominate long-term return.
+
+Two optional mechanics change hiring (both off by default, see the README's "Optional Mechanics"): with `contractor_lead_time: N` a hired contractor joins N days after `hire_contractor` (fee at once, daily cost from arrival), and with `contractor_release: true` the action's `release_contractor: true` lets the contractor go (off the task and the team; no more daily cost; the fee isn't refunded and no contractor can be hired again). Without the option, a release request is refused at no cost.
 
 ### Risk Mitigation
 

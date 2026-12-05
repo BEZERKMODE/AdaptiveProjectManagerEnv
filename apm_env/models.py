@@ -218,6 +218,17 @@ class ProjectState(BaseModel):
     completed_tasks: List[str] = Field(default_factory=list, description="IDs of completed tasks")
     overtime_active: bool = Field(default=False, description="Whether overtime is currently active")
     contractor_hired: bool = Field(default=False, description="Whether a contractor has been hired")
+    contractor_arrival_day: Optional[int] = Field(
+        default=None,
+        description=(
+            "Day a hired contractor starts working, while they haven't arrived yet "
+            "(contractor_lead_time option); None otherwise"
+        ),
+    )
+    contractor_released: bool = Field(
+        default=False,
+        description="Whether the agent let the contractor go (contractor_release option)",
+    )
     low_priority_deferred: bool = Field(
         default=False, description="Whether low priority work is deferred"
     )
@@ -281,6 +292,14 @@ class ProjectAction(Action):
             "IDs of employees to give today off: they don't work today (assignments for "
             "them are rejected; they keep their current task and are still paid) and recover "
             "more burnout than an idle day"
+        ),
+    )
+    release_contractor: bool = Field(
+        default=False,
+        description=(
+            "Let the hired contractor go today: their daily cost stops and they leave their "
+            "task. Only accepted when the scenario enables the contractor_release option; "
+            "otherwise the request is refused (reported in the message) at no cost"
         ),
     )
     mitigate_risks: List[str] = Field(

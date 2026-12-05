@@ -176,6 +176,8 @@ class AdaptiveProjectManagerEnv(
     SKILL_PRACTICE = _DEFAULTS.skill_practice
     SKILL_PRACTICE_RATE = _DEFAULTS.skill_practice_rate
     SKILL_PRACTICE_CAP = _DEFAULTS.skill_practice_cap
+    CONTRACTOR_LEAD_TIME = _DEFAULTS.contractor_lead_time
+    CONTRACTOR_RELEASE = _DEFAULTS.contractor_release
 
     # --- Other constants (not tunable per scenario) ---
     # Default contractor skills; a scenario can override them with "contractor_skills"
@@ -412,6 +414,9 @@ class AdaptiveProjectManagerEnv(
         # 0.5 Process any pending bug tasks from technical debt
         self._process_pending_bugs()
 
+        # 0.6 A contractor hired with a lead time starts today if due
+        self._contractor_arrives()
+
         # 0.75 Let timed productivity penalties from earlier events wear off
         self._expire_productivity_penalties()
 
@@ -420,6 +425,9 @@ class AdaptiveProjectManagerEnv(
 
         # 1.5 Days off: rested employees don't work today
         self._process_rest(action.rest)
+
+        # 1.75 Let the contractor go (only with the contractor_release option)
+        self._process_release(action.release_contractor)
 
         # 2. Apply contingency actions. Overtime only lasts for the day it is
         # requested, so clear yesterday's before today's contingency runs.

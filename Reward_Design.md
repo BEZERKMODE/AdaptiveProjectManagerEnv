@@ -518,6 +518,19 @@ Defense:
 
 ---
 
+### Risk 11: Hire-and-Release Churn
+
+With the optional `contractor_release` mechanic, an agent may hire a contractor and let them go to buy cheap capacity or a fresh, zero-burnout "team member".
+
+Defense:
+
+- the hiring fee is paid at once and never refunded, and hiring stays once per episode,
+- a released contractor leaves the employee list, so they stop counting toward average burnout (team health and the burnout penalty),
+- release has no reward component; with a lead time (`contractor_lead_time`), a contractor still to arrive isn't on the team at all,
+- with the option off (every shipped scenario) release requests are refused at no cost; the exploit suite includes release spam on top of the heuristic, and `tests/test_contractor_hiring.py` checks that hire/release churn doesn't beat the heuristic on any scenario.
+
+---
+
 ## Known Gaps
 
 These are known weaknesses of the current shaping, documented rather than hidden:

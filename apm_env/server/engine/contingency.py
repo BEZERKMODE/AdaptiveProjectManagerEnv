@@ -1,5 +1,6 @@
 """
-Contingency actions (overtime, contractor, deferral, funding).
+Contingency actions (overtime, contractor, deferral, funding), and the
+contractor's arrival and release.
 
 Each value of ProjectAction.contingency_action has a handler in
 CONTINGENCY_HANDLERS. A handler takes the environment and applies the
@@ -24,16 +25,14 @@ def _request_overtime(env: "ContingencyMixin") -> None:
     env._messages.append("Overtime requested - productivity +20%, burnout increases faster")
 
 
-def _hire_contractor(env: "ContingencyMixin") -> None:
-    """Add a contractor to the team (once per episode)."""
-    ps = env._project
-    if ps.contractor_hired:
-        return
-    ps.contractor_hired = True
-    # Add a contractor with the scenario's contractor skills
+CONTRACTOR_ID = "contractor_1"
+
+
+def _new_contractor(env: "ContingencyMixin") -> EmployeeState:
+    """The contractor, with the scenario's contractor skills."""
     skills = env._task_config.get("contractor_skills", env.CONTRACTOR_SKILLS)
-    contractor = EmployeeState(
-        id="contractor_1",
+    return EmployeeState(
+        id=CONTRACTOR_ID,
         name="Contractor",
         skills=list(skills),
         available=True,
@@ -42,9 +41,32 @@ def _hire_contractor(env: "ContingencyMixin") -> None:
         base_productivity=env.CONTRACTOR_PRODUCTIVITY,
         productivity_modifier=env.CONTRACTOR_PRODUCTIVITY,
     )
-    ps.employees.append(contractor)
+
+
+def _hire_contractor(env: "ContingencyMixin") -> None:
+    """
+    Hire a contractor (once per episode).
+
+    The one-time fee (2 x daily_burn_rate) is paid at once. With no
+    CONTRACTOR_LEAD_TIME (the default) the contractor joins the team today;
+    otherwise they join at the start of day today + CONTRACTOR_LEAD_TIME
+    (_contractor_arrives) and cost nothing per day until then.
+    """
+    ps = env._project
+    if ps.contractor_hired:
+        return
+    ps.contractor_hired = True
     # Contractors cost more
     ps.budget_spent += env._task_config.get("daily_burn_rate", 3000) * 2
+    lead_time = env.CONTRACTOR_LEAD_TIME
+    if lead_time > 0:
+        ps.contractor_arrival_day = ps.day + lead_time
+        env._messages.append(
+            f"Contractor hired - starts on day {ps.contractor_arrival_day} "
+            f"({lead_time}-day lead time); the fee is paid now"
+        )
+        return
+    ps.employees.append(_new_contractor(env))
     env._messages.append("Contractor hired - adds flexibility but increases costs")
 
 
@@ -106,6 +128,52 @@ CONTINGENCY_HANDLERS: Dict[str, ContingencyHandler] = {
 
 class ContingencyMixin(EngineState):
     """Contingency actions (overtime, contractor, deferral, funding)."""
+
+    def _contractor_arrives(self) -> None:
+        """A contractor hired with a lead time joins the team on their arrival day."""
+        ps = self._project
+        if ps.contractor_arrival_day is None or ps.day < ps.contractor_arrival_day:
+            return
+        ps.contractor_arrival_day = None
+        ps.employees.append(_new_contractor(self))
+        self._messages.append("Contractor arrived and can be assigned from today")
+
+    def _process_release(self, release: bool) -> None:
+        """
+        Let the contractor go (ProjectAction.release_contractor).
+
+        Only with CONTRACTOR_RELEASE; otherwise the request is refused at no
+        cost. The contractor leaves the team at once: they are taken off
+        their task and out of the employee list, so they neither work nor
+        cost anything from today, and stop counting toward team burnout. A
+        contractor who hasn't arrived yet doesn't come. The hiring fee isn't
+        refunded, and no contractor can be hired again (hiring stays once
+        per episode). Release earns no reward.
+        """
+        if not release:
+            return
+        if not self.CONTRACTOR_RELEASE:
+            self._messages.append(
+                "Releasing the contractor is not enabled in this scenario - request refused"
+            )
+            return
+        ps = self._project
+        if ps.contractor_arrival_day is not None:
+            ps.contractor_arrival_day = None
+            ps.contractor_released = True
+            self._messages.append("Contractor released before starting; the fee is not refunded")
+            return
+        contractor = self._employees_by_id().get(CONTRACTOR_ID)
+        if contractor is None:
+            self._messages.append("Release refused - no contractor on the team")
+            return
+        if contractor.assigned_task_id is not None:
+            task = self._tasks_by_id().get(contractor.assigned_task_id)
+            if task is not None:
+                task.assigned_employees = [e for e in task.assigned_employees if e != CONTRACTOR_ID]
+        ps.employees = [e for e in ps.employees if e.id != CONTRACTOR_ID]
+        ps.contractor_released = True
+        self._messages.append("Contractor released - their daily cost stops")
 
     def _apply_contingency(self, contingency: str) -> None:
         """
