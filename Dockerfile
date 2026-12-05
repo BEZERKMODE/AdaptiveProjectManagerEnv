@@ -33,12 +33,10 @@ COPY . /app/env
 # For standalone builds, openenv will be installed via pyproject.toml
 WORKDIR /app/env
 
-# Ensure uv is available (for local builds where base image lacks it)
-RUN if ! command -v uv >/dev/null 2>&1; then \
-        curl -LsSf https://astral.sh/uv/install.sh | sh && \
-        mv /root/.local/bin/uv /usr/local/bin/uv && \
-        mv /root/.local/bin/uvx /usr/local/bin/uvx; \
-    fi
+# uv, pinned to the version that wrote uv.lock, copied from Astral's image
+# rather than piped from an install script. /usr/local/bin is where
+# openenv-base keeps its own (older) uv, so this one replaces it.
+COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /uvx /usr/local/bin/
 
 # Install dependencies using uv sync
 # If uv.lock exists, use it; otherwise resolve on the fly

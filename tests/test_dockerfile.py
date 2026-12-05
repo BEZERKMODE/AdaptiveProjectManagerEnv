@@ -36,3 +36,13 @@ def test_base_image_is_pinned():
 def test_every_stage_uses_the_base_image_arg():
     froms = [rest.split()[0] for keyword, rest in _instructions() if keyword == "FROM"]
     assert froms and all(f == "${BASE_IMAGE}" for f in froms)
+
+
+def test_uv_comes_from_the_pinned_uv_image():
+    copies = [rest for keyword, rest in _instructions() if keyword == "COPY"]
+    uv_copies = [c for c in copies if "ghcr.io/astral-sh/uv:" in c]
+    assert len(uv_copies) == 1
+    version = re.search(r"--from=ghcr\.io/astral-sh/uv:(\S+) ", uv_copies[0]).group(1)
+    assert re.fullmatch(r"\d+\.\d+\.\d+", version)  # a release, not `latest`
+    assert "astral.sh/uv/install.sh" not in DOCKERFILE
+    assert not re.search(r"curl[^\n]*\|\s*(ba)?sh", DOCKERFILE)
