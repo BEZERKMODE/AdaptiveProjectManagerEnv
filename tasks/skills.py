@@ -31,6 +31,10 @@ RELATED_SKILL_PAIRS: Tuple[Tuple[str, str], ...] = (
     ("security", "compliance"),  # Audits cover security controls
 )
 
+# Skills of the contractor the agent can hire when a scenario doesn't set
+# "contractor_skills" (AdaptiveProjectManagerEnv.CONTRACTOR_SKILLS).
+DEFAULT_CONTRACTOR_SKILLS: Tuple[str, ...] = ("frontend", "backend", "testing")
+
 # Every skill the shipped scenarios and their contractors use; each one has an
 # entry in RELATED_SKILLS (tests/test_skills.py checks this).
 KNOWN_SKILLS: FrozenSet[str] = frozenset(

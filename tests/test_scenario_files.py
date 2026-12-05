@@ -1,0 +1,207 @@
+"""Tests for the YAML scenario files and their loader (tasks/loader.py)."""
+
+import fnmatch
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+from pydantic import BaseModel
+
+from models import EmployeeState, RiskState, TaskState
+from tasks import TASK_REGISTRY
+from tasks.loader import (
+    SCENARIO_DIR,
+    build_scenario,
+    load_scenario,
+    load_scenario_file,
+    scenario_path,
+)
+
+SHIPPED = ("easy", "medium", "hard")
+
+# sha256 of each loaded scenario in canonical form (see _canonical). Recorded
+# when the scenarios moved from Python modules (tasks/easy.py, ...) to YAML
+# (plan #56), from the old modules' output, which the YAML reproduced exactly.
+# A scenario edit changes these on purpose: update them together with the
+# golden trajectories (scripts/regen_golden.py).
+FINGERPRINTS = {
+    "easy": "8eaad4f2232000655d2554f0821b0b84cb8280695345faf2e7dc10b44be8cb7a",
+    "medium": "b1e7b72a8672240619a1f358c98ba95432583fc2fe1a2c588795533e64081931",
+    "hard": "4444dda153a5de9578bd5fdf043e36e87a0e3b0c161d04c248e009578b275471",
+}
+
+
+def _canonical(value):
+    """JSON-ready form that keeps model types and int/float distinctions."""
+    if isinstance(value, BaseModel):
+        return {
+            "__model__": type(value).__name__,
+            **{k: _canonical(v) for k, v in value.__dict__.items()},
+        }
+    if isinstance(value, dict):
+        return {k: _canonical(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_canonical(v) for v in value]
+    return value
+
+
+def _fingerprint(config):
+    text = json.dumps(_canonical(config), sort_keys=True)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _data(name):
+    return yaml.safe_load(scenario_path(name).read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("name", SHIPPED)
+def test_shipped_scenario_content_is_unchanged(name):
+    assert _fingerprint(load_scenario(name)) == FINGERPRINTS[name]
+
+
+def test_every_scenario_file_is_registered():
+    files = {p.stem for p in SCENARIO_DIR.glob("*.yaml")}
+    assert files == set(SHIPPED)
+
+
+@pytest.mark.parametrize(
+    "alias, name",
+    [
+        ("easy", "easy"),
+        ("small_web_launch", "easy"),
+        ("medium", "medium"),
+        ("startup_mvp_crunch", "medium"),
+        ("hard", "hard"),
+        ("enterprise_migration_crisis", "hard"),
+    ],
+)
+def test_registry_loads_the_scenario_files(alias, name):
+    assert set(TASK_REGISTRY) == {
+        "easy",
+        "small_web_launch",
+        "medium",
+        "startup_mvp_crunch",
+        "hard",
+        "enterprise_migration_crisis",
+    }
+    assert TASK_REGISTRY[alias]() == load_scenario(name)
+
+
+@pytest.mark.parametrize("name", SHIPPED)
+def test_loaded_config_shape(name):
+    config = load_scenario(name)
+    assert config["task_id"] == name
+    assert all(isinstance(e, EmployeeState) for e in config["employees"])
+    assert all(isinstance(t, TaskState) for t in config["tasks"])
+    assert all(isinstance(r, RiskState) for r in config["risks"])
+    for event in config["scheduled_events"]:
+        if event["type"] == "add_task":
+            # A full TaskState dict, as the environment's add_task handler expects
+            assert event["task"] == TaskState(**event["task"]).model_dump()
+
+
+def test_each_load_returns_a_fresh_config():
+    first = load_scenario("hard")
+    first["tasks"][0].remaining_effort = 99.0
+    first["scheduled_events"][0]["duration"] = 99
+    first["scheduled_events"][1]["task"]["dependencies"].append("task_1")
+
+    second = load_scenario("hard")
+    assert second["tasks"][0].remaining_effort != 99.0
+    assert second["scheduled_events"][0]["duration"] != 99
+    assert "task_1" not in second["scheduled_events"][1]["task"]["dependencies"]
+
+
+def test_risks_and_events_default_to_empty():
+    data = _data("easy")
+    del data["risks"], data["scheduled_events"]
+    config = build_scenario(data)
+    assert config["risks"] == [] and config["scheduled_events"] == []
+
+
+def _problems(data):
+    with pytest.raises(ValueError) as exc_info:
+        build_scenario(data, source="test.yaml")
+    return str(exc_info.value)
+
+
+def test_missing_and_unknown_top_level_keys():
+    data = _data("easy")
+    del data["seed"]
+    data["deadline"] = 3
+    message = _problems(data)
+    assert "Invalid scenario file test.yaml" in message
+    assert "missing key(s): seed" in message
+    assert "unknown key(s): deadline" in message
+
+
+def test_unknown_field_in_an_employee_is_an_error():
+    data = _data("easy")
+    data["employees"][0]["skils"] = ["frontend"]
+    assert "employees[0] has unknown field(s): skils" in _problems(data)
+
+
+def test_invalid_field_value_is_reported_with_its_location():
+    data = _data("easy")
+    data["tasks"][1]["priority"] = "urgent"
+    assert "tasks[1].priority: Input should be" in _problems(data)
+
+
+def test_invalid_event_task_is_reported():
+    data = _data("hard")
+    event = next(e for e in data["scheduled_events"] if e["type"] == "add_task")
+    del event["task"]["required_skill"]
+    assert "].task.required_skill: Field required" in _problems(data)
+
+
+def test_scenario_rules_are_checked():
+    data = _data("easy")
+    data["tasks"][0]["dependencies"] = ["task_99"]
+    assert "depends on unknown task 'task_99'" in _problems(data)
+
+
+def test_sim_config_is_accepted_and_checked():
+    data = _data("easy")
+    data["sim_config"] = {"burnout_work_rate": 0.2}
+    assert build_scenario(data)["sim_config"] == {"burnout_work_rate": 0.2}
+
+    data["sim_config"] = {"burnout_work_rate": -1}
+    assert "sim_config.burnout_work_rate" in _problems(data)
+
+
+def test_top_level_must_be_a_mapping():
+    assert "expected a mapping at the top level" in _problems(["not", "a", "scenario"])
+
+
+def test_load_scenario_file(tmp_path: Path):
+    path = tmp_path / "custom.yaml"
+    data = _data("easy")
+    data["task_id"] = "custom"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    assert load_scenario_file(path)["task_id"] == "custom"
+
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("tasks: [unclosed", encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid scenario file"):
+        load_scenario_file(bad)
+
+
+@pytest.mark.parametrize("ignore_file", [".dockerignore", ".hfignore"])
+def test_scenario_files_are_not_ignored_for_deployment(ignore_file):
+    """The Docker image and the HF Space need tasks/scenarios/*.yaml."""
+    root = Path(__file__).resolve().parent.parent
+    patterns = [
+        line.strip().rstrip("/")
+        for line in (root / ignore_file).read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith(("#", "!"))
+    ]
+    for path in SCENARIO_DIR.glob("*.yaml"):
+        rel = path.relative_to(root).as_posix()
+        parts = rel.split("/")
+        # Conservative: a pattern matching the path, any component, or any
+        # leading directory counts as excluding the file.
+        candidates = {rel, *parts, *("/".join(parts[:i]) for i in range(1, len(parts)))}
+        for pattern in patterns:
+            assert not any(fnmatch.fnmatch(c, pattern) for c in candidates), (pattern, rel)

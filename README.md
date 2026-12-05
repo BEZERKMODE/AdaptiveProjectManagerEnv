@@ -445,9 +445,12 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 │   │   └── observation.py           #   Observation building
 │   └── custom_gradio_ui.py          # Interactive dashboard
 ├── tasks/
-│   ├── easy.py                      # Web Launch scenario (seed 42)
-│   ├── medium.py                    # MVP Crunch scenario (seed 1337)
-│   ├── hard.py                      # Enterprise Migration scenario (seed 9001)
+│   ├── scenarios/                   # Scenario definitions as YAML data
+│   │   ├── easy.yaml                #   Web Launch scenario (seed 42)
+│   │   ├── medium.yaml              #   MVP Crunch scenario (seed 1337)
+│   │   └── hard.yaml                #   Enterprise Migration scenario (seed 9001)
+│   ├── loader.py                    # Loads and validates scenario files
+│   ├── easy.py, medium.py, hard.py  # get_*_task(): load the matching scenario file
 │   ├── sim_config.py                # SimConfig: tuning constants, overridable per scenario
 │   ├── skills.py                    # Skill matching and related skills
 │   └── validation.py                # Scenario validation

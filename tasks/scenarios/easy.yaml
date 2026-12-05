@@ -1,0 +1,74 @@
+# Easy Task: Small Web Launch
+#
+# A straightforward web project with clear dependencies and no surprises.
+# - 3 employees
+# - 5 tasks
+# - 12 working days
+# - No stochastic events
+#
+# Scenario definition, loaded by tasks/loader.py and checked by
+# tasks/validation.py. Employees, tasks and risks use the fields of
+# EmployeeState, TaskState and RiskState (models.py); a task added by an
+# add_task event is a TaskState too. Fields left out take the model defaults.
+
+task_id: easy
+name: Small Web Launch
+seed: 42
+total_days: 12
+budget_total: 50000.0
+daily_burn_rate: 2000.0  # Cost per day
+# A generalist web developer: covers the frontend/backend/testing work.
+contractor_skills: [frontend, backend, testing]
+employees:
+  - id: emp_1
+    name: Alice
+    skills: [frontend, ui_design]
+  - id: emp_2
+    name: Bob
+    skills: [backend, database]
+  - id: emp_3
+    name: Carol
+    skills: [testing, frontend]
+tasks:
+  - id: task_1
+    name: Design Homepage
+    priority: high
+    required_skill: ui_design
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: []
+    is_critical_path: true
+  - id: task_2
+    name: Setup Backend API
+    priority: high
+    required_skill: backend
+    original_effort: 3.0
+    remaining_effort: 3.0
+    dependencies: []
+    is_critical_path: true
+  - id: task_3
+    name: Build Frontend Components
+    priority: medium
+    required_skill: frontend
+    original_effort: 3.0
+    remaining_effort: 3.0
+    dependencies: [task_1]
+    is_critical_path: true
+  - id: task_4
+    name: Setup Database
+    priority: medium
+    required_skill: database
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: [task_2]
+    is_critical_path: false
+  - id: task_5
+    name: Integration Testing
+    priority: critical
+    required_skill: testing
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: [task_3, task_4]
+    is_critical_path: true
+risks: []  # No risks
+scheduled_events: []  # No stochastic events
