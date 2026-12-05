@@ -322,4 +322,3 @@ Across tasks, the environment includes:
 - tradeoffs across speed, cost, and team health.
 
 These properties make the benchmark well-suited for reinforcement learning evaluation.
-

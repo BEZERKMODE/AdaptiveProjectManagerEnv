@@ -76,13 +76,13 @@ SYSTEM_PROMPT = textwrap.dedent("""
     STRATEGY GUIDELINES:
     1. DEPENDENCY CHAINS: Always check task dependencies. Prioritize tasks that unblock
        the most downstream work. Completing a blocker is worth more than completing a leaf task.
-       NOTE: Some tasks are "Mutually Exclusive" (e.g., Buy vs Build). Completing one 
+       NOTE: Some tasks are "Mutually Exclusive" (e.g., Buy vs Build). Completing one
        automatically cancels the other and unblocks the shared downstream dependencies.
     2. SKILL MATCHING: Assign employees whose skills match the task's required_skill.
        Exact match = 1.0 productivity, partial = 0.5, mismatch = 0.0.
     3. THE MYTHICAL MAN-MONTH: Assigning 2+ employees to the same task causes coordination
        tax (Productivity drops to 80% with 2 devs, 60% with 3+ devs).
-    4. PAIR PROGRAMMING IMMUNITY: Assigning 2+ employees to a task grants complete 
+    4. PAIR PROGRAMMING IMMUNITY: Assigning 2+ employees to a task grants complete
        immunity against Technical Debt bug spawning. Use this for high-risk critical tasks.
     5. CRITICAL PATH: Tasks marked is_critical_path=true determine the deadline.
     6. BURNOUT MANAGEMENT: Employees with burnout > 0.8 work at 50% capacity.
@@ -93,7 +93,7 @@ SYSTEM_PROMPT = textwrap.dedent("""
        - "defer_low_priority_work": Drop non-critical scope to focus on blockers.
        - "request_emergency_funding": Grants +$20k instantly; slashes stakeholder satisfaction.
        - "none": Default.
-    8. LONG-TERM THINKING: Overtime today causes burnout tomorrow. Rushed work results in 
+    8. LONG-TERM THINKING: Overtime today causes burnout tomorrow. Rushed work results in
        Technical Debt (bugs appearing in backlog 2-4 days later).
     9. Don't assign unavailable employees. Don't assign to blocked or done tasks.
 
@@ -156,15 +156,15 @@ def build_user_prompt(
         Budget remaining: ${budget_remaining:,.0f}
         Project completion: {project_completion * 100:.1f}%
         Average team burnout: {average_burnout:.2f}
-        
+
         Recent events: {message}
-        
+
         TASKS:
         {chr(10).join(task_lines)}
-        
+
         EMPLOYEES:
         {chr(10).join(emp_lines)}
-        
+
         Decide your action for today. Reply with JSON only.
     """).strip()
 

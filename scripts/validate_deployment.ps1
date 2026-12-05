@@ -20,7 +20,7 @@
 param(
     [Parameter(Mandatory=$true, HelpMessage="Your HuggingFace Space URL")]
     [string]$PingUrl,
-    
+
     [Parameter(Mandatory=$false)]
     [string]$RepoDir = "."
 )
@@ -72,7 +72,7 @@ try {
     $response = Invoke-WebRequest -Uri "$PingUrl/reset" -Method POST `
         -ContentType "application/json" -Body '{}' `
         -TimeoutSec 30 -UseBasicParsing -ErrorAction Stop
-    
+
     if ($response.StatusCode -eq 200) {
         Write-Pass "HF Space is live and responds to /reset"
         $PassCount++
@@ -120,25 +120,25 @@ try {
         param($context)
         docker build $context 2>&1
     } -ArgumentList $DockerContext
-    
+
     $completed = Wait-Job $job -Timeout $DockerBuildTimeout
-    
+
     if ($null -eq $completed) {
         Stop-Job $job
         Remove-Job $job
         throw "Docker build timed out after ${DockerBuildTimeout}s"
     }
-    
+
     $buildOutput = Receive-Job $job
     Remove-Job $job
-    
+
     # Check if build succeeded (look for "Successfully built", "Successfully tagged", or "exporting to image")
-    $buildSucceeded = $buildOutput | Where-Object { 
-        $_ -match "Successfully (built|tagged)" -or 
+    $buildSucceeded = $buildOutput | Where-Object {
+        $_ -match "Successfully (built|tagged)" -or
         $_ -match "exporting to image" -or
         $_ -match "writing image sha256"
     }
-    
+
     if ($buildSucceeded) {
         Write-Pass "Docker build succeeded"
         $PassCount++
@@ -181,7 +181,7 @@ try {
         $validateOutput = & openenv validate 2>&1
     }
     $validateExitCode = $LASTEXITCODE
-    
+
     if ($validateExitCode -eq 0) {
         Write-Pass "openenv validate passed"
         if ($validateOutput) {
