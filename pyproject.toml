@@ -34,3 +34,14 @@ package-dir = { "" = "." }
 
 [tool.setuptools.package-data]
 "*" = ["*.yaml", "*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Import test modules without inserting the repo's parent directory into
+# sys.path, and put the repo root on sys.path so `models`, `server`, `tasks`
+# and `graders` import the same way they do at runtime. Note: the repo root
+# has its own __init__.py, so pytest imports it as a package named after the
+# checkout directory; the checkout directory name must therefore be a valid
+# Python identifier until the package layout is fixed (plan #57).
+addopts = ["--import-mode=importlib"]
+pythonpath = ["."]
