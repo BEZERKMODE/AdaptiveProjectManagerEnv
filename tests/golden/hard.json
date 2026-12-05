@@ -387,11 +387,11 @@
     }
   ],
   "final": {
-    "final_score": 0.23919845022238123,
+    "final_score": 0.17668422026629083,
     "day": 14,
     "budget_total": 130000.0,
-    "budget_spent": 67000.0,
-    "stakeholder_satisfaction": 0.718045510181373,
+    "budget_spent": 107000.0,
+    "stakeholder_satisfaction": 0.23136474908200722,
     "project_completion": 0.22641509433962265,
     "average_burnout": 0.9800000000000001,
     "completed_tasks": [

@@ -1,5 +1,7 @@
 """Stakeholder satisfaction."""
 
+from typing import Optional
+
 from .base import EngineState
 
 
@@ -24,17 +26,19 @@ class StakeholdersMixin(EngineState):
             return 1.0
         return sum(t.original_effort for t in tracked if t.status == "done") / total
 
-    def _update_stakeholder_satisfaction(self) -> None:
+    def _update_stakeholder_satisfaction(self, day: Optional[int] = None) -> None:
         """
         Move stakeholder satisfaction with progress against the schedule.
 
-        Expected progress is the share of the timeline used (day / total_days);
-        actual progress is _stakeholder_progress(). On or ahead of schedule
-        satisfaction rises by 0.02 (up to 1.0); behind it, it falls by 0.1 x
-        the gap.
+        Expected progress is the share of the timeline used (day / total_days,
+        for today unless ``day`` is given); actual progress is
+        _stakeholder_progress(). On or ahead of schedule satisfaction rises by
+        0.02 (up to 1.0); behind it, it falls by 0.1 x the gap.
         """
         ps = self._project
-        expected_progress = ps.day / ps.total_days
+        if day is None:
+            day = ps.day
+        expected_progress = day / ps.total_days
         actual_progress = self._stakeholder_progress()
 
         # Adjust satisfaction based on progress differential

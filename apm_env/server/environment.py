@@ -191,6 +191,7 @@ class AdaptiveProjectManagerEnv(
         self._messages: List[str] = []
         self._cumulative_reward: float = 0.0
         self._done: bool = False
+        self._settlement: Optional[Dict[str, Any]] = None
         self._pending_bugs: List[Dict[str, Any]] = []  # Scheduled bug tasks from tech debt
         # Temporary productivity penalties: {"employee_id", "factor", "until_day"}
         self._productivity_penalties: List[Dict[str, Any]] = []
@@ -281,6 +282,7 @@ class AdaptiveProjectManagerEnv(
         self._messages = []
         self._cumulative_reward = 0.0
         self._done = False
+        self._settlement = None
         self._pending_bugs = []
         self._productivity_penalties = []
 

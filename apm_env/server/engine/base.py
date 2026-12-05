@@ -55,6 +55,9 @@ class EngineState:
     _messages: List[str]
     _cumulative_reward: float
     _done: bool
+    # How a failed episode's remaining days were settled (TerminationMixin);
+    # None until a failure ends the episode
+    _settlement: Optional[Dict[str, Any]]
     # Scheduled bug tasks from technical debt: {"trigger_day", "task"}
     _pending_bugs: List[Dict[str, Any]]
     # Temporary productivity penalties: {"employee_id", "factor", "until_day"}

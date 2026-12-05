@@ -62,6 +62,8 @@ class ObservationMixin(EngineState):
             grader = GRADER_REGISTRY.get(ps.task_id, GRADER_REGISTRY["easy"])
             computed_final_score = grader(ps)
             info["final_score"] = computed_final_score
+            if self._settlement is not None:
+                info["settlement"] = dict(self._settlement)
 
         return ProjectObservation(
             day=ps.day,
@@ -82,5 +84,6 @@ class ObservationMixin(EngineState):
             reward_breakdown=dict(reward_breakdown),
             metadata=info,
             final_score=computed_final_score,  # Direct field for serialization
+            settlement=dict(self._settlement) if self._settlement is not None else None,
             scoring_version=SCORING_VERSION,  # Survives HTTP, unlike metadata
         )

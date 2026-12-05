@@ -119,7 +119,9 @@ def _compute_deadline_score(state: "ProjectState") -> float:
 
     if state.total_days <= 0:
         return 0.8
-    unused_days = max(0, state.total_days - state.day)
+    # A failed project's settled days (see ProjectState.settled_days) are used,
+    # so failing early earns no early-finish bonus.
+    unused_days = max(0, state.total_days - state.day - state.settled_days)
     return 0.8 + min(unused_days / state.total_days, 0.2)
 
 
