@@ -24,7 +24,7 @@ tags:
 [![License](https://img.shields.io/badge/License-BSD--3-green.svg)](LICENSE)
 [![HF Space](https://img.shields.io/badge/HuggingFace-Live-yellow)](https://huggingface.co/spaces/virustechhacks/adaptive-project-management)
 
-[Quick Start](#quick-start) · [How It Works](#how-it-works) · [Tasks](#tasks) · [Reward System](#reward-system) · [API Reference](#api-reference) · [Research Questions](#research-questions) · [Citation](#citation)
+[Quick Start](#quick-start) · [How It Works](#how-it-works) · [Tasks](#tasks) · [Reward System](#reward-system) · [API Reference](#api-reference) · [Documentation](#documentation-map) · [Contributing](#contributing) · [Citation](#citation)
 
 </div>
 
@@ -87,7 +87,7 @@ Scheduled Events → Task Assignments → Work Execution → Burnout Update → 
 
 **Key properties:**
 - Fixed scenario seeds ensure **deterministic, reproducible** evaluation
-- All state transitions follow explicit equations (no hidden randomness)
+- All state transitions follow explicit equations; the only randomness (effort uncertainty and the optional stochastic mechanics) comes from random streams seeded by the scenario
 - Same action sequence always produces the same outcome
 
 > Full system design: [Architecture.md](docs/Architecture.md)
@@ -100,9 +100,9 @@ Three difficulty levels, each modeling a real software delivery scenario. Diffic
 
 | Task | Scenario | Team | Tasks | Days | Seed | Disruptions |
 |------|----------|------|-------|------|------|-------------|
-| `easy` | Web Launch | 3 | 5 | 12 | 42 | None |
-| `medium` | MVP Crunch | 4 | 9 | 18 | 1337 | Employee illness (day 6), scope change (day 10) |
-| `hard` | Enterprise Migration | 5 | 15+ | 22 | 9001 | Illness (day 5), production incident (day 7), compliance task (day 9), vendor delay (day 12), burnout cascade (day 15), key person risk (day 18) |
+| `easy` | Small Web Launch | 3 | 5 | 12 | 42 | None |
+| `medium` | Startup MVP Crunch | 4 | 9 | 18 | 1337 | Employee illness (day 6), scope change (day 10) |
+| `hard` | Enterprise Migration Crisis | 5 | 15+ | 22 | 9001 | Illness (day 5), production incident (day 7), compliance task (day 9), vendor delay (day 12), burnout cascade (day 15), key person risk (day 18) |
 | `mobile_app_launch` (medium) | Mobile App Launch | 4 | 10+1 | 18 | 2024 | Designer out (day 4), app store privacy task due day 11 (day 7), beta crashes +2 effort (day 10); three stakeholders |
 | `data_platform_migration` (hard) | Data Platform Migration | 5 | 13+1 | 22 | 7331 | Residency review due day 10 (day 4), senior data engineer out (day 8), backfill +3 effort (day 11), burnout check (day 14), platform engineer out (day 17); buy-vs-build warehouse, junior skill levels, 2-day contractor lead time |
 | `security_incident_response` (medium) | Security Incident Response | 5 | 12+1 | 14 | 4040 | Second backdoor due day 6 (day 3), backend developer quarantined (day 5), corrupted backups +1 effort (day 6), burnout check (day 8); isolation due day 3, regulator notification due day 4; three stakeholders |
@@ -141,13 +141,7 @@ The heuristic delivers everything on easy (5/5 tasks, a day early) but misses th
 | Idle (never acts) | 0.269 | 0.266 | 0.288 | 0.280 |
 | Heuristic | **0.551** | **0.541** | **0.609** | **0.896** |
 
-**LLM agents.** No LLM has been benchmarked under the current scoring yet; [docs/LEADERBOARD.md](docs/LEADERBOARD.md) is where benchmarked agents are listed, and `scripts/benchmark.py` adds models (see [Benchmark models and the leaderboard](#benchmark-models-and-the-leaderboard)). Earlier versions of this README reported one LLM run, kept here for the record:
-
-| Historical, not comparable | Easy | Medium | Hard |
-|--------|------|--------|------|
-| LLM agent (Qwen 2.5-72B, `inference.py`) | 0.91 | 0.65 | 0.30 |
-
-These numbers predate scoring versions (implicitly `SCORING_VERSION` 1, before the reward and grader fixes listed in the [CHANGELOG](CHANGELOG.md)); they were measured with an older prompt that misstated some mechanics, and from before heuristic fallbacks were reported, so an unknown share of those days may have been played by the heuristic. Do not compare them with the table above.
+**LLM agents.** No LLM has been benchmarked under the current scoring yet; [docs/LEADERBOARD.md](docs/LEADERBOARD.md) lists benchmarked agents and `scripts/benchmark.py` adds models (see [Benchmark models and the leaderboard](#benchmark-models-and-the-leaderboard)). The one earlier LLM run (Qwen 2.5-72B via `inference.py`: 0.91 easy, 0.65 medium, 0.30 hard) predates scoring versions (implicitly `SCORING_VERSION` 1, see the [CHANGELOG](CHANGELOG.md)), used an older prompt and did not report heuristic fallbacks, so it is **not comparable** with the tables above; it is kept only for the record.
 
 ### Generated Scenarios
 
@@ -359,7 +353,7 @@ R     = clip(D_raw / 40, −1, 1) + T_raw / 40
 
 The final step pays a terminal reward of 20 × the final score on top of its dense reward, unclipped, so the return ranks episodes like the grader: the dense terms alone let policies that score lower collect more reward (escalating everything on hard earned more than the heuristic while scoring half as much). See [docs/Reward_Design.md](docs/Reward_Design.md), "Terminal Reward", for how the weight was chosen. Every step's `R` is in [−1, 1] except the final one's, which is in [−1, 21].
 
-The agent receives `R`; the unscaled `R_raw` is reported too, as the observation's `raw_reward` field (and `metadata["raw_reward"]`). The divisor comes from measuring the dense `D_raw` over heuristic, idle and random rollouts of every scenario (`python scripts/reward_distribution.py`): it ranged from −6.5 to +35.6, so the old divisor of 10 saturated 5% of all steps, and 15% of the heuristic's steps, exactly the large completions that unblock the most work. With 40 no measured step reaches the clip, and the scaling stays linear, so the return is proportional to the sum of raw rewards.
+The agent receives `R`; the unscaled `R_raw` is reported too, as the observation's `raw_reward` field (and `metadata["raw_reward"]`). The divisor 40 comes from measuring the dense `D_raw` over heuristic, idle and random rollouts of every scenario (`python scripts/reward_distribution.py`): it ranged from −6.5 to +34.6, so no measured step reaches the clip and the return stays proportional to the sum of raw rewards.
 
 | Component | Value | Purpose |
 |-----------|-------|---------|
@@ -556,7 +550,7 @@ Replies are structured output: each request asks for JSON matching the action's 
 
 Standard output carries only these tagged lines (plus `[WARN]` for an episode graded after `--max-steps` and `[ERROR]`), so it can be parsed as is; retries and endpoint warnings go to stderr. `--verbose` also prints the CEO's post-mortem email after each episode, on stderr.
 
-An episode that fails (the environment errors, or the LLM fails under `--no-fallback`) prints `[ERROR] task=...` and scores 0; the script then stops and exits with status 1. Pass `--keep-going` to score failed episodes 0, run the remaining tasks and exit with status 0; `errors=` in `[SUMMARY]` counts them.
+An episode that fails (the environment errors, or the LLM fails under `--no-fallback`) prints `[ERROR] task=...` and scores 0; the script then stops and exits with status 1. Pass `--keep-going` to score failed episodes 0, run the remaining tasks and exit with status 0; `errors=` in `[SUMMARY]` counts them. Without an API key (`HF_TOKEN`, `API_KEY` or `OPENAI_API_KEY`) it prints which variables to set and exits with status 2; the built-in policies need no key (`scripts/evaluate.py`).
 
 ### Evaluate the built-in policies
 
@@ -623,6 +617,8 @@ env = gym.make("apm_env/ProjectManager-v0", task_id=["easy", "generated_easy"])
 obs, info = env.reset(seed=0)
 masks = env.unwrapped.action_masks()
 ```
+
+`apm_env.gym_env.make_vec_env(n, scenario, split)` builds `n` copies behind a `gymnasium.vector` env (`async_=True` for one process each) and `vec_action_masks(vec)` stacks their masks. `render_mode="ansi"` makes `render()` return the text view of the state (`apm_env/render.py`'s `render_text(observation)` gives it for any observation). `uv run python scripts/play.py --scenario easy --policy heuristic` prints that view as a policy plays, and `scripts/benchmark_speed.py` measures steps per second.
 
 [examples/train_ppo.py](examples/README.md) trains sb3-contrib's MaskablePPO on it (`uv sync --extra rl-train`, which pulls in PyTorch), evaluating against the heuristic and random policies as it goes. [examples/grpo_train.py](examples/README.md) is a sketch of fine-tuning an LLM with TRL's GRPO, rewarding each day's action JSON with the final score of the episode it leads to; it needs a GPU and has not been run yet (its reward function is tested).
 
@@ -705,7 +701,10 @@ uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run mypy          # strict for the simulation package, lenient for the UI and inference.py
 uvx pre-commit install  # optional: run ruff and whitespace checks on every commit
+uv run --extra docs mkdocs build --strict   # the documentation site; docs/API.md is generated (scripts/gen_api_docs.py)
 ```
+
+Optional extras: `rl` (Gymnasium wrapper; its tests skip without it), `rl-train`, `llm-train` (the examples), `docs` (mkdocs). CONTRIBUTING.md has the full list of checks.
 
 The wheel is checked separately (CI: `.github/workflows/package.yml`): build it, install it into a clean virtual environment and run `scripts/wheel_smoke.py` from outside the checkout, so nothing is imported from the source tree:
 
@@ -777,7 +776,8 @@ One-time maintainer setup:
 │   ├── client.py                    # HTTP/WebSocket environment client
 │   ├── names.py                     # Distribution, import, env and image names (see Names)
 │   ├── trajectories.py              # JSONL episode logs (docs/TRAJECTORIES.md)
-│   ├── gym_env.py                   # Gymnasium wrapper with action masks (`rl` extra)
+│   ├── gym_env.py                   # Gymnasium wrapper, action masks, vectorized helper (`rl` extra)
+│   ├── render.py                    # ASCII rendering of an observation (render_text)
 │   ├── server/
 │   │   ├── app.py                   # FastAPI application (`apm_env.server.app:app`)
 │   │   ├── info.py                  # GET /tasks and GET /version
@@ -785,6 +785,7 @@ One-time maintainer setup:
 │   │   ├── environment.py           # Environment class: constants, reset() and step() orchestration
 │   │   ├── engine/                  # Simulation mechanics, one mixin per concern
 │   │   │   ├── assignments.py       #   Assignments and reprioritization
+│   │   │   ├── base.py              #   Shared state for the mixins
 │   │   │   ├── work.py              #   Work progress, productivity, technical debt
 │   │   │   ├── task_status.py       #   Dependencies, blocked status, deadlines
 │   │   │   ├── burnout.py           #   Burnout accumulation and recovery
@@ -792,6 +793,7 @@ One-time maintainer setup:
 │   │   │   ├── events.py            #   Scheduled events and employee availability
 │   │   │   ├── contingency.py       #   Contingency actions
 │   │   │   ├── scope.py             #   Scope negotiation (optional)
+│   │   │   ├── quality.py           #   Work quality and escaped bugs (optional)
 │   │   │   ├── rewards.py           #   Shaped step reward
 │   │   │   ├── stakeholders.py      #   Stakeholder satisfaction
 │   │   │   ├── termination.py       #   End-of-episode checks
@@ -800,9 +802,9 @@ One-time maintainer setup:
 │   │   └── ui_core.py               # Dashboard logic without Gradio (scenarios, session manager)
 │   ├── tasks/
 │   │   ├── scenarios/               # Scenario definitions as YAML data
-│   │   │   ├── easy.yaml            #   Web Launch scenario (seed 42)
-│   │   │   ├── medium.yaml          #   MVP Crunch scenario (seed 1337)
-│   │   │   ├── hard.yaml            #   Enterprise Migration scenario (seed 9001)
+│   │   │   ├── easy.yaml            #   Small Web Launch scenario (seed 42)
+│   │   │   ├── medium.yaml          #   Startup MVP Crunch scenario (seed 1337)
+│   │   │   ├── hard.yaml            #   Enterprise Migration Crisis scenario (seed 9001)
 │   │   │   ├── mobile_app_launch.yaml  # Mobile App Launch (seed 2024)
 │   │   │   ├── data_platform_migration.yaml  # Data Platform Migration (seed 7331)
 │   │   │   ├── security_incident_response.yaml  # Security Incident Response (seed 4040)
@@ -813,9 +815,12 @@ One-time maintainer setup:
 │   │   ├── curriculum.py            # CURRICULUM: scenarios and presets in stages, easy to expert
 │   │   ├── easy.py, medium.py, hard.py  # get_*_task(): load the matching scenario file
 │   │   ├── sim_config.py            # SimConfig: tuning constants, overridable per scenario
+│   │   ├── risks.py                 # How scheduled events link to risks
 │   │   ├── skills.py                # Skill matching and related skills
 │   │   └── validation.py            # Scenario validation
 │   ├── policies/                    # Rule-based policies: Policy interface (reset/act)
+│   │   ├── base.py                  #   Policy, the interface to implement
+│   │   ├── rollout.py               #   run_episode(policy, task_id)
 │   │   ├── heuristic.py             #   HeuristicPolicy, the baseline (inference.py's fallback)
 │   │   ├── random_policy.py         #   RandomPolicy (seeded)
 │   │   └── idle.py                  #   IdlePolicy (never acts)
@@ -833,11 +838,16 @@ One-time maintainer setup:
 ├── openenv.yaml                     # OpenEnv spec configuration
 ├── pyproject.toml                   # Dependencies (uv-managed)
 ├── Dockerfile                       # Container definition
-├── examples/                        # RL training examples and their smoke-run results (examples/README.md)
+├── mkdocs.yml                       # Documentation site (docs/, built with the `docs` extra)
+├── CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md, CHANGELOG.md
+├── examples/                        # first_policy.ipynb tutorial, RL training examples (examples/README.md)
 ├── scripts/
 │   ├── local_verify.py              # Checks scenario configs and inference log format
 │   ├── quick_test.py                # Smoke-tests one episode against the Docker image
 │   ├── debug_score.py               # Traces episode termination and final score (Docker)
+│   ├── play.py                      # Watch a policy play as text (ASCII rendering)
+│   ├── benchmark_speed.py           # Simulation steps per second
+│   ├── gen_api_docs.py              # Generates docs/API.md from the models and the app
 │   ├── reward_distribution.py       # Measures raw step rewards over many rollouts
 │   ├── evaluate.py                  # Policies x scenarios x seeds -> JSON/CSV results and a summary
 │   ├── llm_eval.py                  # Shared in-process harness for LLM runs (ablation, benchmark)
@@ -852,10 +862,16 @@ One-time maintainer setup:
 │   ├── deploy_space.py              # Deploys the checkout to the Hugging Face Space (release workflow)
 │   └── validate_deployment.sh/.ps1  # Checks the HF Space, Docker build and `openenv validate`
 ├── tests/                           # pytest suite (`uv run pytest`)
-└── docs/
-    ├── LEADERBOARD.md               # Generated by scripts/benchmark.py (rows in leaderboard.json)
-    ├── RESULTS.md                   # Test results and episode traces
-    └── TRAJECTORIES.md              # JSONL trajectory format (--trajectories)
+├── docs/                            # The documentation site (mkdocs.yml has the navigation)
+│   ├── index.md, first_policy.md    #   Landing page, tutorial pointer
+│   ├── Problem.md, Architecture.md, Tasks.md, State_Actions.md, Reward_Design.md  # Design documents
+│   ├── API.md                       #   Generated by scripts/gen_api_docs.py
+│   ├── LEADERBOARD.md               #   Generated by scripts/benchmark.py (rows in leaderboard.json)
+│   ├── best_known_scores.json       #   Written by scripts/solve.py
+│   ├── RESULTS.md                   #   Historical test report (April 2026) plus current baselines
+│   ├── TRAJECTORIES.md              #   JSONL trajectory format (--trajectories)
+│   └── ACCESSIBILITY.md             #   Dashboard accessibility checks
+└── .github/                         # Workflows, issue and PR templates, Dependabot, CODEOWNERS
 ```
 
 The code is one package, `apm_env`; import from it (`from apm_env import AdaptiveProjectManagerEnv, ProjectAction`). The top-level `models.py`, `client.py` and `server/app.py` are thin re-exports kept for older imports and for OpenEnv's tooling; they are not part of the wheel.
@@ -890,14 +906,20 @@ The environment implements the standard OpenEnv server interface, so any OpenEnv
 
 ## Documentation Map
 
+The documents below are also published as one site (`mkdocs.yml`; build it with `uv run --extra docs mkdocs serve`).
+
 | Document | Contents |
 |----------|----------|
-| [Problem.md](docs/Problem.md) | Why project management is a sequential decision problem, why RL is a good fit, and why fixed rules fail |
-| [Architecture.md](docs/Architecture.md) | System design, component interactions, runtime flow, determinism guarantees |
-| [Reward_Design.md](docs/Reward_Design.md) | Complete reward function derivation, weight rationale, anti-exploit defenses, discount factor analysis |
-| [State_Actions.md](docs/State_Actions.md) | Observation and action space design, long-running task model, productivity formula, contingency action semantics |
-| [Tasks.md](docs/Tasks.md) | Full task specifications, team compositions, dependency graphs, scheduled events, expected performance ranges |
-| [docs/RESULTS.md](docs/RESULTS.md) | Unit test results, episode traces, grader verification, performance benchmarks, reward distribution analysis |
+| [examples/first_policy.ipynb](examples/first_policy.ipynb) | Tutorial: write a small policy and score it against the baselines |
+| [docs/Problem.md](docs/Problem.md) | Why project management is a sequential decision problem, why RL is a good fit, and why fixed rules fail |
+| [docs/Architecture.md](docs/Architecture.md) | System design, component interactions, runtime flow, determinism guarantees |
+| [docs/Reward_Design.md](docs/Reward_Design.md) | Reward function derivation, weight rationale, anti-exploit defenses, discount factor analysis |
+| [docs/State_Actions.md](docs/State_Actions.md) | Observation and action space design, long-running task model, productivity formula, contingency action semantics |
+| [docs/Tasks.md](docs/Tasks.md) | Task specifications, team compositions, dependency graphs, scheduled events, expected performance ranges |
+| [docs/API.md](docs/API.md) | Generated field tables for the models, the HTTP endpoints and the `Policy` interface |
+| [docs/LEADERBOARD.md](docs/LEADERBOARD.md) | Benchmarked models and the built-in policies |
+| [docs/RESULTS.md](docs/RESULTS.md) | Historical test report (April 2026, scoring version 1) plus current baselines in section 9.0 |
+| [docs/TRAJECTORIES.md](docs/TRAJECTORIES.md), [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) | Trajectory log format; dashboard accessibility checks |
 | [CHANGELOG.md](CHANGELOG.md) | Changes per release, including every `SCORING_VERSION` change |
 
 ---
@@ -920,7 +942,13 @@ The environment is designed to support questions such as:
 - **Deterministic disruptions.** In the shipped scenarios every risk fires on its scheduled day. The optional `stochastic_risks` mechanic uses each risk's probability, but its draws come from the scenario's own seed, so for a fixed scenario they are the same in every episode.
 - **Scoring changes.** Reward and grader fixes change scores, so results are only comparable within one `scoring_version` (see [Scoring Version](#scoring-version)); scores published before versioning used the implicit version 1.
 - **Reward shaping gaps.** Known weaknesses of the step reward, such as the lack of a penalty for idle capacity, are listed under [Known Gaps](docs/Reward_Design.md#known-gaps) in `docs/Reward_Design.md`. None of them affects the final score.
-- **Baselines.** The built-in policies' scores are reproducible (`scripts/evaluate.py`, `SCORING_VERSION` 2), but no LLM has been benchmarked under the current scoring; the only LLM numbers (Qwen 2.5-72B) predate scoring versions and are historical. The strong-agent targets are targets, not measurements.
+- **Baselines.** The built-in policies' scores are reproducible (`scripts/evaluate.py`); no LLM has been benchmarked under the current scoring (see [Baseline Scores](#baseline-scores)), and the strong-agent targets are targets, not measurements.
+
+---
+
+## Contributing
+
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the checks to run, the golden-trajectory and exploit-test rules and what counts as a scoring change. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md); report security problems as described in [SECURITY.md](SECURITY.md).
 
 ---
 
