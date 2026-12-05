@@ -40,6 +40,7 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
 from ..models import ProjectAction, ProjectObservation
+from ..names import ENV_NAME
 from .custom_gradio_ui import build_gradio_ui
 from .environment import AdaptiveProjectManagerEnv
 
@@ -101,7 +102,7 @@ def build_app(max_concurrent_envs: Optional[int] = None) -> FastAPI:
         AdaptiveProjectManagerEnv,
         ProjectAction,
         ProjectObservation,
-        env_name="adaptive-project-manager",
+        env_name=ENV_NAME,
         max_concurrent_envs=max_concurrent_envs,
         gradio_builder=build_gradio_ui,  # Use custom NASA-inspired dashboard
     )

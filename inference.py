@@ -27,6 +27,7 @@ from openai import OpenAI
 
 from apm_env.client import AdaptiveProjectManagerClient
 from apm_env.models import Assignment, EmployeeState, ProjectAction, TaskState
+from apm_env.names import DEFAULT_IMAGE
 
 
 def load_local_env_file(path: str = ".env") -> None:
@@ -48,9 +49,7 @@ def load_local_env_file(path: str = ".env") -> None:
 
 load_local_env_file()
 
-IMAGE_NAME = (
-    os.getenv("LOCAL_IMAGE_NAME") or os.getenv("IMAGE_NAME") or "adaptive-project-manager:latest"
-)
+IMAGE_NAME = os.getenv("LOCAL_IMAGE_NAME") or os.getenv("IMAGE_NAME") or DEFAULT_IMAGE
 API_KEY = os.getenv("HF_TOKEN") or os.getenv("API_KEY") or os.getenv("OPENAI_API_KEY")
 
 API_BASE_URL = os.getenv("API_BASE_URL") or "https://router.huggingface.co/v1"

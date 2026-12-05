@@ -339,7 +339,7 @@ Python 3.10 to 3.14 is supported (3.12 is the default, pinned in `.python-versio
 Python 3.15+ is not supported yet: some dependencies (e.g. `rpds-py`) have no wheels for it and fail to build.
 
 ```bash
-git clone <repo-url> && cd adaptive-project-manager
+git clone https://github.com/VirusHacks/AdaptiveProjectManagerEnv.git && cd AdaptiveProjectManagerEnv
 uv sync  # or: pip install -e .
 ```
 
@@ -448,6 +448,7 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 │   ├── __init__.py                  # Re-exports the env, client and models
 │   ├── models.py                    # Pydantic models (Action, Observation, State)
 │   ├── client.py                    # HTTP/WebSocket environment client
+│   ├── names.py                     # Distribution, import, env and image names (see Names)
 │   ├── server/
 │   │   ├── app.py                   # FastAPI application (`apm_env.server.app:app`)
 │   │   ├── environment.py           # Environment class: constants, reset() and step() orchestration
@@ -501,6 +502,18 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 ```
 
 The code is one package, `apm_env`; import from it (`from apm_env import AdaptiveProjectManagerEnv, ProjectAction`). The top-level `models.py`, `client.py` and `server/app.py` are thin re-exports kept for older imports and for OpenEnv's tooling; they are not part of the wheel.
+
+### Names
+
+The project has one name per context (defined in `apm_env/names.py`; `tests/test_names.py` keeps the files below in line with it):
+
+| Context | Name | Where |
+|---------|------|-------|
+| Distribution (`pip install`, PyPI, `importlib.metadata`) | `openenv-adaptive-project-manager` | `pyproject.toml` `[project].name` |
+| Import package | `apm_env` | `from apm_env import ...` |
+| Environment (OpenEnv) and Docker image | `adaptive-project-manager` | `openenv.yaml` `name`, `create_app(env_name=...)`, `docker build -t adaptive-project-manager:latest`, `LOCAL_IMAGE_NAME` in `.env.example`, `openenv push --repo-id <user>/adaptive-project-manager` |
+| Source repository | `AdaptiveProjectManagerEnv` | GitHub |
+| Hosted Space | `virustechhacks/adaptive-project-management` | The live Hugging Face Space; its URL predates this scheme and is kept as deployed |
 
 ---
 
