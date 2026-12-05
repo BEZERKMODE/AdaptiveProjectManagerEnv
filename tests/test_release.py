@@ -56,7 +56,7 @@ def test_docker_build_gets_its_version_from_apm_version():
     assert f"ENV {PRETEND_VERSION_VAR}=${{APM_VERSION}}" in builder
 
 
-@pytest.mark.parametrize("name", ["publish.yml"])
+@pytest.mark.parametrize("name", ["publish.yml", "release.yml"])
 def test_release_workflows_run_only_on_version_tags(name):
     triggers = _workflow(name)["on"]
     assert set(triggers) == {"push"}
@@ -80,3 +80,13 @@ def test_publish_uses_trusted_publishing():
     assert "with" not in publish  # no password / API token: OIDC only
     # Only the publishing job can mint an OIDC token.
     assert "permissions" not in build
+
+
+def test_release_workflow_creates_the_release_from_the_changelog():
+    workflow = _workflow("release.yml")
+    assert workflow["permissions"] == {"contents": "read"}
+    job = workflow["jobs"]["github-release"]
+    assert job["permissions"] == {"contents": "write"}
+    script = "\n".join(step.get("run", "") for step in job["steps"])
+    assert "scripts/changelog_section.py" in script
+    assert "gh release create" in script and "--verify-tag" in script

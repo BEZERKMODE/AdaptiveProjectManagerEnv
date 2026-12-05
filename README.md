@@ -488,18 +488,31 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 
 ---
 
+## Versioning
+
+Releases follow [Semantic Versioning](https://semver.org/) for the package, with what counts as the public interface spelled out for a benchmark:
+
+- **Major** (`X`): a breaking change to the interface: removing or renaming an action, observation field, `task_id`, endpoint or public import; changing their meaning in a way that breaks clients.
+- **Minor** (`Y`): anything backwards compatible that adds to it (new scenarios, actions, observation fields, endpoints), and **any change to `SCORING_VERSION`**.
+- **Patch** (`Z`): fixes, documentation and packaging that change neither the interface nor scores.
+
+`SCORING_VERSION` (`apm_env/graders/version.py`, see [Scoring Version](#scoring-version)) is versioned separately and only goes up when step rewards or final scores change. A release that bumps it is at least a minor release and says so in [CHANGELOG.md](CHANGELOG.md); scores are only comparable within one scoring version, so quote both versions (`GET /version` reports them) next to a published result. Until 1.0.0, minor releases may also contain breaking changes, flagged in the changelog.
+
 ## Releasing
 
 The package version comes from git tags (setuptools-scm): the commit tagged `vX.Y.Z` builds version `X.Y.Z`, and any other commit builds a dev version such as `0.2.1.dev3+g1a2b3c4` (`0.1.devN+g...` before the first tag), so `uv build` works without a tag. `GET /version` reports the installed version. A Docker build has no `.git`, so the image gets its version from the `APM_VERSION` build argument (`docker build --build-arg APM_VERSION=1.2.3 .`) and reports `0.0.0+unknown` without it.
 
-To release, push the tag:
+To release: in [CHANGELOG.md](CHANGELOG.md), rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` and start a new empty `[Unreleased]` section, commit, then tag that commit and push the tag:
 
 ```bash
 git tag -a v0.2.0 -m "v0.2.0"
 git push origin v0.2.0
 ```
 
-`.github/workflows/publish.yml` then builds the sdist and wheel, checks that they carry exactly the tag's version, smoke-tests the wheel and publishes it to PyPI with [trusted publishing](https://docs.pypi.org/trusted-publishers/) (no API token).
+The tag starts these workflows:
+
+- `.github/workflows/release.yml` creates the GitHub release with that version's CHANGELOG section as the notes (`python scripts/changelog_section.py v0.2.0` prints them; it fails if the section is missing or empty). Versions such as `0.2.0rc1` become pre-releases.
+- `.github/workflows/publish.yml` builds the sdist and wheel, checks that they carry exactly the tag's version, smoke-tests the wheel and publishes it to PyPI with [trusted publishing](https://docs.pypi.org/trusted-publishers/) (no API token).
 
 One-time maintainer setup:
 
@@ -565,6 +578,7 @@ One-time maintainer setup:
 │   ├── regen_golden.py              # Checks or (with --write) regenerates tests/golden/
 │   ├── wheel_smoke.py               # Smoke-tests an installed wheel (reset/step, server app)
 │   ├── server_smoke.py              # Smoke-tests a running server, e.g. the Docker image (HTTP + WebSocket)
+│   ├── changelog_section.py         # Prints a version's CHANGELOG.md section (release notes)
 │   └── validate_deployment.sh/.ps1  # Checks the HF Space, Docker build and `openenv validate`
 ├── tests/                           # pytest suite (`uv run pytest`)
 └── docs/
@@ -611,6 +625,7 @@ The environment implements the standard OpenEnv server interface, so any OpenEnv
 | [State_Actions.md](State_Actions.md) | Observation and action space design, long-running task model, productivity formula, contingency action semantics |
 | [Tasks.md](Tasks.md) | Full task specifications, team compositions, dependency graphs, scheduled events, expected performance ranges |
 | [docs/RESULTS.md](docs/RESULTS.md) | Unit test results, episode traces, grader verification, performance benchmarks, reward distribution analysis |
+| [CHANGELOG.md](CHANGELOG.md) | Changes per release, including every `SCORING_VERSION` change |
 
 ---
 
