@@ -23,7 +23,7 @@ dependencies = [
     "uvicorn>=0.24.0",
     # Mission Control dashboard at /web (apm_env.server.custom_gradio_ui). The
     # server builds it at startup, so these are runtime, not an optional extra.
-    "gradio>=4.0.0",
+    "gradio>=6.11.0,<7",
     "pandas>=2.0.0",
     "plotly>=5.0.0",
     # LLM client for the baseline script inference.py, which runs from the

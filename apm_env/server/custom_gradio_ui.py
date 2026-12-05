@@ -495,8 +495,10 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                     interactive=True,
                 )
             replay_summary_md = gr.Markdown("No trajectory loaded.")
+            # maximum must exceed minimum (gradio >= 6 rejects equal bounds), so an
+            # empty or one-frame replay keeps maximum=1 with the slider disabled.
             replay_slider = gr.Slider(
-                minimum=0, maximum=0, step=1, value=0, label="STEP", interactive=False
+                minimum=0, maximum=1, step=1, value=0, label="STEP", interactive=False
             )
             replay_label = gr.Markdown("")
             replay_text = gr.Textbox(
@@ -818,15 +820,15 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
             """Load the uploaded (or picked) trajectory and point the slider at its frames."""
             path = upload or picked
             if not path:
-                return None, gr.update(maximum=0, value=0, interactive=False), "No file chosen."
+                return None, gr.update(maximum=1, value=0, interactive=False), "No file chosen."
             try:
                 replay = load_replay(path)
             except ReplayError as error:
-                return None, gr.update(maximum=0, value=0, interactive=False), f"**Error:** {error}"
+                return None, gr.update(maximum=1, value=0, interactive=False), f"**Error:** {error}"
             last = len(replay["frames"]) - 1
             return (
                 replay,
-                gr.update(maximum=last, value=0, interactive=last > 0),
+                gr.update(maximum=max(last, 1), value=0, interactive=last > 0),
                 replay_summary(replay),
             )
 
