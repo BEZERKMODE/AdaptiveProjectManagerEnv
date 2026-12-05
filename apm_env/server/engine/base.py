@@ -113,6 +113,7 @@ class EngineState:
     SKILL_PRACTICE_CAP: float
     CONTRACTOR_LEAD_TIME: int
     CONTRACTOR_RELEASE: bool
+    COMMUNICATION_OVERHEAD: float
     # Other constants
     CONTRACTOR_SKILLS: Tuple[str, ...]
     REWARD_COMPONENTS: Tuple[str, ...]

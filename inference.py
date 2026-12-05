@@ -237,6 +237,17 @@ def optional_mechanics(
             "(also before they start): their daily cost stops and they leave their task. The "
             "fee is not refunded and no contractor can be hired again."
         )
+    if e.COMMUNICATION_OVERHEAD > 0:
+        rate = e.COMMUNICATION_OVERHEAD
+        examples = ", ".join(
+            f"{_pct(1 / (1 + rate * n * (n - 1) / 2))} with {n}" for n in (3, 5, 8)
+        )
+        lines.append(
+            "COMMUNICATION OVERHEAD: on top of the coordination tax, all work each day is "
+            f"multiplied by 1 / (1 + {_num(rate)} x n(n-1)/2), where n is the number of people "
+            f"working that day (assigned to a task in progress): {examples} people. Fewer "
+            "people working in parallel communicate more efficiently."
+        )
     return lines
 
 

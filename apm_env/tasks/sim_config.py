@@ -192,6 +192,15 @@ class SimConfig(BaseModel):
         False,
         description="The agent may let the contractor go (ProjectAction.release_contractor)",
     )
+    communication_overhead: float = Field(
+        0.0,
+        ge=0,
+        description=(
+            "Team-wide communication cost: each day, all work is multiplied by "
+            "1 / (1 + communication_overhead x n(n-1)/2), n = people working that day "
+            "(0: off)"
+        ),
+    )
 
     @model_validator(mode="after")
     def _check_ranges(self) -> "SimConfig":

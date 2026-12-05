@@ -196,7 +196,15 @@ $$
 c(n) = \frac{1}{1 + 0.15(n-1)}
 $$
 
-This models diminishing returns from coordination overhead (The Mythical Man-Month). However, utilizing multiple developers gives **Pair-Programming Immunity**, automatically negating all Technical Debt bugs for that task.
+This models diminishing returns from coordination overhead (The Mythical Man-Month).
+
+With the optional `communication_overhead` mechanic (`sim_config: {communication_overhead: r}`, default 0, off), every task's $P_t$ is also multiplied by a team-wide factor
+
+$$
+m(N) = \frac{1}{1 + r \cdot N(N-1)/2}
+$$
+
+where $N$ is the number of people working that day (available and assigned to a task in progress) and $N(N-1)/2$ the number of communication channels between them (Brooks's law), so the cost of a large team grows faster than the per-task coordination factor. However, utilizing multiple developers gives **Pair-Programming Immunity**, automatically negating all Technical Debt bugs for that task.
 
 | Employees Assigned | Effective Productivity | Tech Debt Bugs |
 | --- | --- | --- |
