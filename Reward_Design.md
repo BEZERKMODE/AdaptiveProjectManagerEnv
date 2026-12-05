@@ -205,7 +205,7 @@ $$
 where:
 
 - $D$ = number of days elapsed.
-- $O$ = number of overdue critical tasks.
+- $O$ = number of overdue critical-path tasks: unresolved after their `deadline_day` (or after `total_days` if they have none). The same rule drives the observation's `overdue_tasks`.
 
 Delay penalty contribution:
 

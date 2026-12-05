@@ -315,9 +315,7 @@ class AdaptiveProjectManagerEnv(Environment):
         project_completion = completed_effort / total_effort if total_effort > 0 else 0.0
 
         blocked_tasks = sum(1 for t in ps.tasks if t.status == "blocked")
-        overdue_tasks = sum(
-            1 for t in ps.tasks if t.deadline_day and t.deadline_day < ps.day and not t.is_resolved
-        )
+        overdue_tasks = sum(1 for t in ps.tasks if self._is_overdue(t))
 
         avg_burnout = (
             sum(e.burnout for e in ps.employees) / len(ps.employees) if ps.employees else 0.0
@@ -598,6 +596,21 @@ class AdaptiveProjectManagerEnv(Environment):
 
         if rejections:
             self._messages.append("Assignments rejected: " + "; ".join(rejections))
+
+    def _is_overdue(self, task: TaskState) -> bool:
+        """
+        True if the task's deadline has passed and it is still unresolved.
+
+        The deadline is the task's deadline_day, or for critical-path tasks
+        without one, the project deadline (total_days). A deadline of day d
+        has passed once day d has been worked (ps.day > d). Tasks without a
+        deadline that aren't on the critical path are never overdue.
+        """
+        ps = self._project_state
+        deadline = task.deadline_day
+        if deadline is None and task.is_critical_path:
+            deadline = ps.total_days
+        return deadline is not None and ps.day > deadline and not task.is_resolved
 
     def _has_unmet_dependencies(self, task: TaskState) -> bool:
         """Check if task has unmet dependencies."""
@@ -962,7 +975,7 @@ class AdaptiveProjectManagerEnv(Environment):
             + 1 * newly_unblocked_tasks
             + 0.5 * skill_match_count
             - 0.25
-            - 3 * overdue_critical_tasks
+            - 3 * overdue_critical_tasks  (see _is_overdue)
             - burnout_penalty
             - reassignment_penalty
         )
@@ -1000,12 +1013,9 @@ class AdaptiveProjectManagerEnv(Environment):
         # Base cost per step
         reward -= self.PENALTY_TIME_COST
 
-        # Penalty for overdue critical tasks
-        overdue_critical = sum(
-            1
-            for t in ps.tasks
-            if t.is_critical_path and not t.is_resolved and ps.day > ps.total_days * 0.8
-        )  # Late in project
+        # Penalty for critical-path tasks past their deadline (same rule as the
+        # observation's overdue_tasks)
+        overdue_critical = sum(1 for t in ps.tasks if t.is_critical_path and self._is_overdue(t))
         reward -= self.PENALTY_OVERDUE_CRITICAL * overdue_critical
 
         # Burnout penalty
