@@ -166,6 +166,7 @@ This forces a planning decision: concentrate people on one blocker, or distribut
 | Technical debt (medium, hard) | A task finished by one person with no skill match, or with only a partial match while overtime is active, spawns a bug-fix task 2–4 days later. |
 | Pair-programming immunity | Tasks completed by two or more people never spawn technical-debt bugs, offsetting the coordination overhead. |
 | Buy vs. build (hard) | Two mutually exclusive tasks offer alternative paths; completing one cancels the other and rewires downstream dependencies. |
+| Daily cost | Each available employee costs `daily_burn_rate / team size` per day, so a full team costs the scenario's burn rate and absent employees cost nothing. A contractor adds 50% of the burn rate per day; overtime adds 30% of the day's staff cost. |
 | Early termination | Episodes end early on budget exhaustion, full-team burnout collapse (all available employees ≥ 0.9) or deadlock. |
 
 ### Scheduled Events
