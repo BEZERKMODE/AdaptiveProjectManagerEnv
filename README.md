@@ -422,6 +422,20 @@ It writes `results.json` (every episode, the summary and the scoring/package ver
 
 Both `scripts/evaluate.py` and `inference.py` take `--trajectories DIR` to also write every episode (observations, actions, rewards with their breakdown, final score) as JSONL; the format is in [docs/TRAJECTORIES.md](docs/TRAJECTORIES.md).
 
+### Prompt variants and the ablation
+
+`inference.py --prompt-features ...` adds optional sections to the daily prompt (the default is none, the baseline prompt): `dependency_graph` (for each open task, what it unblocks directly and how much work waits on it downstream), `critical_path` (the longest chain of remaining effort through the dependencies, with mutually exclusive alternatives taken at the cheaper one, against the days left), `events` (the last 3 days' messages instead of only today's) and `reward_breakdown` (the previous step's reward by component); `all` turns on all four.
+
+`scripts/prompt_ablation.py` measures what each one is worth: it runs prompt variants × scenarios in-process through the same loop as `inference.py` and writes `results.json`/`results.csv` (per variant and scenario: score mean, standard deviation, min, max, fallbacks, parse and API errors, prompt size) to `outputs/prompt_ablation/`, with a table of each variant's mean score and its difference from the baseline.
+
+```bash
+uv run python scripts/prompt_ablation.py --dry-run --scenarios easy   # no endpoint: checks the pipeline (no-op replies)
+uv run python scripts/prompt_ablation.py --model Qwen/Qwen2.5-72B-Instruct \
+    --base-url https://router.huggingface.co/v1 --temperature 0 --repeats 3   # needs HF_TOKEN
+```
+
+The default variants are the baseline, each feature alone and all of them; `--variants critical_path+events ...` picks others. Use `--temperature 0` and several `--repeats`, and check the fallbacks column, before reading anything into a difference. No ablation results have been published yet.
+
 ### Run Locally (No Docker)
 
 ```python

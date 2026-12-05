@@ -28,6 +28,14 @@ Command-line options:
                    response_format. If the endpoint rejects the format (HTTP
                    400/422), the run switches to text and says so on stderr.
                    Either way the reply is validated against ProjectAction.
+    --prompt-features FEATURE...
+                   Optional sections of the daily prompt (default: none):
+                   dependency_graph (what each open task unblocks),
+                   critical_path (longest chain of remaining work vs. days
+                   left), events (the last 3 days' messages),
+                   reward_breakdown (the previous step's reward by
+                   component), or all. scripts/prompt_ablation.py compares
+                   them.
     --tasks ID...  Scenarios to run (default: easy medium hard).
     --max-steps N  Steps per episode before it is cut short and graded on its
                    last state (default 50).
@@ -71,18 +79,25 @@ import textwrap
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Type
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Type
 
 import openai
 from openai import OpenAI
 from openai.types.chat import ChatCompletionMessageParam
+from openenv.core.client_types import StepResult
 
 from apm_env.client import AdaptiveProjectManagerClient
 from apm_env.graders import GRADER_REGISTRY
 from apm_env.graders.hard_grader import (
     BURNOUT_PENALTY_THRESHOLD as HARD_BURNOUT_PENALTY_THRESHOLD,
 )
-from apm_env.models import EmployeeState, ProjectAction, TaskState
+from apm_env.models import (
+    EmployeeState,
+    ProjectAction,
+    ProjectObservation,
+    ProjectState,
+    TaskState,
+)
 from apm_env.names import DEFAULT_IMAGE
 from apm_env.policies import heuristic_action
 from apm_env.server.environment import AdaptiveProjectManagerEnv
@@ -417,6 +432,37 @@ class EpisodeResult:
     score: float
     stats: EpisodeStats
     error: Optional[str] = None
+    episode_return: float = 0.0  # sum of the step rewards received
+
+
+class InProcessEnvClient:
+    """
+    The async interface of AdaptiveProjectManagerClient over an in-process environment.
+
+    reset/step/close behave like the Docker/HTTP client's, but the
+    environment runs in this process: no Docker, no server. It also offers
+    get_project_state(), so an episode cut short by the step limit can be
+    graded (grade_unfinished_episode).
+    """
+
+    def __init__(self) -> None:
+        self.env = AdaptiveProjectManagerEnv()
+
+    @staticmethod
+    def _result(obs: ProjectObservation) -> StepResult[ProjectObservation]:
+        return StepResult(observation=obs, reward=obs.reward, done=obs.done)
+
+    async def reset(self, task_id: str) -> StepResult[ProjectObservation]:
+        return self._result(self.env.reset(task_id=task_id))
+
+    async def step(self, action: ProjectAction) -> StepResult[ProjectObservation]:
+        return self._result(self.env.step(action))
+
+    def get_project_state(self) -> ProjectState:
+        return self.env.get_project_state()
+
+    async def close(self) -> None:
+        self.env.close()
 
 
 class UngradableEpisodeError(RuntimeError):
@@ -458,8 +504,14 @@ def build_user_prompt(
     tasks: List[TaskState],
     employees: List[EmployeeState],
     message: str,
+    extra_context: str = "",
 ) -> str:
-    """Build the user prompt with current state."""
+    """
+    The user prompt for one day: the project's state and today's events.
+
+    extra_context (optional sections from build_prompt_extras) goes after the
+    employees, before the closing instruction.
+    """
 
     # Format tasks
     task_lines = []
@@ -476,9 +528,11 @@ def build_user_prompt(
         assigned = f" [assigned: {', '.join(t.assigned_employees)}]" if t.assigned_employees else ""
         mx = f" [exclusive_with: {t.mutually_exclusive_with}]" if t.mutually_exclusive_with else ""
         cost = f" [fixed_cost: ${t.fixed_cost:,.0f}]" if t.fixed_cost > 0 else ""
+        deadline = f" | deadline=day {t.deadline_day}" if t.deadline_day is not None else ""
         task_lines.append(
             f"  {status_char} {t.id}: {t.name} | priority={t.priority} | skill={t.required_skill} | "
-            f"effort_rem={t.remaining_effort:.1f} | critical={t.is_critical_path}{mx}{cost}{deps}{assigned}"
+            f"effort_rem={t.remaining_effort:.1f} | critical={t.is_critical_path}{deadline}"
+            f"{mx}{cost}{deps}{assigned}"
         )
 
     # Format employees
@@ -490,23 +544,218 @@ def build_user_prompt(
             f"  {avail} {e.id} ({e.name}): skills={e.skills} | burnout={e.burnout:.2f} | workload={e.workload:.1f}{assigned}"
         )
 
-    return textwrap.dedent(f"""
-        === Day {day} / {day + days_remaining} ===
-        Days remaining: {days_remaining}
-        Budget remaining: ${budget_remaining:,.0f}
-        Project completion: {project_completion * 100:.1f}%
-        Average team burnout: {average_burnout:.2f}
+    lines = [
+        f"=== Day {day} / {day + days_remaining} ===",
+        f"Days remaining: {days_remaining}",
+        f"Budget remaining: ${budget_remaining:,.0f}",
+        f"Project completion: {project_completion * 100:.1f}%",
+        f"Average team burnout: {average_burnout:.2f}",
+        "",
+        f"Recent events: {message}",
+        "",
+        "TASKS:",
+        *task_lines,
+        "",
+        "EMPLOYEES:",
+        *emp_lines,
+        "",
+    ]
+    if extra_context:
+        lines += [extra_context, ""]
+    lines.append("Decide your action for today. Reply with JSON only.")
+    return "\n".join(lines)
 
-        Recent events: {message}
 
-        TASKS:
-        {chr(10).join(task_lines)}
+# Optional user-prompt sections (plan #89), each behind its own flag so prompt
+# variants can be compared (scripts/prompt_ablation.py).
+PROMPT_FEATURES = ("dependency_graph", "critical_path", "events", "reward_breakdown")
+EVENT_HISTORY_DAYS = 3  # days of messages the "events" section shows
 
-        EMPLOYEES:
-        {chr(10).join(emp_lines)}
 
-        Decide your action for today. Reply with JSON only.
-    """).strip()
+@dataclass(frozen=True)
+class PromptOptions:
+    """Which optional sections the user prompt carries (all off: the baseline prompt)."""
+
+    dependency_graph: bool = False  # what each open task unblocks, directly and downstream
+    critical_path: bool = False  # the longest chain of remaining work vs. days left
+    events: bool = False  # the messages of the last EVENT_HISTORY_DAYS days
+    reward_breakdown: bool = False  # the previous step's reward, by component
+
+    @classmethod
+    def from_features(cls, features: Sequence[str]) -> "PromptOptions":
+        """Options with the named features on ("all" turns every one on)."""
+        names = set(PROMPT_FEATURES) if "all" in features else set(features)
+        unknown = names - set(PROMPT_FEATURES)
+        if unknown:
+            raise ValueError(
+                f"unknown prompt feature(s) {', '.join(sorted(unknown))} "
+                f"(known: {', '.join(PROMPT_FEATURES)}, all)"
+            )
+        return cls(**{name: True for name in names})
+
+    @property
+    def features(self) -> List[str]:
+        return [name for name in PROMPT_FEATURES if getattr(self, name)]
+
+    @property
+    def name(self) -> str:
+        """A short label: the enabled features joined by "+", or "baseline"."""
+        return "+".join(self.features) or "baseline"
+
+
+def _open_tasks(tasks: Sequence[TaskState]) -> Dict[str, TaskState]:
+    return {t.id: t for t in tasks if not t.is_resolved}
+
+
+def dependency_graph_section(tasks: Sequence[TaskState]) -> str:
+    """
+    For each unresolved task that others wait on: what it unblocks.
+
+    Lists the open tasks depending on it directly, and how many open tasks
+    (with how much remaining effort) wait on it transitively.
+    """
+    open_tasks = _open_tasks(tasks)
+    dependents: Dict[str, List[str]] = {}
+    for t in open_tasks.values():
+        for dep in t.dependencies:
+            if dep in open_tasks:
+                dependents.setdefault(dep, []).append(t.id)
+
+    def downstream(task_id: str) -> List[str]:
+        seen: List[str] = []
+        stack = list(dependents.get(task_id, ()))
+        while stack:
+            current = stack.pop()
+            if current in seen:
+                continue
+            seen.append(current)
+            stack.extend(dependents.get(current, ()))
+        return seen
+
+    lines = ["DEPENDENCY GRAPH (open tasks that others wait on):"]
+    rows = []
+    for task_id in open_tasks:
+        if task_id not in dependents:
+            continue
+        below = downstream(task_id)
+        effort = sum(open_tasks[d].remaining_effort for d in below)
+        rows.append((len(below), task_id, dependents[task_id], effort))
+    if not rows:
+        lines.append("  (no open task is waiting on another)")
+    for count, task_id, direct, effort in sorted(rows, key=lambda r: (-r[0], r[1])):
+        lines.append(
+            f"  {task_id} unblocks {', '.join(direct)}; {count} task(s) and "
+            f"{effort:.1f} effort downstream"
+        )
+    return "\n".join(lines)
+
+
+def critical_path_section(tasks: Sequence[TaskState], days_remaining: int) -> str:
+    """
+    The longest chain of remaining work through the open tasks' dependencies.
+
+    A chain's length is the sum of its tasks' remaining effort: the days it
+    needs with one full-speed worker per task (more people shorten a task,
+    at the coordination tax). Of two mutually exclusive alternatives that a
+    task depends on, only the quicker one counts. Also the remaining effort
+    on the scenario's critical-path tasks.
+    """
+    open_tasks = _open_tasks(tasks)
+    finish: Dict[str, float] = {}
+    previous: Dict[str, Optional[str]] = {}
+
+    def length(task_id: str, visiting: frozenset = frozenset()) -> float:
+        if task_id in finish:
+            return finish[task_id]
+        task = open_tasks[task_id]
+        deps = [d for d in task.dependencies if d in open_tasks and d not in visiting]
+        best, best_dep = 0.0, None
+        for dep in deps:
+            # Of two mutually exclusive alternatives, finishing either (the
+            # quicker) clears both
+            options = [dep]
+            partner = open_tasks[dep].mutually_exclusive_with
+            if partner in deps:
+                options.append(partner)
+            dep_length, dep = min((length(d, visiting | {task_id}), d) for d in options)
+            if dep_length > best:
+                best, best_dep = dep_length, dep
+        finish[task_id] = best + task.remaining_effort
+        previous[task_id] = best_dep
+        return finish[task_id]
+
+    lines = ["CRITICAL PATH:"]
+    if not open_tasks:
+        lines.append("  (no open tasks)")
+        return "\n".join(lines)
+    # Chains end at tasks no open task waits on
+    waited_on = {d for t in open_tasks.values() for d in t.dependencies}
+    ends = [t for t in open_tasks if t not in waited_on] or list(open_tasks)
+    end = max(ends, key=lambda t: (length(t), t))
+    chain: List[str] = []
+    node: Optional[str] = end
+    while node is not None:
+        chain.append(node)
+        node = previous.get(node)
+    chain.reverse()
+    total = finish[end]
+    slack = days_remaining - total
+    lines.append(
+        f"  Longest remaining chain: {' -> '.join(chain)} = {total:.1f} effort-days "
+        f"with one worker per task; {days_remaining} day(s) left "
+        f"({'slack' if slack >= 0 else 'short by'} {abs(slack):.1f})"
+    )
+    critical = [t for t in open_tasks.values() if t.original_is_critical_path]
+    lines.append(
+        f"  Open critical-path tasks: {len(critical)} "
+        f"({sum(t.remaining_effort for t in critical):.1f} effort remaining)"
+    )
+    return "\n".join(lines)
+
+
+def events_section(history: Sequence[Tuple[int, str]]) -> str:
+    """The messages of the last EVENT_HISTORY_DAYS days, oldest first."""
+    lines = [f"EVENTS OF THE LAST {EVENT_HISTORY_DAYS} DAYS:"]
+    for day, message in list(history)[-EVENT_HISTORY_DAYS:]:
+        lines.append(f"  day {day}: {message}")
+    return "\n".join(lines)
+
+
+def reward_breakdown_section(observation: ProjectObservation) -> str:
+    """The previous step's reward and its non-zero components ("" right after reset)."""
+    # After reset (day 0) there is no previous step; its breakdown is all zeros
+    if observation.day == 0 or not observation.reward_breakdown:
+        return ""
+    parts = [
+        f"{name} {value:+.2f}" for name, value in observation.reward_breakdown.items() if value
+    ]
+    return (
+        f"YESTERDAY'S REWARD: {observation.reward or 0.0:+.3f} "
+        f"(raw {observation.raw_reward:+.2f}: {', '.join(parts) or 'all components 0'})"
+    )
+
+
+def build_prompt_extras(
+    observation: ProjectObservation,
+    options: PromptOptions,
+    history: Sequence[Tuple[int, str]] = (),
+) -> str:
+    """
+    The optional user-prompt sections ``options`` turns on, for ``observation``.
+
+    ``history`` is (day, message) for every observation so far, the current
+    one last; only the "events" section uses it.
+    """
+    sections = []
+    if options.dependency_graph:
+        sections.append(dependency_graph_section(observation.tasks))
+    if options.critical_path:
+        sections.append(critical_path_section(observation.tasks, observation.days_remaining))
+    if options.events:
+        sections.append(events_section(history or [(observation.day, observation.message)]))
+    if options.reward_breakdown:
+        sections.append(reward_breakdown_section(observation))
+    return "\n\n".join(section for section in sections if section)
 
 
 def parse_action_response(response: str) -> Optional[ProjectAction]:
@@ -573,9 +822,12 @@ def get_model_action(
     stats: Optional[EpisodeStats] = None,
     allow_fallback: bool = True,
     config: Optional[LLMConfig] = None,
+    extra_context: str = "",
 ) -> ProjectAction:
     """
     Get the day's action from the LLM.
+
+    extra_context is added to the user prompt (see build_prompt_extras).
 
     Transient request errors are retried (request_completion). When the call
     still fails or the reply is not a valid action, fall back to the
@@ -596,6 +848,7 @@ def get_model_action(
         tasks=tasks,
         employees=employees,
         message=message,
+        extra_context=extra_context,
     )
 
     messages: List[ChatCompletionMessageParam] = [
@@ -634,6 +887,7 @@ async def run_task(
     max_steps: int = MAX_STEPS,
     trajectory_dir: Optional[Path] = None,
     config: Optional[LLMConfig] = None,
+    prompt_options: Optional[PromptOptions] = None,
 ) -> EpisodeResult:
     """
     Run a single task and return its result.
@@ -643,10 +897,16 @@ async def run_task(
     max_steps is scored by the scenario's grader on its last state (see
     grade_unfinished_episode). With trajectory_dir, the episode is also
     written there as JSONL; a failed episode's file has no "end" record.
+    prompt_options picks the optional user-prompt sections (default: none).
     """
 
     if config is None:
         config = LLMConfig()
+    if prompt_options is None:
+        prompt_options = PromptOptions()
+    # The trajectory's policy name and file name carry a non-baseline variant
+    variant = "" if prompt_options.name == "baseline" else prompt_options.name
+    policy_name = f"llm:{config.model}" + (f":{variant}" if variant else "")
 
     log_start(task=task_id)
 
@@ -656,14 +916,17 @@ async def run_task(
     trajectory: Optional[TrajectoryWriter] = None
     if trajectory_dir is not None:
         trajectory = TrajectoryWriter(
-            trajectory_dir / trajectory_filename("llm", config.model, task_id)
+            trajectory_dir / trajectory_filename("llm", config.model, variant or None, task_id)
         )
+    history: List[Tuple[int, str]] = []
+    episode_return = 0.0
 
     try:
         result = await env.reset(task_id=task_id)
         obs = result.observation
         if trajectory is not None:
-            trajectory.start(task_id, policy=f"llm:{config.model}", seed=None, observation=obs)
+            trajectory.start(task_id, policy=policy_name, seed=None, observation=obs)
+        history.append((obs.day, obs.message))
 
         for step in range(1, max_steps + 1):
             if result.done:
@@ -684,6 +947,7 @@ async def run_task(
                 stats=stats,
                 allow_fallback=allow_fallback,
                 config=config,
+                extra_context=build_prompt_extras(obs, prompt_options, history),
             )
 
             # Execute action
@@ -698,6 +962,8 @@ async def run_task(
                 )
             obs = result.observation
             reward = result.reward or 0.0
+            episode_return += reward
+            history.append((obs.day, obs.message))
 
             # Log step
             action_dict = {
@@ -761,7 +1027,13 @@ async def run_task(
 
     log_stats(task=task_id, stats=stats)
     log_end(task=task_id, score=final_score)
-    return EpisodeResult(task_id=task_id, score=final_score, stats=stats, error=error)
+    return EpisodeResult(
+        task_id=task_id,
+        score=final_score,
+        stats=stats,
+        error=error,
+        episode_return=episode_return,
+    )
 
 
 async def run_tasks(
@@ -773,6 +1045,7 @@ async def run_tasks(
     max_steps: int = MAX_STEPS,
     trajectory_dir: Optional[Path] = None,
     config: Optional[LLMConfig] = None,
+    prompt_options: Optional[PromptOptions] = None,
 ) -> int:
     """
     Run each task in turn, print a [SUMMARY] line and return the exit status.
@@ -790,6 +1063,7 @@ async def run_tasks(
             max_steps=max_steps,
             trajectory_dir=trajectory_dir,
             config=config,
+            prompt_options=prompt_options,
         )
         results.append(result)
         if result.error is not None and not keep_going:
@@ -844,6 +1118,17 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         choices=RESPONSE_FORMATS,
         default=RESPONSE_FORMAT,
         help=f"How replies are constrained to the action schema (default: {RESPONSE_FORMAT})",
+    )
+    parser.add_argument(
+        "--prompt-features",
+        nargs="+",
+        default=[],
+        choices=[*PROMPT_FEATURES, "all"],
+        metavar="FEATURE",
+        help=(
+            "Optional user-prompt sections: "
+            f"{', '.join(PROMPT_FEATURES)} or all (default: none, the baseline prompt)"
+        ),
     )
     parser.add_argument(
         "--tasks", nargs="+", default=TASKS, help=f"Scenarios to run (default: {' '.join(TASKS)})"
@@ -908,6 +1193,7 @@ async def main(argv: Optional[List[str]] = None) -> int:
             max_steps=args.max_steps,
             trajectory_dir=args.trajectories,
             config=config,
+            prompt_options=PromptOptions.from_features(args.prompt_features),
         )
     finally:
         try:
