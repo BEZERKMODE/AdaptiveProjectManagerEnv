@@ -431,13 +431,16 @@ class AdaptiveProjectManagerEnv(Environment):
             if not ps.low_priority_deferred:
                 ps.low_priority_deferred = True
                 for task in ps.tasks:
-                    if task.priority == "low" and task.status in ["todo", "in_progress"]:
-                        task.status = "blocked"
-                        # Remove any assignments
+                    if task.priority == "low" and task.status in ("todo", "blocked", "in_progress"):
+                        # "deferred" is terminal: unblocking and assignment leave it alone.
+                        task.status = "deferred"
+                        # Remove any assignments and free the employees
                         for emp_id in task.assigned_employees:
                             for emp in ps.employees:
                                 if emp.id == emp_id:
                                     emp.assigned_task_id = None
+                                    emp.workload = 0.0
+                                    emp.days_on_current_task = 0
                         task.assigned_employees = []
                 self._messages.append("Low priority work deferred to focus on critical tasks")
 
@@ -480,8 +483,9 @@ class AdaptiveProjectManagerEnv(Environment):
             if task is None:
                 continue
 
-            # Check if task is available for assignment
-            if task.status == "done":
+            # Check if task is available for assignment: finished, cancelled
+            # and deferred tasks can't be (re)started
+            if task.is_resolved or task.status == "deferred":
                 continue
 
             # Check dependencies - can't work on blocked tasks
@@ -547,8 +551,8 @@ class AdaptiveProjectManagerEnv(Environment):
         Keep not-yet-started tasks' status in line with their dependencies.
 
         A "todo" or "blocked" task becomes "blocked" while it has unmet
-        dependencies and "todo" once it has none. Started and resolved tasks
-        (in_progress, done, cancelled) are left alone.
+        dependencies and "todo" once it has none. Started, resolved and
+        deferred tasks (in_progress, done, cancelled, deferred) are left alone.
 
         Returns:
             IDs of tasks that went from blocked to todo.
@@ -583,7 +587,11 @@ class AdaptiveProjectManagerEnv(Environment):
             for task in ps.tasks:
                 if task.id in visited:
                     continue
-                if current_id in task.dependencies and task.status != "done":
+                if (
+                    current_id in task.dependencies
+                    and not task.is_resolved
+                    and task.status != "deferred"
+                ):
                     count += 1
                     visited.add(task.id)
                     queue.append(task.id)

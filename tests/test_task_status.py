@@ -158,3 +158,69 @@ def test_starting_a_formerly_blocked_task_pays_its_fixed_cost(hard_env):
     assert buy_auth.status in ("in_progress", "done")
     daily_burn = hard_env._task_config["daily_burn_rate"]
     assert state.budget_spent - spent_before == pytest.approx(buy_auth.fixed_cost + daily_burn)
+
+
+# --- #23: deferred tasks stay deferred ---------------------------------------
+
+DEFER = ProjectAction(contingency_action="defer_low_priority_work")
+
+
+def test_defer_marks_low_priority_tasks_deferred_even_if_blocked(medium_env):
+    low = _task(medium_env, "task_9")
+    assert low.priority == "low" and low.status == "blocked"  # waits on task_8
+
+    medium_env.step(DEFER)
+
+    assert low.status == "deferred"
+
+
+def test_deferred_task_is_not_unblocked_when_its_dependency_finishes(medium_env):
+    medium_env.step(DEFER)
+    dependency = _task(medium_env, "task_8")
+    dependency.status, dependency.remaining_effort = "done", 0.0
+
+    obs = medium_env.step(ProjectAction())
+
+    assert _task(medium_env, "task_9").status == "deferred"
+    assert obs.blocked_tasks == sum(1 for t in obs.tasks if t.status == "blocked")
+
+
+def test_deferred_task_cannot_be_restarted_by_assignment(medium_env):
+    medium_env.step(DEFER)
+    dependency = _task(medium_env, "task_8")
+    dependency.status, dependency.remaining_effort = "done", 0.0
+    worker = medium_env.get_project_state().employees[0]
+
+    medium_env.step(
+        ProjectAction(assignments=[Assignment(employee_id=worker.id, task_id="task_9")])
+    )
+
+    assert _task(medium_env, "task_9").status == "deferred"
+    assert worker.assigned_task_id is None
+
+
+def test_deferring_in_progress_work_frees_its_employee(medium_env):
+    low = _task(medium_env, "task_9")
+    low.dependencies = []
+    worker = medium_env.get_project_state().employees[0]
+    medium_env.step(
+        ProjectAction(assignments=[Assignment(employee_id=worker.id, task_id="task_9")])
+    )
+    assert low.status == "in_progress"
+
+    medium_env.step(DEFER)
+
+    assert low.status == "deferred"
+    assert low.assigned_employees == []
+    assert worker.assigned_task_id is None
+    assert worker.workload == 0.0
+
+
+def test_cancelled_task_cannot_be_restarted_by_assignment(easy_env):
+    cancelled = _task(easy_env, "task_1")
+    cancelled.status, cancelled.remaining_effort = "cancelled", 0.0
+
+    easy_env.step(ProjectAction(assignments=[Assignment(employee_id="emp_1", task_id="task_1")]))
+
+    assert cancelled.status == "cancelled"
+    assert "task_1" not in easy_env.get_project_state().completed_tasks

@@ -553,7 +553,7 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
             task_by_id = {t.get("id"): t for t in tasks}
 
             def is_ready(task):
-                if task.get("status") in ["done", "blocked"]:
+                if task.get("status") in ["done", "cancelled", "deferred", "blocked"]:
                     return False
                 for dep in task.get("dependencies", []):
                     dep_task = task_by_id.get(dep)

@@ -288,7 +288,7 @@ class ProjectObservation(BaseModel):
 class TaskState(BaseModel):
     id: str
     priority: Literal["low", "medium", "high", "critical"]
-    status: Literal["todo", "in_progress", "blocked", "done", "cancelled"]
+    status: Literal["todo", "in_progress", "blocked", "done", "cancelled", "deferred"]
     required_skill: str
     remaining_effort: float  # Continuous: tracks long-running work
     dependencies: List[str]

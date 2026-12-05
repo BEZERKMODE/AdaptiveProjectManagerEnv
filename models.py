@@ -29,8 +29,13 @@ class TaskState(BaseModel):
     required_skill: str = Field(..., description="Skill required to complete this task")
     original_effort: float = Field(..., description="Estimated effort in person-days")
     remaining_effort: float = Field(..., description="Remaining effort to complete")
-    status: Literal["todo", "in_progress", "blocked", "done", "cancelled"] = Field(
-        default="todo", description="Current status"
+    status: Literal["todo", "in_progress", "blocked", "done", "cancelled", "deferred"] = Field(
+        default="todo",
+        description=(
+            "Current status. 'blocked' = waiting on unfinished dependencies; "
+            "'cancelled' = the buy-vs-build alternative not taken; "
+            "'deferred' = dropped by defer_low_priority_work and cannot be restarted"
+        ),
     )
     is_critical_path: bool = Field(default=False, description="Whether task is on critical path")
     assigned_employees: List[str] = Field(
