@@ -332,14 +332,15 @@ def get_scheduled_events() -> List[Dict[str, Any]]:
             "day": 9,
             "type": "add_task",
             "task": TaskState(
-                id="task_15",
+                id="task_17",
                 name="Compliance Audit",
                 priority="critical",
                 status="todo",
                 required_skill="compliance",
                 remaining_effort=3.0,
                 original_effort=3.0,
-                dependencies=["task_8"],
+                # Audits whichever auth path is taken (build task_8 or buy task_15).
+                dependencies=["task_8", "task_15"],
                 is_critical_path=True,
             ).model_dump(),
             "message": "New compliance requirement: Compliance Audit task added",

@@ -207,7 +207,7 @@ After step 5: Day 6, Bob available = False
 | Day | Event | Expected Behavior | Actual | Status |
 |-----|-------|-------------------|--------|--------|
 | 5 | Emergency leave | Bob unavailable 3 days | ✅ Verified |
-| 9 | Compliance requirement | New task added (task_15) | Task count: 14→15 | ✅ Pass |
+| 9 | Compliance requirement | New task added (task_17) | Task count: 14→15 | ✅ Pass |
 | 12 | Vendor delay | Vendor integration +3 effort | ✅ Verified |
 | 15 | Burnout check | If avg_burnout > 0.6, QA productivity halves | ✅ Verified |
 
