@@ -32,3 +32,40 @@ def test_funding_can_only_be_requested_once(make_env):
     # Refused requests cost no further stakeholder satisfaction.
     assert ps_repeated.stakeholder_satisfaction == pytest.approx(ps_once.stakeholder_satisfaction)
     assert "already used" in obs.message
+
+
+def test_original_budget_is_recorded_at_reset(env):
+    ps = env.get_project_state()
+    assert ps.budget_original == ps.budget_total
+
+
+def test_funding_does_not_raise_the_budget_score(make_env):
+    from graders.base_grader import _compute_budget_score
+
+    funded = make_env("medium")
+    unfunded = make_env("medium")
+    funded.step(FUNDING)
+    unfunded.step(NO_ACTION)
+    for _ in range(4):
+        funded.step(NO_ACTION)
+        unfunded.step(NO_ACTION)
+
+    ps_funded = funded.get_project_state()
+    assert ps_funded.budget_total > ps_funded.budget_original
+    assert ps_funded.budget_spent == pytest.approx(unfunded.get_project_state().budget_spent)
+    assert _compute_budget_score(ps_funded) == pytest.approx(
+        _compute_budget_score(unfunded.get_project_state())
+    )
+
+
+def test_budget_score_is_measured_against_the_original_budget():
+    from graders.base_grader import _compute_budget_score
+    from models import ProjectState
+
+    # Spent the whole original $80k, with $20k of emergency funding on top.
+    state = ProjectState(budget_total=100000.0, budget_original=80000.0, budget_spent=80000.0)
+    assert _compute_budget_score(state) == pytest.approx(0.7)
+
+    # Overspending the original budget is penalized even if funding covered it.
+    state.budget_spent = 88000.0
+    assert _compute_budget_score(state) == pytest.approx(0.7 - 0.1)

@@ -162,7 +162,16 @@ class ProjectState(BaseModel):
     total_days: int = Field(
         default=30, description="Working days allowed; the episode lasts at most this many steps"
     )
-    budget_total: float = Field(default=100000.0, description="Total project budget")
+    budget_total: float = Field(
+        default=100000.0, description="Total project budget, including any emergency funding"
+    )
+    budget_original: Optional[float] = Field(
+        default=None,
+        description=(
+            "Budget the scenario started with, before emergency funding; the budget "
+            "score is measured against it. Defaults to budget_total when not given."
+        ),
+    )
     budget_spent: float = Field(default=0.0, description="Budget spent so far")
     tasks: List[TaskState] = Field(default_factory=list, description="All project tasks")
     employees: List[EmployeeState] = Field(default_factory=list, description="All employees")
@@ -183,6 +192,12 @@ class ProjectState(BaseModel):
         default=0, description="Tasks escalated to critical so far this episode"
     )
     task_id: str = Field(default="", description="Current task/scenario ID")
+
+    @model_validator(mode="after")
+    def _default_budget_original(self) -> "ProjectState":
+        if self.budget_original is None:
+            self.budget_original = self.budget_total
+        return self
 
 
 # ============================================================================

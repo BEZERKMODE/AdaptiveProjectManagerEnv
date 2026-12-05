@@ -197,7 +197,7 @@ Beyond task assignments, the agent can take strategic actions with long-term con
 | `request_overtime` | +20% productivity | Increases burnout faster |
 | `hire_contractor` | Adds a contractor (0.8 productivity, skills set per scenario) | Depletes budget |
 | `defer_low_priority_work` | Marks unfinished low-priority tasks `deferred` (one-time) and frees their employees | Deferred work counts as undelivered in the completion score |
-| `request_emergency_funding` | Adds $20,000 to the budget (one-time; later requests are refused at no cost) | Stakeholder satisfaction −0.15 |
+| `request_emergency_funding` | Adds $20,000 to the budget (one-time; later requests are refused at no cost) | Stakeholder satisfaction −0.15; the budget score still uses the original budget |
 
 These are high-impact choices. Using overtime early may prevent a delay, but the accumulated burnout can trigger cascade failures later. Hiring a contractor saves time but consumes budget that affects the final score.
 
@@ -242,7 +242,7 @@ At episode end, the grader computes a normalized score in [0.0, 1.0]:
 Score = 0.35 × Completion + 0.25 × Deadline + 0.15 × Budget + 0.15 × TeamHealth + 0.10 × Satisfaction
 ```
 
-Each component is normalized to [0, 1]. Completion is weighted by priority (critical 4, high 3, medium 2, low 1). Priorities and the critical path are always the scenario's own (`original_priority`, `original_is_critical_path`): escalating a task changes neither its completion weight, nor the deadline check, nor its step-reward completion bonus. The deadline component is 0 unless every critical-path task is done; then it is 0.8 plus an early-finish bonus of up to 0.2 (unused days / total days). Episodes never run past the deadline, so there is no separate lateness penalty. The weights reflect real PM priorities: delivery matters most, but burning the team or blowing the budget produces a lower score even with 100% task completion.
+Each component is normalized to [0, 1]. Completion is weighted by priority (critical 4, high 3, medium 2, low 1). Priorities and the critical path are always the scenario's own (`original_priority`, `original_is_critical_path`): escalating a task changes neither its completion weight, nor the deadline check, nor its step-reward completion bonus. The deadline component is 0 unless every critical-path task is done; then it is 0.8 plus an early-finish bonus of up to 0.2 (unused days / total days). Episodes never run past the deadline, so there is no separate lateness penalty. The budget component is measured against the scenario's original budget (`budget_original`): 0.7 plus up to 0.3 for savings when under it, and 0.7 minus the overspend ratio when over it. Emergency funding raises `budget_total` so the project can keep going, but never raises the budget score. The weights reflect real PM priorities: delivery matters most, but burning the team or blowing the budget produces a lower score even with 100% task completion.
 
 The step reward and terminal grader are intentionally aligned: optimizing step rewards should also optimize the final score. This prevents the common failure where an agent learns to maximize intermediate rewards while producing poor final outcomes.
 

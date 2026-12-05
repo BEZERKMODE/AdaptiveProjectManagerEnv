@@ -185,6 +185,7 @@ class AdaptiveProjectManagerEnv(Environment):
             day=0,
             total_days=self._task_config["total_days"],
             budget_total=self._task_config["budget_total"],
+            budget_original=self._task_config["budget_total"],
             budget_spent=0.0,
             tasks=[
                 TaskState(**t.model_dump()) if isinstance(t, TaskState) else TaskState(**t)

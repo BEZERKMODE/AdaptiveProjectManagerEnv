@@ -122,19 +122,27 @@ def _compute_deadline_score(state: "ProjectState") -> float:
 
 
 def _compute_budget_score(state: "ProjectState") -> float:
-    """Compute budget score based on spending."""
-    if state.budget_total <= 0:
+    """
+    Compute budget score based on spending against the original budget.
+
+    The budget is the scenario's own (budget_original), not budget_total:
+    emergency funding lets a project keep going but doesn't make the same
+    spending look cheaper, so it never raises this score. Spending beyond
+    the original budget is penalized even if funding covered it.
+    """
+    budget = state.budget_original if state.budget_original is not None else state.budget_total
+    if budget <= 0:
         return 0.0
 
-    budget_remaining = state.budget_total - state.budget_spent
-    budget_ratio = budget_remaining / state.budget_total
+    budget_remaining = budget - state.budget_spent
+    budget_ratio = budget_remaining / budget
 
     if budget_remaining >= 0:
         # Under budget - full score with bonus for savings
         return 0.7 + min(budget_ratio * 0.3, 0.3)
     else:
         # Over budget - penalty
-        over_ratio = abs(budget_remaining) / state.budget_total
+        over_ratio = abs(budget_remaining) / budget
         return max(0.0, 0.7 - over_ratio)
 
 
