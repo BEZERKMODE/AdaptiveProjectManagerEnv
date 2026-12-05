@@ -1,5 +1,7 @@
 """Daily running costs."""
 
+from typing import Optional
+
 from .base import EngineState
 from .contingency import CONTRACTOR_ID
 
@@ -12,7 +14,7 @@ class BudgetMixin(EngineState):
         ps = self._project
         ps.budget_spent += self._daily_running_cost(overtime=ps.overtime_active)
 
-    def _daily_running_cost(self, overtime: bool) -> float:
+    def _daily_running_cost(self, overtime: bool, day: Optional[int] = None) -> float:
         """
         One day's running costs with the current team.
 
@@ -22,7 +24,8 @@ class BudgetMixin(EngineState):
         while days an employee is away (sick, poached) aren't charged; a day
         off given with ProjectAction.rest is paid. The contractor costs a flat
         50% of daily_burn_rate per day, and overtime adds a 30% premium on
-        the day's cost of the staff at work.
+        the day's cost of the staff at work. A weekend day (``day``, default
+        today; weekends option) costs WEEKEND_COST_SHARE of that.
         """
         ps = self._project
         daily_rate = float(self._task_config.get("daily_burn_rate", 3000.0))
@@ -47,4 +50,6 @@ class BudgetMixin(EngineState):
         # Extra cost for overtime
         if overtime:
             cost += staff_cost * 0.3  # 30% overtime premium
+        if self._is_weekend(day):
+            cost *= self.WEEKEND_COST_SHARE
         return cost

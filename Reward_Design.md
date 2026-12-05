@@ -350,7 +350,7 @@ where $N$ is the number of employees at the end, including a hired contractor an
 
 $S$ starts at 1.0 and changes in two ways:
 
-- **Every day**, it compares delivered progress with the share of the timeline used, $\text{day} / \text{total days}$. Progress is the effort-weighted share of the scenario's critical path that is done (each done task counts its `original_effort`; in-scope tasks only; a scenario without critical-path tasks is judged on all its tasks). On or ahead of schedule, $S$ rises by 0.02 (up to 1.0); behind it, $S$ falls by $0.1 \times$ the gap.
+- **Every day**, it compares delivered progress with the share of the timeline used, $\text{day} / \text{total days}$ (with the optional `weekends` calendar, in working days). Progress is the effort-weighted share of the scenario's critical path that is done (each done task counts its `original_effort`; in-scope tasks only; a scenario without critical-path tasks is judged on all its tasks). On or ahead of schedule, $S$ rises by 0.02 (up to 1.0); behind it, $S$ falls by $0.1 \times$ the gap.
 - **Emergency funding** (granted once per episode) costs 0.15 immediately.
 - **A scope cut** (optional `scope_negotiation`) costs `scope_cut_satisfaction_cost` × priority share × the undelivered share.
 

@@ -129,6 +129,9 @@ class EngineState:
     QUALITY_BUG_RATE: float
     PARTIAL_OBSERVABILITY: bool
     OBSERVATION_NOISE: float
+    WEEKENDS: bool
+    WEEKEND_DAYS: List[int]
+    WEEKEND_COST_SHARE: float
     # Other constants
     CONTRACTOR_SKILLS: Tuple[str, ...]
     REWARD_COMPONENTS: Tuple[str, ...]
@@ -164,6 +167,23 @@ class EngineState:
         if project is None:
             raise RuntimeError("Environment not initialized. Call reset() first.")
         return project
+
+    def _is_weekend(self, day: Optional[int] = None) -> bool:
+        """
+        Whether ``day`` (default: today) is a weekend day, not worked (WEEKENDS only).
+
+        Project day d is day ((d - 1) mod 7) + 1 of its week, so day 1 starts
+        the first week; it is a weekend day if that is in WEEKEND_DAYS.
+        """
+        if not self.WEEKENDS:
+            return False
+        if day is None:
+            day = self._project.day
+        return (day - 1) % 7 + 1 in self.WEEKEND_DAYS
+
+    def _working_days(self, day: int) -> int:
+        """Working (non-weekend) days among project days 1 .. day."""
+        return sum(1 for d in range(1, day + 1) if not self._is_weekend(d))
 
     def _observed_effort_factor(self, task_id: str) -> float:
         """

@@ -87,12 +87,26 @@ class StakeholdersMixin(EngineState):
             stakeholder.satisfaction = max(0.0, stakeholder.satisfaction - amount)
         ps.stakeholder_satisfaction = aggregate_satisfaction(ps.stakeholders)
 
+    def _schedule_share(self, day: int) -> float:
+        """
+        Share of the schedule used by the end of ``day``: day / total_days.
+
+        With weekends, stakeholders count working days only: working days
+        up to ``day`` over the working days up to total_days.
+        """
+        ps = self._project
+        if not self.WEEKENDS:
+            return day / ps.total_days
+        total = self._working_days(ps.total_days)
+        return self._working_days(day) / total if total > 0 else 1.0
+
     def _update_stakeholder_satisfaction(self, day: Optional[int] = None) -> None:
         """
         Move stakeholder satisfaction with progress against the schedule.
 
         Expected progress is the share of the timeline used (day / total_days,
-        for today unless ``day`` is given); actual progress is
+        for today unless ``day`` is given; with weekends, in working days, see
+        _schedule_share); actual progress is
         _stakeholder_progress(). On or ahead of schedule satisfaction rises by
         0.02 (up to 1.0); behind it, it falls by 0.1 x the gap. With defined
         stakeholders each one is updated against their own progress, and the
@@ -101,7 +115,7 @@ class StakeholdersMixin(EngineState):
         ps = self._project
         if day is None:
             day = ps.day
-        expected_progress = day / ps.total_days
+        expected_progress = self._schedule_share(day)
 
         if ps.stakeholders:
             for stakeholder in ps.stakeholders:

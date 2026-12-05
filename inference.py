@@ -284,6 +284,22 @@ def optional_mechanics(
             "project completion uses the same estimates. Risks are only listed once they have "
             "happened. The work, the reward and the score use the true values."
         )
+    if e.WEEKENDS:
+        off = sorted(e.WEEKEND_DAYS)
+        off_days = [d for d in range(1, 22) if (d - 1) % 7 + 1 in off]
+        weekend_cost = (
+            "cost nothing"
+            if e.WEEKEND_COST_SHARE <= 0
+            else f"cost {_pct(e.WEEKEND_COST_SHARE)} of a working day"
+        )
+        lines.append(
+            f"WEEKENDS: days {', '.join(map(str, off))} of every 7-day week (project days "
+            f"{', '.join(map(str, off_days))}, ...) are not worked: no progress and no "
+            f"overtime, everyone at work recovers {_num(e.REST_RECOVERY_RATE)} burnout, and "
+            f"they {weekend_cost}. They still count toward the deadline, scheduled events still happen, "
+            "and assignments made on them take effect for the next working day. Stakeholders "
+            "measure the schedule in working days."
+        )
     if e.COMMUNICATION_OVERHEAD > 0:
         rate = e.COMMUNICATION_OVERHEAD
         examples = ", ".join(
