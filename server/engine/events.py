@@ -6,6 +6,9 @@ the environment and the event dict and applies the event's effect for the
 current day. tasks/validation.py checks every event of a scenario at reset
 (type and fields), and its EVENT_TYPES lists the same types as
 EVENT_HANDLERS.
+
+An event's "message" is optional: a handler that reports the event falls
+back to a default message built from the event's fields.
 """
 
 from typing import Any, Callable, Dict
@@ -16,6 +19,11 @@ try:
     from ...models import TaskState
 except ImportError:
     from models import TaskState
+
+
+def _message(event: Dict[str, Any], default: str) -> str:
+    """The event's own message, or ``default`` if it has none."""
+    return event.get("message") or default
 
 
 def _employee_unavailable(env: "EventsMixin", event: Dict[str, Any]) -> None:
@@ -37,7 +45,9 @@ def _employee_unavailable(env: "EventsMixin", event: Dict[str, Any]) -> None:
         emp.assigned_task_id = None
     emp.workload = 0.0
     emp.days_on_current_task = 0
-    env._messages.append(event["message"])
+    env._messages.append(
+        _message(event, f"{emp.name or emp.id} is unavailable for {duration} days")
+    )
 
 
 def _task_effort_increase(env: "EventsMixin", event: Dict[str, Any]) -> None:
@@ -46,7 +56,13 @@ def _task_effort_increase(env: "EventsMixin", event: Dict[str, Any]) -> None:
     task = env._tasks_by_id().get(event["task_id"])
     if task is not None and task.status != "done":
         task.remaining_effort += event["effort_increase"]
-        env._messages.append(event["message"])
+        env._messages.append(
+            _message(
+                event,
+                f"Task '{task.name or task.id}' needs more effort than estimated "
+                f"(+{event['effort_increase']:g} effort)",
+            )
+        )
 
 
 def _add_task(env: "EventsMixin", event: Dict[str, Any]) -> None:
@@ -60,7 +76,7 @@ def _add_task(env: "EventsMixin", event: Dict[str, Any]) -> None:
     cancelled = {t.id for t in ps.tasks if t.status == "cancelled"}
     new_task.dependencies = [d for d in new_task.dependencies if d not in cancelled]
     ps.tasks.append(new_task)
-    env._messages.append(event["message"])
+    env._messages.append(_message(event, f"New task added: '{new_task.name or new_task.id}'"))
 
 
 def _burnout_check(env: "EventsMixin", event: Dict[str, Any]) -> None:
@@ -90,7 +106,8 @@ def _burnout_check(env: "EventsMixin", event: Dict[str, Any]) -> None:
                     "until_day": ps.day + duration,
                 }
             )
-    env._messages.append(f"{event['message']} (for {duration} days)")
+    message = _message(event, "High team burnout is reducing productivity")
+    env._messages.append(f"{message} (for {duration} days)")
 
 
 EventHandler = Callable[["EventsMixin", Dict[str, Any]], None]

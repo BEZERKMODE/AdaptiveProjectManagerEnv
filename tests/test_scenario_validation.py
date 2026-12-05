@@ -63,6 +63,14 @@ def test_duplicate_task_id_added_by_event():
     assert "task id 'task_15' is used by 2 tasks" in message
 
 
+def test_duplicate_employee_id():
+    employees = [
+        EmployeeState(id="e1", skills=["backend"]),
+        EmployeeState(id="e1", skills=["qa"]),
+    ]
+    assert "employee id 'e1' is used by 2 employees" in _errors(_config(employees=employees))
+
+
 def test_unknown_dependency():
     config = _config(tasks=[_task("t1", dependencies=["t9"])])
     assert "task 't1' depends on unknown task 't9'" in _errors(config)
@@ -273,6 +281,23 @@ def test_task_effort_increase_must_be_positive():
 def test_add_task_needs_a_task():
     event = {"day": 3, "type": "add_task", "message": ""}
     assert "add_task event on day 3 is missing 'task'" in _errors(_config(events=[event]))
+
+
+def test_event_message_is_optional():
+    event = {"day": 3, "type": "employee_unavailable", "employee_id": "e1", "duration": 1}
+    validate_scenario(_config(events=[event]), contractor_skills=CONTRACTOR_SKILLS)
+
+
+def test_event_message_must_be_a_string():
+    event = {
+        "day": 3,
+        "type": "employee_unavailable",
+        "employee_id": "e1",
+        "duration": 1,
+        "message": 42,
+    }
+    message = _errors(_config(events=[event]))
+    assert "employee_unavailable event on day 3 has invalid 'message' 42" in message
 
 
 # --- contractor_skills -------------------------------------------------------

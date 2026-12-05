@@ -73,6 +73,8 @@ def _event_field_errors(event: Dict[str, Any]) -> List[str]:
         )
         require("affected_skills", _is_skill_list, "a non-empty list of skills")
         require("duration", _is_positive_int, "a positive whole number of days", optional=True)
+    # Every event may carry its own message; without one the handler reports a default.
+    require("message", lambda v: isinstance(v, str), "a string", optional=True)
     return problems
 
 
@@ -145,6 +147,11 @@ def validate_scenario(config: Dict[str, Any], contractor_skills: Iterable[str] =
     for task_id, count in Counter(t["id"] for t in tasks).items():
         if count > 1:
             errors.append(f"task id '{task_id}' is used by {count} tasks")
+
+    # Unique employee IDs: lookups by id would silently ignore the repeat
+    for employee_id, count in Counter(e["id"] for e in employees).items():
+        if count > 1:
+            errors.append(f"employee id '{employee_id}' is used by {count} employees")
 
     tasks_by_id = {t["id"]: t for t in tasks}
     employee_ids = {e["id"] for e in employees}
