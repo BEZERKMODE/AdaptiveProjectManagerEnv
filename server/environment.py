@@ -22,7 +22,7 @@ try:
         RiskState,
         TaskState,
     )
-    from ..tasks import TASK_REGISTRY
+    from ..tasks import TASK_REGISTRY, validate_scenario
 except ImportError:
     from graders import GRADER_REGISTRY
     from models import (
@@ -34,7 +34,7 @@ except ImportError:
         RiskState,
         TaskState,
     )
-    from tasks import TASK_REGISTRY
+    from tasks import TASK_REGISTRY, validate_scenario
 
 
 class AdaptiveProjectManagerEnv(Environment):
@@ -70,6 +70,7 @@ class AdaptiveProjectManagerEnv(Environment):
     OVERTIME_PRODUCTIVITY_BOOST = 1.2  # Productivity multiplier during overtime
     OVERTIME_PRODUCTIVITY_CAP = 1.5  # Max productivity modifier from overtime
     CONTRACTOR_PRODUCTIVITY = 0.8  # Contractor productivity vs full-time
+    CONTRACTOR_SKILLS = ("frontend", "backend", "testing")  # Versatile but not specialized
     RAMP_UP_PENALTY = 0.5  # Productivity multiplier on first day of new task
     EFFORT_UNCERTAINTY_MIN = 0.8  # Min effort multiplier (task easier than estimated)
     EFFORT_UNCERTAINTY_MAX = 1.4  # Max effort multiplier (task harder than estimated)
@@ -124,6 +125,9 @@ class AdaptiveProjectManagerEnv(Environment):
 
         Returns:
             Initial ProjectObservation
+
+        Raises:
+            ValueError: If the task is unknown or its scenario config is invalid.
         """
         # Normalize task_id
         task_id_normalized = task_id.lower().strip()
@@ -133,6 +137,7 @@ class AdaptiveProjectManagerEnv(Environment):
             raise ValueError(f"Unknown task: {task_id}. Available: {list(TASK_REGISTRY.keys())}")
 
         self._task_config = TASK_REGISTRY[task_id_normalized]()
+        validate_scenario(self._task_config, contractor_skills=self.CONTRACTOR_SKILLS)
 
         # Initialize RNG with task seed for reproducibility
         self._rng = random.Random(self._task_config["seed"])
@@ -407,7 +412,7 @@ class AdaptiveProjectManagerEnv(Environment):
                 contractor = EmployeeState(
                     id="contractor_1",
                     name="Contractor",
-                    skills=["frontend", "backend", "testing"],  # Versatile but not specialized
+                    skills=list(self.CONTRACTOR_SKILLS),
                     available=True,
                     workload=0.0,
                     burnout=0.0,
