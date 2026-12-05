@@ -75,7 +75,10 @@ def _compute_completion_score(state: "ProjectState") -> float:
     total_weight = 0.0
     completed_weight = 0.0
 
+    # Cancelled tasks (the buy-vs-build alternative not taken) are out of scope.
     for task in state.tasks:
+        if not task.in_scope:
+            continue
         weight = priority_weights.get(task.priority, 1.0)
         total_weight += weight
         if task.status == "done":
@@ -91,8 +94,8 @@ def _compute_deadline_score(state: "ProjectState") -> float:
     """Compute deadline score based on project completion time."""
     days_remaining = state.total_days - state.day
 
-    # All critical tasks must be done for full deadline score
-    critical_tasks = [t for t in state.tasks if t.is_critical_path]
+    # All in-scope critical tasks must be done for full deadline score
+    critical_tasks = [t for t in state.tasks if t.is_critical_path and t.in_scope]
     critical_done = all(t.status == "done" for t in critical_tasks)
 
     if not critical_done:
