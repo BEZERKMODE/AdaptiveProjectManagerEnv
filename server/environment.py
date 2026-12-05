@@ -275,14 +275,16 @@ class AdaptiveProjectManagerEnv(Environment):
         """Create an observation from the current state."""
         ps = self._project_state
 
-        # Calculate derived values
-        total_effort = sum(t.original_effort for t in ps.tasks)
-        completed_effort = sum(t.original_effort for t in ps.tasks if t.status == "done")
+        # Calculate derived values. Cancelled tasks (the buy-vs-build alternative
+        # not taken) are out of scope and left out of the progress totals.
+        scope = [t for t in ps.tasks if t.in_scope]
+        total_effort = sum(t.original_effort for t in scope)
+        completed_effort = sum(t.original_effort for t in scope if t.status == "done")
         project_completion = completed_effort / total_effort if total_effort > 0 else 0.0
 
         blocked_tasks = sum(1 for t in ps.tasks if t.status == "blocked")
         overdue_tasks = sum(
-            1 for t in ps.tasks if t.deadline_day and t.deadline_day < ps.day and t.status != "done"
+            1 for t in ps.tasks if t.deadline_day and t.deadline_day < ps.day and not t.is_resolved
         )
 
         avg_burnout = (
@@ -290,7 +292,7 @@ class AdaptiveProjectManagerEnv(Environment):
         )
 
         # Critical path progress
-        critical_tasks = [t for t in ps.tasks if t.is_critical_path]
+        critical_tasks = [t for t in scope if t.is_critical_path]
         if critical_tasks:
             critical_done = sum(1 for t in critical_tasks if t.status == "done")
             critical_progress = critical_done / len(critical_tasks)
