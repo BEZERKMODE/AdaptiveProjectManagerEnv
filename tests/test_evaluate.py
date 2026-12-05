@@ -10,6 +10,7 @@ import pytest
 
 from apm_env.graders import SCORING_VERSION
 from apm_env.policies import RandomPolicy, run_episode
+from apm_env.tasks.splits import split_seeds
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("evaluate", REPO_ROOT / "scripts" / "evaluate.py")
@@ -93,4 +94,57 @@ def test_rejects_unknown_policies_and_bad_seed_counts(tmp_path):
         evaluate.main(["--policies", "greedy", "--output-dir", str(tmp_path)])
     with pytest.raises(SystemExit):
         evaluate.main(["--seeds", "0", "--output-dir", str(tmp_path)])
+    assert not (tmp_path / "results.json").exists()
+
+
+def _split_run(tmp_path, split, *extra):
+    argv = ["--policies", "heuristic", "random", "--split", split, "--n", "3", *extra]
+    assert evaluate.main([*argv, "--output-dir", str(tmp_path)]) == 0
+    return json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
+
+
+def test_split_plays_the_first_seeds_of_the_split_on_generated_scenarios(tmp_path):
+    payload = _split_run(tmp_path, "test")
+    expected = split_seeds("test", 3)
+    assert payload["meta"]["split"] == "test"
+    assert payload["meta"]["scenario_seeds"] == expected
+    assert payload["meta"]["scenarios"] == list(evaluate.GENERATED_SCENARIOS)
+    for policy in ("heuristic", "random"):
+        for scenario in evaluate.GENERATED_SCENARIOS:
+            eps = [
+                ep
+                for ep in payload["episodes"]
+                if ep["policy"] == policy and ep["task_id"] == scenario
+            ]
+            assert [ep["scenario_seed"] for ep in eps] == expected
+            # A stochastic policy is seeded with the project's seed
+            assert [ep["seed"] for ep in eps] == ([None] * 3 if policy == "heuristic" else expected)
+    row = next(r for r in payload["summary"] if r["policy"] == "heuristic")
+    assert row["scenario_seeds"] == f"{expected[0]}-{expected[-1]}"
+
+
+def test_split_episodes_match_a_direct_rollout(tmp_path):
+    payload = _split_run(tmp_path, "train", "--scenarios", "generated_hard")
+    ep = next(e for e in payload["episodes"] if e["policy"] == "random")
+    direct = run_episode(
+        RandomPolicy(), "generated_hard", seed=ep["seed"], scenario_seed=ep["scenario_seed"]
+    )
+    assert ep["final_score"] == direct.final_score
+
+
+def test_train_and_test_splits_play_different_projects(tmp_path):
+    train = _split_run(tmp_path / "train", "train")
+    test = _split_run(tmp_path / "test", "test")
+    train_seeds = {ep["scenario_seed"] for ep in train["episodes"]}
+    test_seeds = {ep["scenario_seed"] for ep in test["episodes"]}
+    assert train_seeds and test_seeds and not train_seeds & test_seeds
+
+
+def test_split_rejects_fixed_scenarios_and_bad_counts(tmp_path):
+    with pytest.raises(SystemExit):
+        evaluate.main(["--split", "test", "--scenarios", "easy", "--output-dir", str(tmp_path)])
+    with pytest.raises(SystemExit):
+        evaluate.main(["--split", "test", "--n", "0", "--output-dir", str(tmp_path)])
+    with pytest.raises(SystemExit):
+        evaluate.main(["--split", "validation", "--output-dir", str(tmp_path)])
     assert not (tmp_path / "results.json").exists()
