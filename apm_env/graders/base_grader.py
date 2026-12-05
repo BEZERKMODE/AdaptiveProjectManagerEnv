@@ -111,13 +111,19 @@ def _compute_deadline_score(state: "ProjectState") -> float:
     total_days, so a project that misses its deadline ends with critical-path
     work unfinished and scores 0. A state past total_days (which the
     environment never produces) is scored as finishing on the deadline.
+
+    A project with tasks negotiated out of its scope ("dropped", only with
+    the scope_negotiation option) earns no early-finish bonus: finishing
+    early by delivering less isn't finishing early, so a cut can't buy the
+    bonus (it scores 0.8 when the critical path is done). Projects without
+    dropped tasks, which includes every shipped scenario, are unaffected.
     """
     # All in-scope critical tasks must be done for any deadline score
     critical_tasks = [t for t in state.tasks if t.original_is_critical_path and t.in_scope]
     if not all(t.status == "done" for t in critical_tasks):
         return 0.0
 
-    if state.total_days <= 0:
+    if state.total_days <= 0 or any(t.status == "dropped" for t in state.tasks):
         return 0.8
     # A failed project's settled days (see ProjectState.settled_days) are used,
     # so failing early earns no early-finish bonus.

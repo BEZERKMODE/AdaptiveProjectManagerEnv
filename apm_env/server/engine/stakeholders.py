@@ -26,6 +26,15 @@ class StakeholdersMixin(EngineState):
             return 1.0
         return sum(t.original_effort for t in tracked if t.status == "done") / total
 
+    def _lower_satisfaction(self, amount: float, task_id: Optional[str] = None) -> None:
+        """
+        Lower stakeholder satisfaction by ``amount`` (not below 0).
+
+        ``task_id`` names the task the loss is about (a scope cut), if any.
+        """
+        ps = self._project
+        ps.stakeholder_satisfaction = max(0.0, ps.stakeholder_satisfaction - amount)
+
     def _update_stakeholder_satisfaction(self, day: Optional[int] = None) -> None:
         """
         Move stakeholder satisfaction with progress against the schedule.

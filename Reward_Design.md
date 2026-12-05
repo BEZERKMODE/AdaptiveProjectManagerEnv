@@ -288,7 +288,7 @@ $$
 C = \frac{\sum_{k \text{ done}} w_k}{\sum_{k \text{ in scope}} w_k}, \qquad w = \begin{cases} 4 & \text{critical} \\ 3 & \text{high} \\ 2 & \text{medium} \\ 1 & \text{low} \end{cases}
 $$
 
-In scope means every task except a cancelled buy-vs-build alternative. Deferred tasks stay in scope and count as undelivered, so deferring trades completion credit for focus. Tasks added during the episode (scheduled `add_task` events, and technical-debt bugs at `high` priority) count like any other.
+In scope means every task except a cancelled buy-vs-build alternative. Deferred tasks, and tasks cut with the optional scope-negotiation mechanic (`dropped`), stay in scope and count as undelivered, so cutting work trades completion credit for focus. Tasks added during the episode (scheduled `add_task` events, and technical-debt bugs at `high` priority) count like any other.
 
 ---
 
@@ -301,7 +301,7 @@ T = \begin{cases}
 \end{cases}
 $$
 
-The critical path is the scenario's own (`original_is_critical_path`): tasks the agent escalated don't join it. The environment ends every episode by `total_days`, so there is no "late" case: a project that misses its deadline ends with critical-path work unfinished and scores 0.
+The critical path is the scenario's own (`original_is_critical_path`): tasks the agent escalated don't join it. The environment ends every episode by `total_days`, so there is no "late" case: a project that misses its deadline ends with critical-path work unfinished and scores 0. A project with tasks cut by the optional scope-negotiation mechanic (`dropped`) gets no early-finish bonus: at most 0.8 (see Risk 12).
 
 Example (22-day project, critical path delivered):
 
@@ -528,6 +528,20 @@ Defense:
 - a released contractor leaves the employee list, so they stop counting toward average burnout (team health and the burnout penalty),
 - release has no reward component; with a lead time (`contractor_lead_time`), a contractor still to arrive isn't on the team at all,
 - with the option off (every shipped scenario) release requests are refused at no cost; the exploit suite includes release spam on top of the heuristic, and `tests/test_contractor_hiring.py` checks that hire/release churn doesn't beat the heuristic on any scenario.
+
+---
+
+### Risk 12: Negotiate Work Away
+
+With the optional `scope_negotiation` mechanic, an agent may cut tasks (`cut_scope`) to finish early, or split half-done tasks on the last day hoping for partial credit.
+
+Defense:
+
+- a cut task (`dropped`) stays in scope and counts as undelivered: it earns no completion credit at all, even for work already done on it (a split only lowers the satisfaction cost), so a cut never raises the completion score over leaving the work undone, and a done task always scores above the same task dropped (`tests/test_scope_negotiation.py` checks both on every scenario's final state),
+- a project with dropped tasks earns no early-finish bonus (its deadline score is at most 0.8), so cutting the last open work can't buy the bonus,
+- every cut costs stakeholder satisfaction (`scope_cut_satisfaction_cost` × priority share × undelivered share) and earns no reward,
+- critical-path tasks and tasks other unfinished work depends on can't be cut, so a cut never skips a blocker or strands downstream work,
+- with the option off (every shipped scenario) requests are refused at no cost. The exploit suite includes cut spam alone and on top of the heuristic; with the option on, neither beats the heuristic on any scenario, and cutting an extra task the heuristic delivers never beats delivering it.
 
 ---
 

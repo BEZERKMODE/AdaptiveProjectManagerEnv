@@ -14,14 +14,15 @@ from pydantic import BaseModel, Field, model_validator
 # ============================================================================
 
 # Task statuses that need no further work: the task was delivered ("done"),
-# dropped as the losing buy-vs-build alternative ("cancelled"), or cut by the
-# agent with defer_low_priority_work ("deferred"). Resolved tasks can't be
-# assigned and don't keep the episode running.
+# dropped as the losing buy-vs-build alternative ("cancelled"), cut by the
+# agent with defer_low_priority_work ("deferred"), or negotiated out of scope
+# with ProjectAction.cut_scope ("dropped", only with the scope_negotiation
+# option). Resolved tasks can't be assigned and don't keep the episode running.
 #
 # Scoring differs: a cancelled task is out of scope (see TaskState.in_scope),
-# while a deferred task stays in scope and counts as undelivered, so deferring
-# trades completion credit for focus and an earlier finish.
-RESOLVED_TASK_STATUSES = frozenset({"done", "cancelled", "deferred"})
+# while deferred and dropped tasks stay in scope and count as undelivered, so
+# cutting work trades completion credit for focus.
+RESOLVED_TASK_STATUSES = frozenset({"done", "cancelled", "deferred", "dropped"})
 
 
 class TaskState(BaseModel):
@@ -35,12 +36,15 @@ class TaskState(BaseModel):
     required_skill: str = Field(..., description="Skill required to complete this task")
     original_effort: float = Field(..., description="Estimated effort in person-days")
     remaining_effort: float = Field(..., description="Remaining effort to complete")
-    status: Literal["todo", "in_progress", "blocked", "done", "cancelled", "deferred"] = Field(
+    status: Literal[
+        "todo", "in_progress", "blocked", "done", "cancelled", "deferred", "dropped"
+    ] = Field(
         default="todo",
         description=(
             "Current status. 'blocked' = waiting on unfinished dependencies; "
             "'cancelled' = the buy-vs-build alternative not taken; "
-            "'deferred' = dropped by defer_low_priority_work and cannot be restarted"
+            "'deferred' = dropped by defer_low_priority_work and cannot be restarted; "
+            "'dropped' = cut from the scope with cut_scope (scope_negotiation option)"
         ),
     )
     is_critical_path: bool = Field(default=False, description="Whether task is on critical path")
@@ -94,7 +98,8 @@ class TaskState(BaseModel):
         """
         False for cancelled tasks, which drop out of progress and completion totals.
 
-        Deferred tasks stay in scope: they count against completion as undelivered.
+        Deferred and dropped tasks stay in scope: they count against completion
+        as undelivered.
         """
         return self.status != "cancelled"
 
@@ -300,6 +305,16 @@ class ProjectAction(Action):
             "Let the hired contractor go today: their daily cost stops and they leave their "
             "task. Only accepted when the scenario enables the contractor_release option; "
             "otherwise the request is refused (reported in the message) at no cost"
+        ),
+    )
+    cut_scope: List[str] = Field(
+        default_factory=list,
+        description=(
+            "IDs of tasks to negotiate out of the project's scope today, at a stakeholder "
+            "satisfaction cost scaled by priority; work already done on a task is delivered "
+            "(a split) and only the rest costs. Cut tasks count as undelivered. Only accepted "
+            "when the scenario enables the scope_negotiation option; otherwise every request "
+            "is refused (reported in the message) at no cost"
         ),
     )
     mitigate_risks: List[str] = Field(

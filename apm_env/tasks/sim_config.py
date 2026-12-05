@@ -202,6 +202,24 @@ class SimConfig(BaseModel):
         ),
     )
 
+    scope_negotiation: bool = Field(
+        False,
+        description=(
+            "The agent may negotiate unfinished tasks out of the scope (ProjectAction."
+            "cut_scope) at a stakeholder satisfaction cost; cut tasks count as undelivered"
+        ),
+    )
+    scope_cut_satisfaction_cost: float = Field(
+        0.1,
+        ge=0,
+        le=1,
+        description=(
+            "Stakeholder satisfaction lost by cutting a critical-priority task that has no work "
+            "done (scope_negotiation); scaled by priority (high 0.75, medium 0.5, low 0.25) and "
+            "by the share of the task still undelivered"
+        ),
+    )
+
     @model_validator(mode="after")
     def _check_ranges(self) -> "SimConfig":
         if self.effort_uncertainty_min > self.effort_uncertainty_max:

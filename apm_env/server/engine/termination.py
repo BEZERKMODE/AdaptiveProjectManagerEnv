@@ -32,9 +32,16 @@ class TerminationMixin(EngineState):
         if all_done:
             self._done = True
             deferred = sum(1 for t in ps.tasks if t.status == "deferred")
-            if deferred:
+            dropped = sum(1 for t in ps.tasks if t.status == "dropped")
+            if deferred and not dropped:
                 self._messages.append(
                     f"All remaining work completed; {deferred} deferred task(s) left undelivered."
+                )
+            elif dropped:
+                left = f"{deferred} deferred and " if deferred else ""
+                self._messages.append(
+                    f"All remaining work completed; {left}{dropped} dropped task(s) "
+                    "left undelivered."
                 )
             else:
                 self._messages.append("All tasks completed!")

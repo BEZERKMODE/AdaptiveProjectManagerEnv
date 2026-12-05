@@ -237,6 +237,18 @@ def optional_mechanics(
             "(also before they start): their daily cost stops and they leave their task. The "
             "fee is not refunded and no contractor can be hired again."
         )
+    if e.SCOPE_NEGOTIATION:
+        cost = e.SCOPE_CUT_SATISFACTION_COST
+        lines.append(
+            'SCOPE NEGOTIATION: "cut_scope" lists task ids to negotiate out of the project '
+            "today. Only unfinished tasks off the critical path that no unfinished task depends "
+            "on can be cut. A cut task is dropped for good, frees its employees and counts as "
+            "undelivered (no completion credit), and a project with dropped tasks earns no "
+            "early-finish bonus. Each cut lowers stakeholder satisfaction by "
+            f"{_num(cost)} x priority (critical 1, high 0.75, medium 0.5, low 0.25) x the share "
+            "of the task not yet worked (work already done is delivered: a split). Use it to "
+            "free people for the critical path, not to raise the score."
+        )
     if e.COMMUNICATION_OVERHEAD > 0:
         rate = e.COMMUNICATION_OVERHEAD
         examples = ", ".join(
@@ -398,6 +410,7 @@ def is_retryable(exc: BaseException) -> bool:
 OPTIONAL_ACTION_FIELDS = {
     "mitigate_risks": "RISK_MITIGATION",
     "release_contractor": "CONTRACTOR_RELEASE",
+    "cut_scope": "SCOPE_NEGOTIATION",
 }
 
 
@@ -646,6 +659,7 @@ def build_user_prompt(
             "done": "[X]",
             "cancelled": "[C]",
             "deferred": "[D]",
+            "dropped": "[-]",
         }.get(t.status, "[?]")
         deps = f" (depends on: {', '.join(t.dependencies)})" if t.dependencies else ""
         assigned = f" [assigned: {', '.join(t.assigned_employees)}]" if t.assigned_employees else ""

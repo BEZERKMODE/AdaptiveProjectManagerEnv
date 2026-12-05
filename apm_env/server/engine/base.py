@@ -67,6 +67,8 @@ class EngineState:
     _productivity_penalties: List[Dict[str, Any]]
     # Employees given today off with ProjectAction.rest (BurnoutMixin)
     _resting: Set[str]
+    # Task id -> effort worked on it so far (WorkMixin; used by scope cuts)
+    _work_done: Dict[str, float]
 
     # Tuning constants (SimConfig fields), set on AdaptiveProjectManagerEnv
     BURNOUT_WORK_RATE: float
@@ -114,6 +116,8 @@ class EngineState:
     CONTRACTOR_LEAD_TIME: int
     CONTRACTOR_RELEASE: bool
     COMMUNICATION_OVERHEAD: float
+    SCOPE_NEGOTIATION: bool
+    SCOPE_CUT_SATISFACTION_COST: float
     # Other constants
     CONTRACTOR_SKILLS: Tuple[str, ...]
     REWARD_COMPONENTS: Tuple[str, ...]
@@ -131,6 +135,9 @@ class EngineState:
 
         # Defined by ObservationMixin; used by RewardsMixin for the terminal reward.
         def _grade(self) -> float: ...
+
+        # Defined by StakeholdersMixin; used for satisfaction costs elsewhere.
+        def _lower_satisfaction(self, amount: float, task_id: Optional[str] = None) -> None: ...
 
     @property
     def _project(self) -> ProjectState:

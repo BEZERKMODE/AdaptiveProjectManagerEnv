@@ -125,6 +125,7 @@ class WorkMixin(EngineState):
 
             # Apply work
             task.remaining_effort -= productivity
+            self._work_done[task.id] = self._work_done.get(task.id, 0.0) + productivity
 
             # Check if completed
             if task.remaining_effort <= 0:
