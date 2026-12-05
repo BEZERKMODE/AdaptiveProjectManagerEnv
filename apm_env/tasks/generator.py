@@ -130,6 +130,14 @@ class GeneratorSettings:
     budget_margin: float = 0.2
     #: Turn on technical debt (SimConfig.technical_debt): poorly matched solo work spawns bugs.
     technical_debt: bool = False
+    #: Share of the team who are juniors, working at junior_level in all their skills.
+    junior_share: float = 0.0
+    #: Proficiency of a junior in each of their skills (EmployeeState.skill_levels).
+    junior_level: float = 0.6
+    #: SimConfig.communication_overhead: team-wide cost of coordination (0: off).
+    communication_overhead: float = 0.0
+    #: SimConfig.contractor_lead_time: days from hiring a contractor to their first day.
+    contractor_lead_time: int = 0
 
     def check(self) -> None:
         """Raise ValueError if a knob is out of range."""
@@ -150,6 +158,16 @@ class GeneratorSettings:
             problems.append(f"budget_margin must be 0..3, not {self.budget_margin}")
         if not isinstance(self.technical_debt, bool):
             problems.append(f"technical_debt must be true or false, not {self.technical_debt!r}")
+        if not 0 <= self.junior_share <= 1:
+            problems.append(f"junior_share must be 0..1, not {self.junior_share}")
+        if not 0 < self.junior_level <= 1:
+            problems.append(f"junior_level must be above 0 and at most 1, not {self.junior_level}")
+        if not 0 <= self.communication_overhead <= 0.2:
+            problems.append(
+                f"communication_overhead must be 0..0.2, not {self.communication_overhead}"
+            )
+        if not 0 <= self.contractor_lead_time <= 5:
+            problems.append(f"contractor_lead_time must be 0..5, not {self.contractor_lead_time}")
         if problems:
             raise ValueError("Invalid generator settings: " + "; ".join(problems))
 
@@ -182,6 +200,24 @@ DIFFICULTIES: Dict[str, Dict[str, Any]] = {
         "slack": 0.05,
         "budget_margin": 0.1,
         "technical_debt": True,
+    },
+    # Harder than hard on every axis (plan #112): a bigger, more tangled
+    # project, more disruptions, no schedule slack, half hard's budget
+    # margin, half the team juniors, team-wide communication overhead and a
+    # contractor who takes two days to arrive. The deadline estimate accounts for the juniors and
+    # the communication cost, so the schedule is tight, not impossible.
+    "expert": {
+        "num_tasks": (16, 20),
+        "num_employees": (5, 6),
+        "dependency_density": 0.5,
+        "disruptions": 8,
+        "slack": 0.0,
+        "budget_margin": 0.05,
+        "technical_debt": True,
+        "junior_share": 0.5,
+        "junior_level": 0.6,
+        "communication_overhead": 0.02,
+        "contractor_lead_time": 2,
     },
 }
 
@@ -321,17 +357,52 @@ def _contractor_skills(
     return ranked[:3]
 
 
-def _schedule_days(tasks: Sequence[Dict[str, Any]], settings: GeneratorSettings) -> int:
+def _make_juniors(
+    rng: random.Random, settings: GeneratorSettings, team: Sequence[Dict[str, Any]]
+) -> None:
+    """Turn round(junior_share x team size) employees into juniors (skill_levels)."""
+    count = round(settings.junior_share * len(team))
+    for emp in rng.sample(list(team), count):
+        emp["skill_levels"] = {skill: settings.junior_level for skill in emp["skills"]}
+
+
+def _level(emp: Dict[str, Any], skill: str) -> float:
+    return float(emp.get("skill_levels", {}).get(skill, 1.0))
+
+
+def _schedule_days(
+    tasks: Sequence[Dict[str, Any]],
+    settings: GeneratorSettings,
+    team: Sequence[Dict[str, Any]],
+) -> int:
     """
     The deadline: the estimated minimum schedule plus the slack.
 
     The estimate is the larger of the critical path's effort and the total
     effort spread over the team, each inflated for the simulation's friction
-    (ramp-up days, effort uncertainty, partial skill matches, rest).
+    (ramp-up days, effort uncertainty, partial skill matches, rest). Juniors
+    and communication overhead (the expert preset) slow the team down, so the
+    estimate divides each critical task's effort by the best level anyone has
+    in its skill, and the team's capacity is the sum of everyone's mean
+    level times the communication factor of the whole team working; without
+    them both are exactly the plain sums.
     """
-    critical: float = sum(t["original_effort"] for t in tasks if t["is_critical_path"])
+    best = {
+        t["required_skill"]: max(
+            (_level(e, t["required_skill"]) for e in team if t["required_skill"] in e["skills"]),
+            default=1.0,
+        )
+        for t in tasks
+    }
+    critical: float = sum(
+        t["original_effort"] / best[t["required_skill"]] for t in tasks if t["is_critical_path"]
+    )
     total: float = sum(t["original_effort"] for t in tasks)
-    estimate = max(critical * 1.3, total * 1.3 / (settings.num_employees * 0.7))
+    capacity: float = sum(sum(_level(e, s) for s in e["skills"]) / len(e["skills"]) for e in team)
+    if settings.communication_overhead > 0:
+        n = len(team)
+        capacity /= 1 + settings.communication_overhead * n * (n - 1) / 2
+    estimate = max(critical * 1.3, total * 1.3 / (capacity * 0.7))
     return max(5, math.ceil(estimate * (1 + settings.slack)) + settings.disruptions)
 
 
@@ -421,7 +492,8 @@ def generate_scenario_data(
 
     ``overrides`` replace the difficulty's GeneratorSettings fields
     (num_tasks, num_employees, dependency_density, disruptions, slack,
-    budget_margin, technical_debt).
+    budget_margin, technical_debt, junior_share, junior_level,
+    communication_overhead, contractor_lead_time).
     """
     if not isinstance(seed, int) or isinstance(seed, bool):
         raise ValueError(f"A generated scenario's seed must be an integer, not {seed!r}")
@@ -430,7 +502,10 @@ def generate_scenario_data(
     skills = _project_skills(rng, settings)
     tasks = _tasks(rng, settings, skills)
     team = _team(rng, settings, skills)
-    total_days = _schedule_days(tasks, settings)
+    if settings.junior_share > 0:
+        # Own stream, so the other presets' scenarios are unchanged
+        _make_juniors(_rng(seed, difficulty + ":juniors"), settings, team)
+    total_days = _schedule_days(tasks, settings, team)
     events, risks = _disruptions(rng, settings, tasks, team, total_days)
     daily_burn_rate = DAILY_COST_PER_EMPLOYEE * settings.num_employees
     budget = math.ceil(daily_burn_rate * total_days * (1 + settings.budget_margin) / 1000) * 1000
@@ -448,8 +523,15 @@ def generate_scenario_data(
         "risks": risks,
         "scheduled_events": events,
     }
+    sim_config: Dict[str, Any] = {}
     if settings.technical_debt:
-        data["sim_config"] = {"technical_debt": True}
+        sim_config["technical_debt"] = True
+    if settings.communication_overhead > 0:
+        sim_config["communication_overhead"] = settings.communication_overhead
+    if settings.contractor_lead_time > 0:
+        sim_config["contractor_lead_time"] = settings.contractor_lead_time
+    if sim_config:
+        data["sim_config"] = sim_config
     return data
 
 

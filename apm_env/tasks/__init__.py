@@ -30,7 +30,9 @@ get_open_source_release_task = _scenario_file("open_source_release")
 
 # Generated scenarios (tasks/generator.py), one entry per difficulty; reset()
 # passes its seed to them. "generated" is an alias of the medium difficulty.
-_GENERATED = {difficulty: GeneratedTask(difficulty) for difficulty in ("easy", "medium", "hard")}
+_GENERATED = {
+    difficulty: GeneratedTask(difficulty) for difficulty in ("easy", "medium", "hard", "expert")
+}
 
 TASK_REGISTRY: Dict[str, Callable[..., Dict[str, Any]]] = {
     "easy": get_easy_task,
@@ -51,6 +53,7 @@ TASK_REGISTRY: Dict[str, Callable[..., Dict[str, Any]]] = {
     "generated_medium": _GENERATED["medium"],
     "generated": _GENERATED["medium"],
     "generated_hard": _GENERATED["hard"],
+    "generated_expert": _GENERATED["expert"],
 }
 
 

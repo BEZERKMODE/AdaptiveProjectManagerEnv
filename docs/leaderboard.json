@@ -151,5 +151,65 @@
       "date": "2026-12-03",
       "settings": "deterministic, one episode per scenario"
     }
-  ]
+  ],
+  "expert": {
+    "scenarios": [
+      "generated_expert"
+    ],
+    "split": "test",
+    "projects": 20,
+    "rows": [
+      {
+        "label": "heuristic",
+        "kind": "baseline",
+        "scores": {
+          "generated_expert": {
+            "mean": 0.4934776509297789,
+            "std": 0.08115265105802263,
+            "episodes": 20
+          }
+        },
+        "fallbacks": null,
+        "steps": null,
+        "errors": 0,
+        "scoring_version": "2",
+        "date": "2026-12-03",
+        "settings": "mean over 20 generated projects (seeds 1000000-1000019)"
+      },
+      {
+        "label": "random",
+        "kind": "baseline",
+        "scores": {
+          "generated_expert": {
+            "mean": 0.11124928067694437,
+            "std": 0.03021721997928366,
+            "episodes": 20
+          }
+        },
+        "fallbacks": null,
+        "steps": null,
+        "errors": 0,
+        "scoring_version": "2",
+        "date": "2026-12-03",
+        "settings": "mean over 20 generated projects (seeds 1000000-1000019)"
+      },
+      {
+        "label": "idle",
+        "kind": "baseline",
+        "scores": {
+          "generated_expert": {
+            "mean": 0.2580128545613842,
+            "std": 0.0004130360470179357,
+            "episodes": 20
+          }
+        },
+        "fallbacks": null,
+        "steps": null,
+        "errors": 0,
+        "scoring_version": "2",
+        "date": "2026-12-03",
+        "settings": "mean over 20 generated projects (seeds 1000000-1000019)"
+      }
+    ]
+  }
 }

@@ -28,6 +28,7 @@ GRADER_REGISTRY = {
     "generated_medium": compute_final_score,
     "generated": compute_final_score,
     "generated_hard": compute_final_score,
+    "generated_expert": compute_final_score,
 }
 
 __all__ = [
