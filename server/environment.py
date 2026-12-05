@@ -797,6 +797,8 @@ class AdaptiveProjectManagerEnv(Environment):
                 emp.unavailable_until = None
 
             if not emp.available:
+                # Time away (sick leave, emergencies) is rest: recover at the rest rate.
+                emp.burnout = max(0.0, emp.burnout - self.BURNOUT_RECOVERY_RATE)
                 continue
 
             # Calculate recovery (1 if not working, 0 if working)
