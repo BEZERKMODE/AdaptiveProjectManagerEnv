@@ -405,7 +405,7 @@ openenv push --repo-id your-username/adaptive-project-manager
 ## Testing
 
 ```bash
-uv sync --extra dev  # installs pytest and ruff
+uv sync --extra dev  # installs pytest, hypothesis and ruff
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uvx pre-commit install  # optional: run ruff and whitespace checks on every commit
