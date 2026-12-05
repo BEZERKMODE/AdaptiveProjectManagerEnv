@@ -19,6 +19,15 @@ that section as the GitHub release notes.
   all score-changing fixes below; scores from earlier code (implicitly
   version 1) are not comparable. Quote the scoring version and the package
   version next to any published score.
+- Also part of version 2: an episode ended early by a failure (budget
+  exhausted, burnout collapse, deadlock, stall) has its remaining days
+  settled before grading (running costs charged, stakeholder satisfaction
+  updated, no early-finish bonus), so failing early can't score better than
+  failing late; the observation reports it in a new `settlement` field.
+- Also part of version 2: the final step pays a terminal reward of
+  20 x the final score on top of its dense reward (`terminal_score` in the
+  breakdown; scaled, not clipped), so the episode return follows the final
+  score. Final scores are unchanged.
 
 ### Added
 
@@ -40,6 +49,28 @@ that section as the GitHub release notes.
   Hugging Face Space, all on a pushed `v*` tag.
 - CI: pytest on Python 3.10-3.13, ruff, mypy, a wheel smoke test and a Docker
   image build plus smoke test.
+- `apm_env.policies`: a `Policy` interface (`reset`/`act`) with the
+  heuristic, a seeded random policy and an idle policy, and `run_episode`.
+- `scripts/evaluate.py`: policies x scenarios x seeds, written as JSON and
+  CSV with mean, standard deviation, min and max.
+- JSONL trajectories (`--trajectories DIR` in `inference.py` and
+  `scripts/evaluate.py`; format in `docs/TRAJECTORIES.md`).
+- An exploit-policy test suite: degenerate strategies must neither score
+  above the heuristic nor earn a larger episode return.
+- `inference.py`: a `[STATS]` line per episode counting LLM actions and
+  heuristic fallbacks; `--no-fallback`, `--keep-going`; retries with
+  backoff and `--model`, `--base-url`, `--temperature`, `--max-tokens`,
+  `--timeout`, `--retries`, `--tasks`, `--max-steps`; structured output
+  (`--response-format`, a strict JSON schema generated from
+  `ProjectAction`, falling back to plain text when the endpoint rejects
+  it); optional prompt sections (`--prompt-features dependency_graph
+  critical_path events reward_breakdown`); `--in-process` / `--docker`;
+  `--verbose`.
+- `scripts/prompt_ablation.py` (prompt variants x scenarios) and
+  `scripts/benchmark.py` (models from a YAML file plus the built-in
+  policies), both runnable with `--dry-run` and no endpoint; the benchmark
+  generates `docs/LEADERBOARD.md`, which so far lists only the built-in
+  policies.
 
 ### Changed
 
@@ -59,6 +90,15 @@ that section as the GitHub release notes.
   `SimConfig` model.
 - Docker image: pinned base image and uv, runs as uid 1000, Python health
   check, slimmer build context.
+- `inference.py` runs the environment in-process unless `LOCAL_IMAGE_NAME`
+  or `IMAGE_NAME` names a Docker image; stdout carries only the structured
+  log lines (the CEO email is printed on stderr with `--verbose`).
+- The heuristic policy is burnout-aware: it never assigns an employee with
+  no matching skill, rests employees from burnout 0.6 and avoids team
+  collapse (easy 0.893, medium 0.628, hard 0.425 under version 2).
+- The README, Tasks.md and docs/RESULTS.md baseline scores are regenerated
+  with `scripts/evaluate.py`; the earlier Qwen 2.5-72B numbers are kept but
+  marked historical (scoring version 1) and not comparable.
 
 ### Fixed
 
@@ -84,6 +124,14 @@ that section as the GitHub release notes.
   instead of 500s.
 - The concurrent-session limit is read from the environment; `/dashboard` is
   read once at startup.
+- `inference.py`: days the heuristic played instead of the LLM are
+  reported; an episode cut short by the step limit is scored by the real
+  grader instead of `mean(reward) + 0.5`; a failed episode exits non-zero
+  instead of silently scoring 0; replies are validated against
+  `ProjectAction` (unknown keys are parse errors).
+- The LLM system prompt stated wrong mechanics (e.g. a coordination tax of
+  "80% with 2, 60% with 3+"; it is about 87% and 77% per worker); its
+  numbers are now generated from the simulation's constants.
 
 ### Removed
 
