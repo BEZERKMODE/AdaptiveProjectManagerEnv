@@ -258,6 +258,10 @@ class ProjectObservation(Observation):
     final_score: Optional[float] = Field(
         default=None, description="Final graded score (0-1) when episode ends"
     )
+    raw_reward: float = Field(
+        default=0.0,
+        description="This step's reward before scaling (reward = scaled raw_reward); 0 on reset",
+    )
     # Top-level for the same reason as final_score: OpenEnv's HTTP serializer
     # drops metadata, and results must say which scoring rules produced them.
     scoring_version: Optional[str] = Field(

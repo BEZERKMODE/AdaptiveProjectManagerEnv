@@ -103,6 +103,7 @@ class AdaptiveProjectManagerClient(EnvClient[ProjectAction, ProjectObservation, 
             critical_path_progress=obs_data.get("critical_path_progress", 0.0),
             done=payload.get("done", False),
             reward=payload.get("reward"),
+            raw_reward=obs_data.get("raw_reward", 0.0),
             metadata=obs_data.get("metadata", {}),
             final_score=obs_data.get("final_score"),  # Direct field for final score
             scoring_version=obs_data.get("scoring_version"),

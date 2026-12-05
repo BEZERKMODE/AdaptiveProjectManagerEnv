@@ -217,8 +217,10 @@ The reward has two components: **dense step rewards** that shape daily behavior,
 
 ```
 R_raw = 5·Ccrit + 2·Cnorm + 1·Unblocked + 1.5·Downstream + 0.5·Umatch − 0.25 − 3·Overdue − Pburnout − 0.5·Reassign
-R     = clip(R_raw / 10, −1, 1)
+R     = clip(R_raw / 40, −1, 1)
 ```
+
+The agent receives `R`; the unscaled `R_raw` is reported too, as the observation's `raw_reward` field (and `metadata["raw_reward"]`). The divisor comes from measuring `R_raw` over heuristic, idle and random rollouts of every scenario (`python scripts/reward_distribution.py`): it ranged from −6.5 to +35.6, so the old divisor of 10 saturated 5% of all steps, and 15% of the heuristic's steps, exactly the large completions that unblock the most work. With 40 no measured step reaches the clip, and the scaling stays linear, so the return is proportional to the sum of raw rewards.
 
 | Component | Value | Purpose |
 |-----------|-------|---------|
@@ -292,7 +294,10 @@ class ProjectObservation(BaseModel):
     risks: List[RiskState]  # Active risks
     message: str  # Recent events
     done: bool  # Episode complete
-    reward: float  # Step reward
+    reward: float  # Step reward: clip(raw_reward / 40, -1, 1)
+    raw_reward: float  # Unscaled step reward (0 right after reset)
+    final_score: Optional[float]  # Grader score, set on the final observation
+    scoring_version: str  # Version of the reward and grading rules
 ```
 
 ### State Models
@@ -436,6 +441,7 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 │   ├── local_verify.py              # Checks scenario configs and inference log format
 │   ├── quick_test.py                # Smoke-tests one episode against the Docker image
 │   ├── debug_score.py               # Traces episode termination and final score (Docker)
+│   ├── reward_distribution.py       # Measures raw step rewards over many rollouts
 │   └── validate_deployment.sh/.ps1  # Checks the HF Space, Docker build and `openenv validate`
 ├── tests/                           # pytest suite (`uv run pytest`)
 └── docs/

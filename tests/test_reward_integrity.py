@@ -13,20 +13,21 @@ def _task(env, task_id):
     return next(t for t in env.get_project_state().tasks if t.id == task_id)
 
 
-# One exact-skill assignment on easy day 1: (+0.5 skill match - 0.25 time cost) / 10.
-ONE_SKILL_MATCH_REWARD = 0.025
+# One exact-skill assignment on easy day 1: +0.5 skill match - 0.25 time cost
+# (raw, unscaled reward).
+ONE_SKILL_MATCH_REWARD = 0.25
 
 
 def test_one_skill_matched_assignment(easy_env):
     obs = easy_env.step(_assign(("emp_1", "task_1")))
 
-    assert obs.reward == pytest.approx(ONE_SKILL_MATCH_REWARD)
+    assert obs.raw_reward == pytest.approx(ONE_SKILL_MATCH_REWARD)
 
 
 def test_duplicate_assignments_earn_the_skill_match_bonus_once(easy_env):
     obs = easy_env.step(_assign(*[("emp_1", "task_1")] * 10))
 
-    assert obs.reward == pytest.approx(ONE_SKILL_MATCH_REWARD)
+    assert obs.raw_reward == pytest.approx(ONE_SKILL_MATCH_REWARD)
 
 
 def test_rejected_assignment_earns_no_skill_match_bonus(easy_env):
@@ -34,7 +35,7 @@ def test_rejected_assignment_earns_no_skill_match_bonus(easy_env):
     obs = easy_env.step(_assign(("emp_1", "task_3")))
 
     assert "emp_1->task_3 (task has unfinished dependencies)" in obs.message
-    assert obs.reward == pytest.approx(-0.025)  # time cost only
+    assert obs.raw_reward == pytest.approx(-0.25)  # time cost only
 
 
 def test_employee_listed_on_several_tasks_earns_the_bonus_once(easy_env):
@@ -43,7 +44,7 @@ def test_employee_listed_on_several_tasks_earns_the_bonus_once(easy_env):
 
     obs = easy_env.step(_assign(("emp_1", "task_1"), ("emp_1", "task_2")))
 
-    assert obs.reward == pytest.approx(ONE_SKILL_MATCH_REWARD)
+    assert obs.raw_reward == pytest.approx(ONE_SKILL_MATCH_REWARD)
 
 
 def _second_step_reward(make_env, second_action):
@@ -52,7 +53,7 @@ def _second_step_reward(make_env, second_action):
     env.step(_assign(("emp_1", "task_1")))
     obs = env.step(second_action)
     assert _task(env, "task_1").status == "in_progress"
-    return obs.reward
+    return obs.raw_reward
 
 
 def test_rejected_reassignment_is_not_penalized(make_env):
@@ -76,5 +77,5 @@ def test_accepted_reassignment_away_from_unfinished_task_is_penalized(make_env):
     baseline = _second_step_reward(make_env, ProjectAction())
     moved = _second_step_reward(make_env, _assign(("emp_1", "task_2")))
 
-    # -0.5 reassignment penalty, normalized by 10.
-    assert moved == pytest.approx(baseline - 0.05)
+    # -0.5 reassignment penalty (raw reward).
+    assert moved == pytest.approx(baseline - 0.5)

@@ -94,7 +94,14 @@ class AdaptiveProjectManagerEnv(Environment):
     PENALTY_BURNOUT_THRESHOLD = 0.6
     PENALTY_BURNOUT_MULTIPLIER = 2.0
     PENALTY_REASSIGNMENT = 0.5
-    REWARD_NORMALIZE_FACTOR = 10.0
+    # reward = clip(raw / REWARD_NORMALIZE_FACTOR, -1, 1). Chosen from the raw
+    # reward distribution (scripts/reward_distribution.py): over 6,810 steps of
+    # heuristic, idle and random rollouts the raw reward ranged from -6.5 to
+    # +35.6, and /10 saturated 5% of steps (15% of the heuristic's, i.e.
+    # exactly its big unblocking completions). /40 saturates none and keeps
+    # the scaling linear, so returns stay proportional to the raw reward; the
+    # clip only guards states no measured rollout reached.
+    REWARD_NORMALIZE_FACTOR = 40.0
 
     # Technical debt mechanics (medium/hard only)
     TECH_DEBT_QUALITY_THRESHOLD = 0.5  # Below this, rushed work spawns bugs
@@ -280,12 +287,13 @@ class AdaptiveProjectManagerEnv(Environment):
         self._return_employees()
 
         # 8. Calculate reward
-        reward = self._calculate_reward(
+        raw_reward = self._calculate_reward(
             newly_completed=newly_completed,
             newly_unblocked=newly_unblocked,
             accepted_assignments=accepted_assignments,
             prev_assignments=prev_assignments,
         )
+        reward = self._scale_reward(raw_reward)
         self._cumulative_reward += reward
 
         # 9. Update stakeholder satisfaction
@@ -294,7 +302,7 @@ class AdaptiveProjectManagerEnv(Environment):
         # 10. Check termination
         self._check_termination()
 
-        return self._create_observation(reward=reward)
+        return self._create_observation(reward=reward, raw_reward=raw_reward)
 
     @property
     def state(self) -> State:
@@ -311,7 +319,9 @@ class AdaptiveProjectManagerEnv(Environment):
     # Private Methods
     # ========================================================================
 
-    def _create_observation(self, reward: float = 0.0) -> ProjectObservation:
+    def _create_observation(
+        self, reward: float = 0.0, raw_reward: float = 0.0
+    ) -> ProjectObservation:
         """Create an observation from the current state."""
         ps = self._project_state
 
@@ -341,7 +351,7 @@ class AdaptiveProjectManagerEnv(Environment):
 
         # Compute final score if done. Every observation names the scoring
         # rules it was produced under, so results stay comparable.
-        info: Dict[str, Any] = {"scoring_version": SCORING_VERSION}
+        info: Dict[str, Any] = {"scoring_version": SCORING_VERSION, "raw_reward": raw_reward}
         computed_final_score = None
         if self._done:
             grader = GRADER_REGISTRY.get(ps.task_id, GRADER_REGISTRY["easy"])
@@ -363,6 +373,7 @@ class AdaptiveProjectManagerEnv(Environment):
             critical_path_progress=critical_progress,
             done=self._done,
             reward=reward,
+            raw_reward=raw_reward,
             metadata=info,
             final_score=computed_final_score,  # Direct field for serialization
             scoring_version=SCORING_VERSION,  # Survives HTTP, unlike metadata
@@ -1036,7 +1047,7 @@ class AdaptiveProjectManagerEnv(Environment):
         prev_assignments: Dict[str, Optional[str]],
     ) -> float:
         """
-        Calculate step reward.
+        Calculate the raw (unscaled) step reward; see _scale_reward.
 
         Assignment-based terms only look at accepted_assignments (see
         _process_assignments): rejected and repeated assignments earn nothing.
@@ -1112,10 +1123,17 @@ class AdaptiveProjectManagerEnv(Environment):
                     reassignment_count += 1
         reward -= self.PENALTY_REASSIGNMENT * reassignment_count
 
-        # Normalize to reasonable range, then scale to [-1, 1] for compatibility
-        normalized_reward = max(-1.0, min(1.0, reward / self.REWARD_NORMALIZE_FACTOR))
+        return reward
 
-        return normalized_reward
+    def _scale_reward(self, raw_reward: float) -> float:
+        """
+        Map a raw step reward to the bounded reward the agent receives.
+
+        reward = clip(raw_reward / REWARD_NORMALIZE_FACTOR, -1, 1). The raw
+        value is also reported (observation.raw_reward) so nothing is lost
+        even if the clip ever fires.
+        """
+        return max(-1.0, min(1.0, raw_reward / self.REWARD_NORMALIZE_FACTOR))
 
     def _update_stakeholder_satisfaction(self):
         """Update stakeholder satisfaction based on project progress."""
