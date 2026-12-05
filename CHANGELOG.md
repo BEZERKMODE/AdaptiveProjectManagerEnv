@@ -164,6 +164,21 @@ that section as the GitHub release notes.
   shapes as well as colour, labelled controls, visible focus, reduced-motion
   support and a stacked layout at about 380px; see `docs/ACCESSIBILITY.md`
   for what was checked and what needs a manual look.
+- Community files (Phase 10): `CONTRIBUTING.md` (setup with uv, checks, the
+  golden-trajectory and exploit-suite rules, the `Scoring change: yes` and
+  `SCORING_VERSION` policy), issue templates (bug, feature, scenario
+  proposal), a pull request template with a scoring-change checklist,
+  `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md` (GitHub
+  private vulnerability reporting), `.github/CODEOWNERS`, Dependabot for uv and
+  GitHub Actions (weekly, grouped), and label and milestone definitions with a
+  manually dispatched label-sync workflow.
+- One documentation site: `mkdocs.yml` (mkdocs-material, new `docs` extra) and
+  a `docs` workflow that builds it with `--strict` and deploys to GitHub Pages
+  from `main` (the maintainer enables Pages first). `docs/API.md` is generated
+  from the pydantic models, the server's OpenAPI paths and the `Policy`
+  interface by `scripts/gen_api_docs.py`; a test fails when it is stale.
+- Tutorial notebook `examples/first_policy.ipynb` ("Write your first
+  policy"); a test runs its code cells.
 
 ### Changed
 
@@ -195,6 +210,12 @@ that section as the GitHub release notes.
 - Building observations copies tasks and risks directly instead of
   re-validating a dump, about 20% more raw-environment steps per second with
   identical observations and scores.
+- `Problem.md`, `Architecture.md`, `Tasks.md`, `State_Actions.md` and
+  `Reward_Design.md` moved from the repository root into `docs/` (links in the
+  README and code comments updated). The README was checked against the code:
+  scenario names, project tree, the vectorized Gymnasium helper, text rendering
+  and the reward range are corrected, and `docs/RESULTS.md` says up front that
+  only section 9.0 is current.
 
 ### Fixed
 
@@ -230,6 +251,9 @@ that section as the GitHub release notes.
 - The LLM system prompt stated wrong mechanics (e.g. a coordination tax of
   "80% with 2, 60% with 3+"; it is about 87% and 77% per worker); its
   numbers are now generated from the simulation's constants.
+- `inference.py` without an API key printed a raw `openai.OpenAIError`
+  traceback; it now says which variables to set, points at the key-free
+  `scripts/evaluate.py` and exits with status 2.
 
 ### Removed
 
