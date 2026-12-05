@@ -1,6 +1,9 @@
 """Tests for the grading functions."""
 
+import pytest
+
 from graders import grade_easy, grade_hard, grade_medium
+from graders.base_grader import _compute_deadline_score
 from models import EmployeeState, ProjectState, TaskState
 
 
@@ -74,3 +77,25 @@ def test_grader_bounds():
         )
         score = grader(state)
         assert 0.0 <= score <= 1.0
+
+
+def _critical_path_done_state(day, total_days=20):
+    return ProjectState(
+        day=day,
+        total_days=total_days,
+        tasks=[_task(1, "done", is_critical_path=True)],
+    )
+
+
+@pytest.mark.parametrize(
+    "day, expected",
+    [(20, 0.8), (18, 0.9), (16, 1.0), (5, 1.0), (25, 0.8)],
+)
+def test_deadline_score_on_time_with_early_bonus(day, expected):
+    """Past-deadline states (never produced by the env) score like finishing on day total_days."""
+    assert _compute_deadline_score(_critical_path_done_state(day)) == pytest.approx(expected)
+
+
+def test_deadline_score_is_zero_with_critical_path_unfinished():
+    state = ProjectState(day=10, total_days=20, tasks=[_task(1, "todo", is_critical_path=True)])
+    assert _compute_deadline_score(state) == 0.0

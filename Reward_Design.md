@@ -346,17 +346,21 @@ $$
 ### Deadline Score
 
 $$
-T = \max\left(0, 1 - \frac{\text{delay days}}{\text{deadline buffer}}\right)
+T = \begin{cases}
+0 & \text{if any critical-path task is unfinished} \\
+0.8 + \min\left(\frac{\text{total days} - \text{day}}{\text{total days}}, 0.2\right) & \text{otherwise}
+\end{cases}
 $$
 
-Example:
+The environment ends every episode by `total_days`, so there is no "late" case: a project that misses its deadline ends with critical-path work unfinished and scores 0. Cancelled tasks (the buy-vs-build alternative not taken) are ignored.
 
-| Delay    | Score |
-| -------- | ----- |
-| 0 days   | 1.0   |
-| 2 days   | 0.8   |
-| 5 days   | 0.5   |
-| 10+ days | 0     |
+Example (22-day project, critical path delivered):
+
+| Finished on day | Score |
+| --------------- | ----- |
+| 22              | 0.80  |
+| 20              | 0.89  |
+| 17 or earlier   | 1.00  |
 
 ---
 
