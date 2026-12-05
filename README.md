@@ -394,10 +394,12 @@ MODEL_NAME=Qwen/Qwen2.5-72B-Instruct
 [START] task=medium
 ...
 [END] task=hard score=0.66
-[SUMMARY] average_score=0.76
+[SUMMARY] average_score=0.76 errors=0
 ```
 
 `[STATS]` counts the days the LLM failed (`api_errors`) or replied with something that isn't a valid action (`parse_errors`); the heuristic policy plays those days, so a score with `fallbacks` above 0 is partly the heuristic's. Pass `--no-fallback` to fail the episode instead.
+
+An episode that fails (the environment errors, or the LLM fails under `--no-fallback`) prints `[ERROR] task=...` and scores 0; the script then stops and exits with status 1. Pass `--keep-going` to score failed episodes 0, run the remaining tasks and exit with status 0; `errors=` in `[SUMMARY]` counts them.
 
 ### Run Locally (No Docker)
 

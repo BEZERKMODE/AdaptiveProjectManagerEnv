@@ -16,7 +16,7 @@ import inference
 from apm_env.graders import grade_hard
 from apm_env.models import ProjectAction, ProjectObservation
 from apm_env.server.environment import AdaptiveProjectManagerEnv
-from inference import EpisodeStats, LLMActionError, get_model_action, run_task
+from inference import EpisodeStats, LLMActionError, get_model_action, run_task, run_tasks
 
 VALID_REPLY = json.dumps({"assignments": [], "contingency_action": "none"})
 
@@ -191,7 +191,8 @@ def _final_score(output: str) -> float:
 
 def test_an_episode_cut_short_is_scored_by_the_real_grader(capsys):
     env = InProcessEnv()
-    score = asyncio.run(run_task(StubClient(lambda n: VALID_REPLY), env, "hard", max_steps=3))
+    result = asyncio.run(run_task(StubClient(lambda n: VALID_REPLY), env, "hard", max_steps=3))
+    score = result.score
     out = capsys.readouterr().out
 
     state = env.get_project_state()
@@ -204,16 +205,103 @@ def test_an_episode_cut_short_is_scored_by_the_real_grader(capsys):
 
 def test_an_episode_that_finishes_is_scored_by_the_environment(capsys):
     env = InProcessEnv()
-    score = asyncio.run(run_task(StubClient(lambda n: VALID_REPLY), env, "easy"))
+    result = asyncio.run(run_task(StubClient(lambda n: VALID_REPLY), env, "easy"))
+    score = result.score
+    assert result.error is None
     assert env.env._done
     assert score == env.env._create_observation().final_score
     assert "[WARN]" not in capsys.readouterr().out
 
 
 def test_an_episode_cut_short_without_access_to_the_state_is_an_error(capsys):
-    score = asyncio.run(
+    result = asyncio.run(
         run_task(StubClient(lambda n: VALID_REPLY), RemoteLikeEnv(), "easy", max_steps=2)
     )
     out = capsys.readouterr().out
-    assert score == 0.0
+    assert result.score == 0.0
+    assert result.error is not None and "UngradableEpisodeError" in result.error
     assert "[ERROR]" in out and "step limit" in out
+
+
+class FakeDockerClient:
+    """Stands in for AdaptiveProjectManagerClient in main(): no Docker."""
+
+    closed = False
+
+    @classmethod
+    async def from_docker_image(cls, image: str) -> "InProcessEnv":
+        env = InProcessEnv()
+
+        async def close() -> None:
+            cls.closed = True
+
+        env.close = close  # type: ignore[attr-defined]
+        return env
+
+
+class MediumFailsClient(StubClient):
+    """Answers with a valid action, except that every call on the medium scenario fails."""
+
+    def __init__(self, **kwargs):
+        super().__init__(lambda n: VALID_REPLY)
+
+    def _create(self, **kwargs):
+        # The prompt's header is "=== Day d / total ==="; medium has 18 days, easy 12, hard 22.
+        if "/ 18 ===" in kwargs["messages"][1]["content"]:
+            raise RuntimeError("model overloaded")
+        return super()._create(**kwargs)
+
+
+@pytest.fixture
+def patched_main(monkeypatch):
+    """inference.main() with MediumFailsClient as the LLM and an in-process environment."""
+    FakeDockerClient.closed = False
+    monkeypatch.setattr(inference, "OpenAI", MediumFailsClient)
+    monkeypatch.setattr(inference, "AdaptiveProjectManagerClient", FakeDockerClient)
+    return inference.main
+
+
+def _tasks_run(out: str) -> List[str]:
+    return re.findall(r"^\[START\] task=(\S+)", out, re.M)
+
+
+def test_main_exits_0_when_every_episode_succeeds(patched_main, capsys):
+    # The medium failures fall back to the heuristic, so no episode fails.
+    assert asyncio.run(patched_main([])) == 0
+    out = capsys.readouterr().out
+    assert _tasks_run(out) == ["easy", "medium", "hard"]
+    assert "errors=0" in out
+    assert "[STATS] task=medium" in out and "[STATS] task=medium steps=0" not in out
+    assert FakeDockerClient.closed
+
+
+def test_main_stops_and_exits_1_at_the_first_failed_episode(patched_main, capsys):
+    assert asyncio.run(patched_main(["--no-fallback"])) == 1
+    captured = capsys.readouterr()
+    assert _tasks_run(captured.out) == ["easy", "medium"]
+    assert "[ERROR] task=medium LLMActionError" in captured.out
+    assert re.search(r"^\[END\] task=medium score=0.00$", captured.out, re.M)
+    assert "[SUMMARY]" in captured.out and "errors=1" in captured.out
+    assert "--keep-going" in captured.err
+    assert FakeDockerClient.closed
+
+
+def test_main_with_keep_going_scores_the_failure_0_and_exits_0(patched_main, capsys):
+    assert asyncio.run(patched_main(["--no-fallback", "--keep-going"])) == 0
+    out = capsys.readouterr().out
+    assert _tasks_run(out) == ["easy", "medium", "hard"]
+    assert "errors=1" in out
+
+
+def test_run_tasks_reports_the_average_over_the_episodes_run(capsys):
+    easy = asyncio.run(run_task(StubClient(lambda n: VALID_REPLY), InProcessEnv(), "easy")).score
+    capsys.readouterr()
+    status = asyncio.run(
+        run_tasks(
+            StubClient(lambda n: VALID_REPLY), InProcessEnv(), ["easy", "nope"], keep_going=True
+        )
+    )
+    out = capsys.readouterr().out
+    assert status == 0
+    assert "[ERROR] task=nope" in out
+    assert f"[SUMMARY] average_score={easy / 2:.2f} errors=1" in out
