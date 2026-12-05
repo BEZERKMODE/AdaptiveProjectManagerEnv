@@ -136,6 +136,20 @@ that section as the GitHub release notes.
   sequences in `docs/best_known_scores.json`. Five of the seven
   hand-authored scenarios are shown completable; the README lists each
   scenario's best known score as a lower bound on the optimum.
+- A Gymnasium wrapper (`apm_env.gym_env`, env id
+  `apm_env/ProjectManager-v0`, optional `rl` extra): fixed-size array
+  observations, a `MultiDiscrete` action and `action_masks()` for
+  sb3-contrib's MaskablePPO. `make_vec_env(n, scenario, split, async_)` builds
+  Sync/Async vector envs and `vec_action_masks` stacks their masks.
+- RL examples: `examples/train_ppo.py` (MaskablePPO, `--n-envs`, evaluation
+  against the baselines on held-out projects) and `examples/grpo_train.py`
+  (a TRL GRPO sketch rewarded by the episode score).
+- `scripts/benchmark_speed.py`: steps per second of the raw environment and
+  the gym wrapper per scenario, with a cProfile mode.
+- Text rendering (`apm_env/render.py`, `render_text`): an ASCII Gantt-style
+  task table, team status and recent events. The gym wrapper returns it from
+  `render()` with `render_mode="ansi"`, and `scripts/play.py` prints a policy
+  playing a scenario.
 
 ### Changed
 
@@ -164,6 +178,9 @@ that section as the GitHub release notes.
 - The README, Tasks.md and docs/RESULTS.md baseline scores are regenerated
   with `scripts/evaluate.py`; the earlier Qwen 2.5-72B numbers are kept but
   marked historical (scoring version 1) and not comparable.
+- Building observations copies tasks and risks directly instead of
+  re-validating a dump, about 20% more raw-environment steps per second with
+  identical observations and scores.
 
 ### Fixed
 
