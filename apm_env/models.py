@@ -4,7 +4,7 @@ Data models for the Adaptive Project Manager Environment.
 The AdaptiveProjectManagerEnv simulates software project management under uncertainty.
 """
 
-from typing import Any, Dict, List, Literal, Optional
+from typing import Annotated, Any, Dict, List, Literal, Optional
 
 from openenv.core.env_server.types import Action, Observation
 from pydantic import BaseModel, Field, model_validator
@@ -105,6 +105,14 @@ class EmployeeState(BaseModel):
     id: str = Field(..., description="Unique employee identifier")
     name: str = Field(default="", description="Human-readable employee name")
     skills: List[str] = Field(default_factory=list, description="List of skills this employee has")
+    skill_levels: Dict[str, Annotated[float, Field(ge=0.0, le=1.0)]] = Field(
+        default_factory=dict,
+        description=(
+            "Optional proficiency (0-1) in some of the employee's skills; a skill without a "
+            "level counts as 1.0. A skill's credit for a task (1.0 exact, 0.5 related) is "
+            "multiplied by its level (tasks/skills.py skill_match)"
+        ),
+    )
     available: bool = Field(default=True, description="Whether employee is available")
     assigned_task_id: Optional[str] = Field(default=None, description="Currently assigned task ID")
     workload: float = Field(default=0.0, description="Current workload (0-1)")

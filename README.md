@@ -171,6 +171,8 @@ productivity = Σ(skill_scores) × 1 / (1 + 0.15 × (n_assigned − 1))
 
 This forces a planning decision: concentrate people on one blocker, or distribute them across multiple tasks?
 
+**Proficiency levels (optional).** A scenario can give an employee a level from 0 to 1 in any of their skills (`skill_levels`, e.g. `{backend: 0.6}`). A skill's credit for a task (1.0 exact, 0.5 related) is multiplied by its level, and the employee contributes the best credit any of their skills gives: a backend developer at 0.6 works at 0.6 on a backend task and 0.3 on an api task. A skill without a level counts as 1.0, so employees without levels, as in every shipped scenario, match exactly as above. Levels also count for technical-debt quality (a finished task below 0.5 can spawn a bug); the skill-match reward still only asks for the exact skill. Levels must be for the employee's own skills and between 0 and 1 (checked when the scenario loads).
+
 ### Additional Mechanics
 
 | Mechanic | Behaviour |
@@ -359,6 +361,7 @@ class TaskState(BaseModel):
 class EmployeeState(BaseModel):
     id: str
     skills: List[str]
+    skill_levels: Dict[str, float]  # Optional proficiency (0–1) per skill; {} = all at 1.0
     available: bool
     assigned_task_id: Optional[str]
     workload: float  # 0.0–1.0

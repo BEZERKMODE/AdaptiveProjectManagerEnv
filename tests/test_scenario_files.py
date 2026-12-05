@@ -33,12 +33,22 @@ FINGERPRINTS = {
 }
 
 
+# Optional model fields added after the fingerprints were recorded, with their
+# defaults. _canonical leaves them out while they hold the default, so the
+# recorded fingerprints still prove that the shipped content is unchanged.
+LATER_FIELDS = {"skill_levels": {}}
+
+
 def _canonical(value):
     """JSON-ready form that keeps model types and int/float distinctions."""
     if isinstance(value, BaseModel):
         return {
             "__model__": type(value).__name__,
-            **{k: _canonical(v) for k, v in value.__dict__.items()},
+            **{
+                k: _canonical(v)
+                for k, v in value.__dict__.items()
+                if not (k in LATER_FIELDS and v == LATER_FIELDS[k])
+            },
         }
     if isinstance(value, dict):
         return {k: _canonical(v) for k, v in value.items()}

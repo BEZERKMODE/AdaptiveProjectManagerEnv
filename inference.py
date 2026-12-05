@@ -631,8 +631,20 @@ def build_user_prompt(
     for e in employees:
         avail = "AVAILABLE" if e.available else "UNAVAILABLE"
         assigned = f" -> {e.assigned_task_id}" if e.assigned_task_id else " -> unassigned"
+        levels = ""
+        if e.skill_levels:
+            shown = ", ".join(f"{k}: {v:.2f}" for k, v in sorted(e.skill_levels.items()))
+            levels = f" | proficiency={{{shown}}}"
         emp_lines.append(
-            f"  {avail} {e.id} ({e.name}): skills={e.skills} | burnout={e.burnout:.2f} | workload={e.workload:.1f}{assigned}"
+            f"  {avail} {e.id} ({e.name}): skills={e.skills}{levels} | burnout={e.burnout:.2f} | workload={e.workload:.1f}{assigned}"
+        )
+    # Proficiency levels are optional scenario data: explained only when shown
+    if any(e.skill_levels for e in employees):
+        emp_lines.insert(
+            0,
+            "  (proficiency: a skill's credit for a task, "
+            f"{_pct(EXACT_MATCH)} exact or {_pct(RELATED_MATCH)} related, is multiplied by its "
+            "level; a skill without a level is at 1.00)",
         )
 
     lines = [

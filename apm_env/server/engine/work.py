@@ -39,7 +39,7 @@ class WorkMixin(EngineState):
             emp = employees_by_id.get(emp_id)
             if not emp:
                 continue
-            skill_scores.append(skill_match(task.required_skill, emp.skills))
+            skill_scores.append(skill_match(task.required_skill, emp.skills, emp.skill_levels))
 
         avg_skill = sum(skill_scores) / len(skill_scores) if skill_scores else 0.0
 
@@ -180,8 +180,9 @@ class WorkMixin(EngineState):
             if emp is None or not emp.available:
                 continue
 
-            # Skill match: 1 exact, 0.5 related skill, 0 otherwise (tasks/skills.py)
-            skill_score = skill_match(task.required_skill, emp.skills)
+            # Skill match: 1 exact, 0.5 related skill, 0 otherwise, scaled by the
+            # employee's proficiency in that skill if they have levels (tasks/skills.py)
+            skill_score = skill_match(task.required_skill, emp.skills, emp.skill_levels)
 
             # Apply productivity modifier (burnout effects, etc.)
             skill_score *= emp.productivity_modifier

@@ -67,6 +67,7 @@ These fields give the agent a compact view of urgency, schedule pressure, and ov
 class EmployeeState(BaseModel):
     id: str
     skills: list[str]
+    skill_levels: dict[str, float]  # optional; {} = every skill at 1.0
     available: bool
     assigned_task_id: Optional[str]
     workload: float
@@ -77,6 +78,7 @@ class EmployeeState(BaseModel):
 | --- | --- |
 | `id` | Unique employee identifier |
 | `skills` | Skills the employee can contribute |
+| `skill_levels` | Optional proficiency from 0 to 1 per skill (default `{}`: every skill at 1.0) |
 | `available` | Whether the employee can currently work |
 | `assigned_task_id` | Current task assignment (if any) |
 | `workload` | Current workload in $[0,1]$ |
@@ -179,6 +181,8 @@ where:
 - $s = 1.0$ for a strong skill match,
 - $s = 0.5$ for a partial match (a related skill, listed in `apm_env/tasks/skills.py`),
 - $s = 0$ otherwise.
+
+With proficiency levels (`skill_levels`, optional scenario data), each of the employee's skills gives its credit (1.0 for the required skill, 0.5 for a related one) times its level, and $s$ is the best of these. A skill without a level counts as 1.0, so without levels $s$ is exactly as above.
 
 For $n$ assigned employees:
 

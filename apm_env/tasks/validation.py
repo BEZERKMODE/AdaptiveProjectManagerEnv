@@ -186,6 +186,24 @@ def validate_scenario(config: Dict[str, Any], contractor_skills: Iterable[str] =
             errors.append(f"risk id '{risk_id}' is used by {count} risks")
     risks_by_id = {r.get("id"): r for r in risks}
 
+    # Proficiency levels: for the employee's own skills, from 0 to 1
+    for employee in employees:
+        levels = employee.get("skill_levels") or {}
+        if not isinstance(levels, dict):
+            errors.append(f"employee '{employee['id']}' has skill_levels that are not a mapping")
+            continue
+        for skill, level in levels.items():
+            if skill not in employee.get("skills", []):
+                errors.append(
+                    f"employee '{employee['id']}' has a level for skill '{skill}', "
+                    "which is not one of their skills"
+                )
+            if not _is_number(level) or not 0 <= level <= 1:
+                errors.append(
+                    f"employee '{employee['id']}' has skill level {level!r} for '{skill}' "
+                    "(expected a number from 0 to 1)"
+                )
+
     tasks_by_id = {t["id"]: t for t in tasks}
     employee_ids = {e["id"] for e in employees}
     if "contractor_skills" in config:

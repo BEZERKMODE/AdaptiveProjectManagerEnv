@@ -9,9 +9,15 @@ avoid technical debt. Any other employee contributes nothing.
 Related skills are listed explicitly in RELATED_SKILL_PAIRS (the relation is
 symmetric). A skill that isn't listed, e.g. one a custom scenario introduces,
 only matches exactly.
+
+Proficiency (optional): an employee may have a level from 0 to 1 for each of
+their skills (EmployeeState.skill_levels). A skill without a level counts as
+fully proficient (1.0), so employees without levels, as in every shipped
+scenario, match exactly as described above. With levels, a skill's credit is
+scaled by its level (see skill_match).
 """
 
-from typing import Dict, FrozenSet, Iterable, Set, Tuple
+from typing import Dict, FrozenSet, Iterable, Mapping, Optional, Set, Tuple
 
 # Match scores: the share of a full working day an employee contributes
 # before productivity modifiers (burnout, ramp-up, overtime, ...).
@@ -73,16 +79,27 @@ def related_skills(skill: str) -> FrozenSet[str]:
     return RELATED_SKILLS.get(skill, frozenset())
 
 
-def skill_match(required_skill: str, skills: Iterable[str]) -> float:
+def skill_match(
+    required_skill: str,
+    skills: Iterable[str],
+    levels: Optional[Mapping[str, float]] = None,
+) -> float:
     """
     How well an employee with ``skills`` matches a task needing ``required_skill``.
 
-    Returns EXACT_MATCH if they have the skill, RELATED_MATCH if they have a
-    related one, and NO_MATCH otherwise.
+    Each of the employee's skills gives credit for the task: EXACT_MATCH for
+    the required skill itself, RELATED_MATCH for a related one, nothing
+    otherwise, multiplied by the employee's proficiency in that skill
+    (``levels``, 0-1; a skill without a level counts as 1.0). The match is the
+    best credit any of their skills gives. Without levels this is EXACT_MATCH
+    if they have the skill, RELATED_MATCH if they have a related one, and
+    NO_MATCH otherwise.
     """
     skills = set(skills)
+    levels = levels or {}
+    best = NO_MATCH
     if required_skill in skills:
-        return EXACT_MATCH
-    if skills & related_skills(required_skill):
-        return RELATED_MATCH
-    return NO_MATCH
+        best = EXACT_MATCH * levels.get(required_skill, 1.0)
+    for skill in skills & related_skills(required_skill):
+        best = max(best, RELATED_MATCH * levels.get(skill, 1.0))
+    return best
