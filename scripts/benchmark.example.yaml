@@ -1,0 +1,31 @@
+# Models for scripts/benchmark.py. Copy this file (e.g. to benchmark.yaml),
+# edit the list and run:
+#     python scripts/benchmark.py --config benchmark.yaml
+#
+# Each entry is one leaderboard row. Only "model" is required; every other
+# key falls back to "defaults" below, then to the script's own defaults.
+
+defaults:
+  base_url: https://router.huggingface.co/v1
+  api_key_env: HF_TOKEN          # environment variable holding the API key
+  temperature: 0.0
+  max_tokens: 500
+  timeout: 60
+  retries: 3
+  response_format: json_schema   # json_schema, json_object or text
+  prompt_features: []            # dependency_graph, critical_path, events, reward_breakdown, all
+  repeats: 1                     # episodes per scenario
+
+models:
+  - name: Qwen2.5-72B-Instruct   # the label in the leaderboard (default: the model id)
+    model: Qwen/Qwen2.5-72B-Instruct
+
+  - name: Llama-3.3-70B-Instruct
+    model: meta-llama/Llama-3.3-70B-Instruct
+
+  # Any OpenAI-compatible endpoint works, e.g. a local vLLM or Ollama server:
+  # - name: local-model
+  #   model: my-model
+  #   base_url: http://localhost:8000/v1
+  #   api_key_env: LOCAL_API_KEY
+  #   response_format: json_object

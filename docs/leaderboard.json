@@ -1,0 +1,91 @@
+{
+  "scoring_version": "2",
+  "scenarios": [
+    "easy",
+    "medium",
+    "hard"
+  ],
+  "rows": [
+    {
+      "label": "heuristic",
+      "kind": "baseline",
+      "scores": {
+        "easy": {
+          "mean": 0.8933583333333333,
+          "std": 0.0,
+          "episodes": 1
+        },
+        "medium": {
+          "mean": 0.6276863425925926,
+          "std": 0.0,
+          "episodes": 1
+        },
+        "hard": {
+          "mean": 0.4249887974052706,
+          "std": 0.0,
+          "episodes": 1
+        }
+      },
+      "fallbacks": null,
+      "steps": null,
+      "errors": 0,
+      "scoring_version": "2",
+      "date": "2026-12-03",
+      "settings": "deterministic, one episode per scenario"
+    },
+    {
+      "label": "random",
+      "kind": "baseline",
+      "scores": {
+        "easy": {
+          "mean": 0.30971499999999996,
+          "std": 0.1839525800761345,
+          "episodes": 10
+        },
+        "medium": {
+          "mean": 0.1996400347222222,
+          "std": 0.06075091053111639,
+          "episodes": 10
+        },
+        "hard": {
+          "mean": 0.022577477714395788,
+          "std": 0.04771892816538557,
+          "episodes": 10
+        }
+      },
+      "fallbacks": null,
+      "steps": null,
+      "errors": 0,
+      "scoring_version": "2",
+      "date": "2026-12-03",
+      "settings": "mean over seeds 0-9"
+    },
+    {
+      "label": "idle",
+      "kind": "baseline",
+      "scores": {
+        "easy": {
+          "mean": 0.31339999999999996,
+          "std": 0.0,
+          "episodes": 1
+        },
+        "medium": {
+          "mean": 0.27546875,
+          "std": 0.0,
+          "episodes": 1
+        },
+        "hard": {
+          "mean": 0.1836538461538461,
+          "std": 0.0,
+          "episodes": 1
+        }
+      },
+      "fallbacks": null,
+      "steps": null,
+      "errors": 0,
+      "scoring_version": "2",
+      "date": "2026-12-03",
+      "settings": "deterministic, one episode per scenario"
+    }
+  ]
+}
