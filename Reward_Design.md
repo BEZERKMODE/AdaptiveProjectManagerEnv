@@ -404,6 +404,18 @@ $$
 
 ---
 
+### Hard Scenario: Extra Burnout Penalty
+
+The hard grader subtracts an extra penalty when the team's average burnout $\bar b$ ends above 0.6, on top of the team-health component:
+
+$$
+P_{\text{hard burnout}} = 0.25 \max(0, \bar b - 0.6)
+$$
+
+This charges end-of-episode burnout twice on purpose. The team-health term $0.15 H$ is linear: every point of burnout costs the same whether the team ends at 0.3 or 0.95. The extra term makes the cost convex: the marginal cost is 0.15 per unit of burnout up to 0.6 and 0.40 per unit above it. That matches the simulator, where a team past 0.6 is close to its failure modes (productivity halves above 0.8, collapse at 0.9), and the hard scenario's purpose, which includes burnout control (its burnout check and key-person risk punish an exhausted team mid-episode). The 0.6 threshold is the same as the step reward's burnout threshold, so step shaping and the final score agree on where "too much" starts, and the extra term is at most 0.10, so it can't outweigh delivery.
+
+---
+
 ## Why These Weights Were Chosen
 
 The final score weights are intentionally asymmetric.

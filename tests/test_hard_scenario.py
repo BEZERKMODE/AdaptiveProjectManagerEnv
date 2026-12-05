@@ -4,7 +4,9 @@ import pytest
 
 from graders import grade_hard
 from graders.base_grader import compute_final_score
-from models import Assignment, ProjectAction
+from graders.hard_grader import BURNOUT_PENALTY_THRESHOLD
+from models import Assignment, EmployeeState, ProjectAction, ProjectState, TaskState
+from server.environment import AdaptiveProjectManagerEnv
 from tasks import get_hard_task
 
 BUILD_AUTH = "task_8"
@@ -77,3 +79,46 @@ def test_qa_waits_for_the_auth_decision(hard_env):
     assert BUILD_AUTH in qa.dependencies
     assert BUY_AUTH in qa.dependencies
     assert COMPLIANCE_AUDIT not in qa.dependencies
+
+
+# --- #45: the hard grader's extra burnout penalty is deliberate --------------
+
+
+def _graded_state(burnout):
+    return ProjectState(
+        day=10,
+        total_days=22,
+        task_id="hard",
+        tasks=[
+            TaskState(
+                id="task_16",
+                required_skill="devops",
+                original_effort=1.0,
+                remaining_effort=0.0,
+                status="done",
+                is_critical_path=True,
+            ),
+            # Unfinished work keeps the score below the 1.0 clamp
+            TaskState(id="task_x", required_skill="qa", original_effort=8.0, remaining_effort=8.0),
+        ],
+        employees=[EmployeeState(id=f"emp_{i}", burnout=burnout) for i in range(4)],
+    )
+
+
+def test_hard_burnout_penalty_applies_only_above_the_step_reward_threshold():
+    assert BURNOUT_PENALTY_THRESHOLD == AdaptiveProjectManagerEnv.PENALTY_BURNOUT_THRESHOLD
+    hotfix_bonus = 0.03
+    for burnout in (0.0, 0.3, 0.6):
+        state = _graded_state(burnout)
+        assert grade_hard(state) == pytest.approx(compute_final_score(state) + hotfix_bonus)
+
+
+def test_hard_burnout_cost_is_convex_and_bounded():
+    # Marginal cost per unit of burnout: 0.15 (team health) below 0.6,
+    # 0.15 + 0.25 above it; the extra term is at most 0.25 * 0.4 = 0.10.
+    scores = {b: grade_hard(_graded_state(b)) for b in (0.2, 0.6, 1.0)}
+
+    assert scores[0.2] - scores[0.6] == pytest.approx(0.4 * 0.15)
+    assert scores[0.6] - scores[1.0] == pytest.approx(0.4 * (0.15 + 0.25))
+    extra = compute_final_score(_graded_state(1.0)) + 0.03 - scores[1.0]
+    assert extra == pytest.approx(0.10)
