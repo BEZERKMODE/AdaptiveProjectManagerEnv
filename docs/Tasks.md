@@ -22,7 +22,7 @@ Expected policy ordering is:
 - simple heuristic performs reasonably,
 - planning-based agent performs best.
 
-The baseline scores below are measured with `python scripts/evaluate.py` (default settings: every policy on every scenario, the random policy over seeds 0–9, shown as mean ± sample standard deviation) under `SCORING_VERSION` 2; the scenarios are fixed, so the heuristic and idle policies always give the same score. Strong-agent figures are targets, not measurements. The README's [Baseline Scores](README.md#baseline-scores) discusses them, and [docs/LEADERBOARD.md](docs/LEADERBOARD.md) lists benchmarked agents.
+The baseline scores below are measured with `python scripts/evaluate.py` (default settings: every policy on every scenario, the random policy over seeds 0–9, shown as mean ± sample standard deviation) under `SCORING_VERSION` 2; the scenarios are fixed, so the heuristic and idle policies always give the same score. Strong-agent figures are targets, not measurements. The README's [Baseline Scores](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/blob/main/README.md#baseline-scores) discusses them, and [docs/LEADERBOARD.md](LEADERBOARD.md) lists benchmarked agents.
 
 ---
 

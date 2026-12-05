@@ -48,7 +48,7 @@ The agent must balance five competing objectives every step: delivery speed, bud
 
 This makes it a natural fit for reinforcement learning: repeated decisions, delayed consequences, multiple conflicting goals, and changing conditions.
 
-> Full problem analysis: [Problem.md](Problem.md)
+> Full problem analysis: [Problem.md](docs/Problem.md)
 
 ---
 
@@ -90,7 +90,7 @@ Scheduled Events → Task Assignments → Work Execution → Burnout Update → 
 - All state transitions follow explicit equations (no hidden randomness)
 - Same action sequence always produces the same outcome
 
-> Full system design: [Architecture.md](Architecture.md)
+> Full system design: [Architecture.md](docs/Architecture.md)
 
 ---
 
@@ -133,7 +133,7 @@ Final scores under `SCORING_VERSION` 2, from `uv run python scripts/evaluate.py`
 
 The heuristic delivers everything on easy (5/5 tasks, a day early) but misses the critical path on medium (6/9 tasks) and hard (8/17), so it earns no deadline credit there; on hard its team also ends tired (average burnout 0.43) and stakeholder satisfaction falls to 0.33. Idle shows the floor: doing nothing keeps the budget and the team intact and still scores 0.18–0.31. Random actions do no better than nothing on easy and worse on medium and hard: in 26 of the 30 random episodes the team burns out until it collapses, which ends the project early (the remaining days are settled with no progress) and loses the team-health and satisfaction credit that idling keeps. The gap between the heuristic and the strong-agent target, largest on hard, is the headroom this benchmark is designed to measure.
 
-**More scenarios.** The same run on the hand-authored scenarios added after the original three ([Tasks.md](Tasks.md) has each one's details):
+**More scenarios.** The same run on the hand-authored scenarios added after the original three ([Tasks.md](docs/Tasks.md) has each one's details):
 
 | Policy | Mobile App Launch (medium) | Data Platform Migration (hard) | Security Incident Response (medium) | Open-Source 1.0 Release (easy) |
 |--------|------|------|------|------|
@@ -213,7 +213,7 @@ The heuristic scores 0.645 on `generated_hard` over the same seeds, so expert co
 
 **Completable** means the planner found a sequence that delivers every in-scope task before the deadline (cancelled buy-vs-build alternatives aside), with the score of the best such sequence; it proves the scenario can be finished. "Not shown" is not a proof of the opposite: for `hard` and `data_platform_migration` no completing sequence has been found yet (the figure is the least effort any episode the search played left undelivered). The **best known score** is the best final score of any sequence found, a **lower bound on the optimum**, not the optimum: the search tries a few dozen plans a day out of an enormous action space. The gap to the heuristic (largest on `medium` and `mobile_app_launch`, about 0.35) is headroom that planning alone can reach.
 
-> Full task specifications: [Tasks.md](Tasks.md)
+> Full task specifications: [Tasks.md](docs/Tasks.md)
 
 ---
 
@@ -357,7 +357,7 @@ R_raw = D_raw + T_raw
 R     = clip(D_raw / 40, −1, 1) + T_raw / 40
 ```
 
-The final step pays a terminal reward of 20 × the final score on top of its dense reward, unclipped, so the return ranks episodes like the grader: the dense terms alone let policies that score lower collect more reward (escalating everything on hard earned more than the heuristic while scoring half as much). See Reward_Design.md, "Terminal Reward", for how the weight was chosen. Every step's `R` is in [−1, 1] except the final one's, which is in [−1, 21].
+The final step pays a terminal reward of 20 × the final score on top of its dense reward, unclipped, so the return ranks episodes like the grader: the dense terms alone let policies that score lower collect more reward (escalating everything on hard earned more than the heuristic while scoring half as much). See [docs/Reward_Design.md](docs/Reward_Design.md), "Terminal Reward", for how the weight was chosen. Every step's `R` is in [−1, 1] except the final one's, which is in [−1, 21].
 
 The agent receives `R`; the unscaled `R_raw` is reported too, as the observation's `raw_reward` field (and `metadata["raw_reward"]`). The divisor comes from measuring the dense `D_raw` over heuristic, idle and random rollouts of every scenario (`python scripts/reward_distribution.py`): it ranged from −6.5 to +35.6, so the old divisor of 10 saturated 5% of all steps, and 15% of the heuristic's steps, exactly the large completions that unblock the most work. With 40 no measured step reaches the clip, and the scaling stays linear, so the return is proportional to the sum of raw rewards.
 
@@ -394,7 +394,7 @@ The step reward and terminal grader are intentionally aligned: optimizing step r
 
 Every observation carries `scoring_version`, both as a top-level field (which survives the HTTP/WebSocket transport, where OpenEnv drops `metadata`) and in `metadata` (defined once as `SCORING_VERSION` in `apm_env/graders/version.py`). Any change that alters step rewards or final scores bumps it, so results produced under different rules are never compared by mistake: report the version next to any score you publish. The scoring before versioning existed is implicitly version 1. Version 2 is the first versioned release and covers all the score-changing fixes made before it was published; `apm_env/graders/version.py` lists them.
 
-> Full reward rationale, edge cases, and anti-hacking analysis: [Reward_Design.md](Reward_Design.md)
+> Full reward rationale, edge cases, and anti-hacking analysis: [Reward_Design.md](docs/Reward_Design.md)
 
 ---
 
@@ -476,7 +476,7 @@ class EmployeeState(BaseModel):
     burnout: float  # 0.0–1.0, >0.8 halves productivity
 ```
 
-> Complete state/action design rationale: [State_Actions.md](State_Actions.md)
+> Complete state/action design rationale: [State_Actions.md](docs/State_Actions.md)
 
 ### HTTP Endpoints
 
@@ -892,11 +892,11 @@ The environment implements the standard OpenEnv server interface, so any OpenEnv
 
 | Document | Contents |
 |----------|----------|
-| [Problem.md](Problem.md) | Why project management is a sequential decision problem, why RL is a good fit, and why fixed rules fail |
-| [Architecture.md](Architecture.md) | System design, component interactions, runtime flow, determinism guarantees |
-| [Reward_Design.md](Reward_Design.md) | Complete reward function derivation, weight rationale, anti-exploit defenses, discount factor analysis |
-| [State_Actions.md](State_Actions.md) | Observation and action space design, long-running task model, productivity formula, contingency action semantics |
-| [Tasks.md](Tasks.md) | Full task specifications, team compositions, dependency graphs, scheduled events, expected performance ranges |
+| [Problem.md](docs/Problem.md) | Why project management is a sequential decision problem, why RL is a good fit, and why fixed rules fail |
+| [Architecture.md](docs/Architecture.md) | System design, component interactions, runtime flow, determinism guarantees |
+| [Reward_Design.md](docs/Reward_Design.md) | Complete reward function derivation, weight rationale, anti-exploit defenses, discount factor analysis |
+| [State_Actions.md](docs/State_Actions.md) | Observation and action space design, long-running task model, productivity formula, contingency action semantics |
+| [Tasks.md](docs/Tasks.md) | Full task specifications, team compositions, dependency graphs, scheduled events, expected performance ranges |
 | [docs/RESULTS.md](docs/RESULTS.md) | Unit test results, episode traces, grader verification, performance benchmarks, reward distribution analysis |
 | [CHANGELOG.md](CHANGELOG.md) | Changes per release, including every `SCORING_VERSION` change |
 
@@ -919,7 +919,7 @@ The environment is designed to support questions such as:
 - **Fixed scenarios.** The hand-authored scenarios have fixed seeds and ignore the `seed` argument to `reset` (passing one emits a `UserWarning`); only the [generated scenarios](#generated-scenarios) vary with it. Generated projects are built from a small vocabulary of skills, task kinds and disruption types, so they vary in structure more than in story.
 - **Deterministic disruptions.** In the shipped scenarios every risk fires on its scheduled day. The optional `stochastic_risks` mechanic uses each risk's probability, but its draws come from the scenario's own seed, so for a fixed scenario they are the same in every episode.
 - **Scoring changes.** Reward and grader fixes change scores, so results are only comparable within one `scoring_version` (see [Scoring Version](#scoring-version)); scores published before versioning used the implicit version 1.
-- **Reward shaping gaps.** Known weaknesses of the step reward, such as the lack of a penalty for idle capacity, are listed under [Known Gaps](Reward_Design.md#known-gaps) in Reward_Design.md. None of them affects the final score.
+- **Reward shaping gaps.** Known weaknesses of the step reward, such as the lack of a penalty for idle capacity, are listed under [Known Gaps](docs/Reward_Design.md#known-gaps) in `docs/Reward_Design.md`. None of them affects the final score.
 - **Baselines.** The built-in policies' scores are reproducible (`scripts/evaluate.py`, `SCORING_VERSION` 2), but no LLM has been benchmarked under the current scoring; the only LLM numbers (Qwen 2.5-72B) predate scoring versions and are historical. The strong-agent targets are targets, not measurements.
 
 ---
@@ -947,6 +947,6 @@ If you use this environment in your research, please cite:
 
 <div align="center">
 
-[Problem](Problem.md) · [Architecture](Architecture.md) · [Rewards](Reward_Design.md) · [Tasks](Tasks.md) · [Results](docs/RESULTS.md) · [Leaderboard](docs/LEADERBOARD.md)
+[Problem](docs/Problem.md) · [Architecture](docs/Architecture.md) · [Rewards](docs/Reward_Design.md) · [Tasks](docs/Tasks.md) · [Results](docs/RESULTS.md) · [Leaderboard](docs/LEADERBOARD.md)
 
 </div>
