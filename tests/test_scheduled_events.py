@@ -1,6 +1,6 @@
 """Tests for scheduled events in the medium and hard scenarios."""
 
-from models import ProjectAction
+from models import Assignment, ProjectAction
 
 
 def _advance_to_day(env, day):
@@ -77,3 +77,34 @@ def test_hard_burnout_check_skipped_when_burnout_low(hard_env):
 
     assert "QA productivity" not in obs.message
     assert _emp(hard_env, "emp_4").productivity_modifier == 1.0
+
+
+def test_unavailable_employee_is_fully_unassigned(medium_env):
+    """Bob is working when he falls sick on day 6; his assignment state is cleared."""
+    _advance_to_day(medium_env, 4)
+    task_id = next(t.id for t in medium_env.get_project_state().tasks if t.status == "todo")
+    medium_env.step(ProjectAction(assignments=[Assignment(employee_id="emp_2", task_id=task_id)]))
+    bob = _emp(medium_env, "emp_2")
+    assert bob.assigned_task_id == task_id and bob.workload == 1.0
+
+    _advance_to_day(medium_env, 6)
+
+    assert bob.available is False
+    assert bob.assigned_task_id is None
+    assert bob.workload == 0.0
+    assert bob.days_on_current_task == 0
+
+
+def test_employee_back_from_absence_recovers_when_idle(medium_env):
+    """Bob was working before his day 6-7 absence; idle on day 8, he recovers."""
+    _advance_to_day(medium_env, 4)
+    task_id = next(t.id for t in medium_env.get_project_state().tasks if t.status == "todo")
+    medium_env.step(ProjectAction(assignments=[Assignment(employee_id="emp_2", task_id=task_id)]))
+    _advance_to_day(medium_env, 7)
+    bob = _emp(medium_env, "emp_2")
+    assert bob.available is True
+    burnout_before = bob.burnout
+
+    _advance_to_day(medium_env, 8)
+
+    assert bob.burnout < burnout_before
