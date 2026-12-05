@@ -34,7 +34,9 @@ except Exception as e:  # pragma: no cover
 
 import os
 from pathlib import Path
+from typing import Mapping, Optional
 
+from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
 from ..models import ProjectAction, ProjectObservation
@@ -53,18 +55,60 @@ if readme_path.exists():
     os.environ.setdefault("ENV_README_PATH", str(readme_path))
 
 
-# Create the app with custom Mission Control Dashboard
-app = create_app(
-    AdaptiveProjectManagerEnv,
-    ProjectAction,
-    ProjectObservation,
-    env_name="adaptive-project-manager",
-    max_concurrent_envs=1,  # increase this number to allow more concurrent WebSocket sessions
-    gradio_builder=build_gradio_ui,  # Use custom NASA-inspired dashboard
-)
+# How many WebSocket sessions (each with its own environment instance) the
+# server runs at once. Each AdaptiveProjectManagerEnv keeps all of its episode
+# state on the instance (SUPPORTS_CONCURRENT_SESSIONS = True), so raising this
+# is safe; the default of 1 keeps the single-session behaviour.
+MAX_CONCURRENT_ENVS_VAR = "APM_MAX_CONCURRENT_ENVS"
+DEFAULT_MAX_CONCURRENT_ENVS = 1
 
 
-@app.get("/dashboard", response_class=HTMLResponse)
+def max_concurrent_envs_from_env(environ: Optional[Mapping[str, str]] = None) -> int:
+    """
+    Read the concurrent-session limit from APM_MAX_CONCURRENT_ENVS.
+
+    Unset or blank means DEFAULT_MAX_CONCURRENT_ENVS. Anything else must be a
+    whole number of at least 1.
+
+    Raises:
+        ValueError: If the variable is set to anything else.
+    """
+    environ = os.environ if environ is None else environ
+    raw = environ.get(MAX_CONCURRENT_ENVS_VAR, "").strip()
+    if not raw:
+        return DEFAULT_MAX_CONCURRENT_ENVS
+    try:
+        value = int(raw)
+    except ValueError:
+        value = 0
+    if value < 1:
+        raise ValueError(
+            f"{MAX_CONCURRENT_ENVS_VAR} must be a whole number of at least 1, got {raw!r}"
+        )
+    return value
+
+
+def build_app(max_concurrent_envs: Optional[int] = None) -> FastAPI:
+    """
+    Create the FastAPI app with the custom Mission Control Dashboard.
+
+    max_concurrent_envs defaults to APM_MAX_CONCURRENT_ENVS (see
+    max_concurrent_envs_from_env).
+    """
+    if max_concurrent_envs is None:
+        max_concurrent_envs = max_concurrent_envs_from_env()
+    application: FastAPI = create_app(
+        AdaptiveProjectManagerEnv,
+        ProjectAction,
+        ProjectObservation,
+        env_name="adaptive-project-manager",
+        max_concurrent_envs=max_concurrent_envs,
+        gradio_builder=build_gradio_ui,  # Use custom NASA-inspired dashboard
+    )
+    application.add_api_route("/dashboard", dashboard, methods=["GET"], response_class=HTMLResponse)
+    return application
+
+
 async def dashboard() -> HTMLResponse:
     """Serve static dashboard HTML if present."""
     dashboard_file = SERVER_DIR / "static" / "index.html"
@@ -74,6 +118,9 @@ async def dashboard() -> HTMLResponse:
         content="<h1>Dashboard not found</h1><p>Add apm_env/server/static/index.html and refresh.</p>",
         status_code=404,
     )
+
+
+app = build_app()
 
 
 def main(host: str = "0.0.0.0", port: int = 8000):
