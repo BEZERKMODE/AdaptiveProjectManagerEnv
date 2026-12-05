@@ -4,7 +4,6 @@ Adaptive Project Manager Environment Implementation.
 Simulates software project management under uncertainty.
 """
 
-import copy
 import random
 from typing import Any, Dict, List, Optional, Tuple
 from uuid import uuid4
@@ -13,19 +12,29 @@ from openenv.core.env_server.interfaces import Environment
 from openenv.core.env_server.types import State
 
 try:
+    from ..graders import GRADER_REGISTRY
     from ..models import (
-        ProjectAction, ProjectObservation, ProjectState,
-        TaskState, EmployeeState, RiskState, Assignment,
+        Assignment,
+        EmployeeState,
+        ProjectAction,
+        ProjectObservation,
+        ProjectState,
+        RiskState,
+        TaskState,
     )
     from ..tasks import TASK_REGISTRY
-    from ..graders import GRADER_REGISTRY
 except ImportError:
+    from graders import GRADER_REGISTRY
     from models import (
-        ProjectAction, ProjectObservation, ProjectState,
-        TaskState, EmployeeState, RiskState, Assignment,
+        Assignment,
+        EmployeeState,
+        ProjectAction,
+        ProjectObservation,
+        ProjectState,
+        RiskState,
+        TaskState,
     )
     from tasks import TASK_REGISTRY
-    from graders import GRADER_REGISTRY
 
 
 class AdaptiveProjectManagerEnv(Environment):
@@ -736,7 +745,7 @@ class AdaptiveProjectManagerEnv(Environment):
         daily_rate = self._task_config.get("daily_burn_rate", 3000.0)
         
         # Active employees cost money
-        active_count = sum(1 for e in ps.employees if e.available and e.id != "contractor_1")
+        active_count = sum(1 for e in ps.employees if e.available and e.id != "contractor_1")  # noqa: F841
         contractor_active = any(e.id == "contractor_1" and e.available for e in ps.employees)
         
         # Base cost
@@ -887,7 +896,7 @@ class AdaptiveProjectManagerEnv(Environment):
         
         # Check for deadlock: remaining tasks exist but none can be worked on
         remaining_tasks = [t for t in ps.tasks if t.status not in ("done", "blocked")]
-        blocked_or_done = [t for t in ps.tasks if t.status in ("done", "blocked")]
+        blocked_or_done = [t for t in ps.tasks if t.status in ("done", "blocked")]  # noqa: F841
         workable_tasks = [
             t for t in ps.tasks
             if t.status in ("todo", "in_progress")

@@ -5,8 +5,9 @@ A high-fidelity, NASA-inspired interface built with Gradio Blocks and custom CSS
 Overlays CRT scanlines, uses IBM Plex Mono typography, and features dynamic status meters.
 """
 
+from typing import Any, Dict, List
+
 import gradio as gr
-from typing import Dict, Any, List, Optional
 import pandas as pd
 import plotly.graph_objects as go
 
@@ -189,8 +190,10 @@ button.secondary-btn {
 def format_burnout_html(name, value):
     percent = int(value * 100)
     color = "var(--green)"
-    if percent > 70: color = "var(--red)"
-    elif percent > 40: color = "var(--amber)"
+    if percent > 70:
+        color = "var(--red)"
+    elif percent > 40:
+        color = "var(--amber)"
     
     return f"""
     <div style="margin-bottom: 12px;">
@@ -555,14 +558,6 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                 "employees": [],
                 "tasks": [],
             }
-
-            history = list(history or [])
-            history.append({
-                "day": obs.get("day", 1),
-                "message": f"Dummy tasks synced to team size ({team_size})",
-                "cumulative_reward": history[-1]["cumulative_reward"] if history else 0.0,
-            })
-            return obs, history
 
         # Note: In a real OpenEnv context, create_app attaches the environment instance.
         # These function signatures must match what OpenEnv expects if it binds directly.

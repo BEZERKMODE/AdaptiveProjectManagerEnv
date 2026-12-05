@@ -3,15 +3,17 @@ Test the grading function directly to understand the 0.0 score issue.
 """
 
 import asyncio
+
 from client import AdaptiveProjectManagerClient
 from graders.base_grader import (
-    compute_final_score,
+    _compute_budget_score,
     _compute_completion_score,
     _compute_deadline_score,
-    _compute_budget_score,
     _compute_team_health_score,
+    compute_final_score,
 )
-from models import ProjectAction, Assignment
+from models import Assignment, ProjectAction
+
 
 async def test_grading():
     """Test grading on a completed project."""
@@ -51,36 +53,36 @@ async def test_grading():
         # Get the project state
         project_state = env.get_project_state()
         
-        print(f"\nProject State at End:")
+        print("\nProject State at End:")
         print(f"  Day: {project_state.day}")
         print(f"  Total days: {project_state.total_days}")
         print(f"  Budget total: ${project_state.budget_total:,.0f}")
         print(f"  Budget spent: ${project_state.budget_spent:,.0f}")
         print(f"  Stakeholder satisfaction: {project_state.stakeholder_satisfaction:.2f}")
         
-        print(f"\nTasks:")
+        print("\nTasks:")
         for task in project_state.tasks:
             print(f"  {task.id}: {task.status}, priority={task.priority}, critical={task.is_critical_path}")
         
-        print(f"\nEmployees:")
+        print("\nEmployees:")
         for emp in project_state.employees:
             print(f"  {emp.id}: burnout={emp.burnout:.2f}")
         
         # Compute score components manually
-        print(f"\n" + "=" * 80)
+        print("\n" + "=" * 80)
         print("SCORE COMPONENTS")
         print("=" * 80)
         
         completion_score = _compute_completion_score(project_state)
         print(f"\n1. Completion Score: {completion_score:.4f}")
-        print(f"   (35% weight)")
+        print("   (35% weight)")
         
         completed = sum(1 for t in project_state.tasks if t.status == "done")
         print(f"   Completed: {completed}/{len(project_state.tasks)}")
         
         deadline_score = _compute_deadline_score(project_state)
         print(f"\n2. Deadline Score: {deadline_score:.4f}")
-        print(f"   (25% weight)")
+        print("   (25% weight)")
         
         days_remaining = project_state.total_days - project_state.day
         print(f"   Days remaining: {days_remaining}")
@@ -92,27 +94,27 @@ async def test_grading():
         
         budget_score = _compute_budget_score(project_state)
         print(f"\n3. Budget Score: {budget_score:.4f}")
-        print(f"   (15% weight)")
+        print("   (15% weight)")
         print(f"   Budget remaining: ${project_state.budget_total - project_state.budget_spent:,.0f}")
         
         team_health_score = _compute_team_health_score(project_state)
         print(f"\n4. Team Health Score: {team_health_score:.4f}")
-        print(f"   (15% weight)")
+        print("   (15% weight)")
         avg_burnout = sum(e.burnout for e in project_state.employees) / len(project_state.employees)
         print(f"   Average burnout: {avg_burnout:.2f}")
         
         stakeholder_score = project_state.stakeholder_satisfaction
         print(f"\n5. Stakeholder Score: {stakeholder_score:.4f}")
-        print(f"   (10% weight)")
+        print("   (10% weight)")
         
         # Compute final score
-        print(f"\n" + "=" * 80)
+        print("\n" + "=" * 80)
         print("FINAL SCORE CALCULATION")
         print("=" * 80)
         
         final_score = compute_final_score(project_state)
         
-        print(f"\nFinal Score = (")
+        print("\nFinal Score = (")
         print(f"    0.35 * {completion_score:.4f}")
         print(f"  + 0.25 * {deadline_score:.4f}")
         print(f"  + 0.15 * {budget_score:.4f}")
@@ -138,7 +140,7 @@ async def test_grading():
             if abs(env_score - final_score) > 0.0001:
                 print(f"\n⚠️  MISMATCH! Environment score ({env_score:.4f}) != Computed score ({final_score:.4f})")
             else:
-                print(f"\n✅ Scores match!")
+                print("\n✅ Scores match!")
         
         await env.close()
         

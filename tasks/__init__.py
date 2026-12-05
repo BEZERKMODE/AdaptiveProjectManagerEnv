@@ -1,8 +1,8 @@
 """Task definitions for the Adaptive Project Manager Environment."""
 
 from .easy import get_easy_task
-from .medium import get_medium_task
 from .hard import get_hard_task
+from .medium import get_medium_task
 
 TASK_REGISTRY = {
     "easy": get_easy_task,

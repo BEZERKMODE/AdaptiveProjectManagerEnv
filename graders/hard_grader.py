@@ -6,6 +6,7 @@ Accounts for: compliance audit, vendor delay, production hotfix, key person risk
 """
 
 from typing import TYPE_CHECKING
+
 from .base_grader import compute_final_score
 
 if TYPE_CHECKING:

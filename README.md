@@ -379,8 +379,9 @@ openenv push --repo-id your-username/adaptive-project-manager
 ## Testing
 
 ```bash
-uv sync --extra dev  # installs pytest
+uv sync --extra dev  # installs pytest and ruff
 uv run pytest
+uv run ruff check . && uv run ruff format --check .
 ```
 
 All graders verified for bound compliance: scores always in [0.0, 1.0]. Deterministic seeds ensure reproducible results across runs.

@@ -13,8 +13,9 @@ Seed: 9001
 - Day 18: key person (Eve) unavailable 2 days
 """
 
-from typing import Dict, Any, List
-from models import TaskState, EmployeeState, RiskState
+from typing import Any, Dict, List
+
+from models import EmployeeState, RiskState, TaskState
 
 
 def get_hard_task() -> Dict[str, Any]:

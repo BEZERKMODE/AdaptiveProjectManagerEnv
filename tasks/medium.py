@@ -9,8 +9,9 @@ Seed: 1337
 - Day 10: payment task +2 effort
 """
 
-from typing import Dict, Any, List
-from models import TaskState, EmployeeState, RiskState
+from typing import Any, Dict, List
+
+from models import EmployeeState, RiskState, TaskState
 
 
 def get_medium_task() -> Dict[str, Any]:

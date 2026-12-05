@@ -36,12 +36,12 @@ from fastapi.responses import HTMLResponse
 
 try:
     from ..models import ProjectAction, ProjectObservation
-    from .environment import AdaptiveProjectManagerEnv
     from .custom_gradio_ui import build_gradio_ui
+    from .environment import AdaptiveProjectManagerEnv
 except ImportError:
     from models import ProjectAction, ProjectObservation
-    from server.environment import AdaptiveProjectManagerEnv
     from server.custom_gradio_ui import build_gradio_ui
+    from server.environment import AdaptiveProjectManagerEnv
 
 
 # Ensure README is visible in OpenEnv web panel during local development.
