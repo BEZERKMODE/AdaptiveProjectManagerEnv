@@ -235,7 +235,7 @@ Important constraints and side effects:
 
 ### Reprioritization Actions
 
-The agent can temporarily elevate one or more tasks in `reprioritized_tasks`.
+The agent can elevate one or more tasks to critical in `reprioritized_tasks`, up to 3 tasks per episode (see the README's "Escalating Tasks").
 
 This is most useful when:
 

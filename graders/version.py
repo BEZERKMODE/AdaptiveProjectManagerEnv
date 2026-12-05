@@ -14,6 +14,7 @@ Version history:
            (duplicates and rejected assignments earn nothing)
          - the reassignment penalty counts each accepted reassignment once
            (rejected and repeated assignments aren't penalized)
+         - escalating tasks to critical is limited to 3 tasks per episode
 """
 
 SCORING_VERSION = "2"

@@ -152,6 +152,9 @@ class ProjectState(BaseModel):
     stakeholder_satisfaction: float = Field(
         default=1.0, description="Stakeholder satisfaction (0-1)"
     )
+    reprioritizations_used: int = Field(
+        default=0, description="Tasks escalated to critical so far this episode"
+    )
     task_id: str = Field(default="", description="Current task/scenario ID")
 
 
