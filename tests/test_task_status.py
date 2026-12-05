@@ -224,3 +224,45 @@ def test_cancelled_task_cannot_be_restarted_by_assignment(easy_env):
 
     assert cancelled.status == "cancelled"
     assert "task_1" not in easy_env.get_project_state().completed_tasks
+
+
+# --- #24: deferred tasks end the episode but still count as undelivered -------
+
+
+def _defer_and_finish_the_rest(env):
+    """Defer the low-priority work, then mark every other task done."""
+    env.step(DEFER)
+    for task in env.get_project_state().tasks:
+        if task.status != "deferred":
+            task.status, task.remaining_effort = "done", 0.0
+
+
+def test_episode_ends_when_only_deferred_work_remains(medium_env):
+    _defer_and_finish_the_rest(medium_env)
+
+    obs = medium_env.step(ProjectAction())
+
+    assert obs.done
+    assert "deferred" in obs.message.lower()
+    assert obs.final_score is not None
+
+
+def test_deferred_work_still_counts_as_undelivered(medium_env):
+    _defer_and_finish_the_rest(medium_env)
+    obs = medium_env.step(ProjectAction())
+    state = medium_env.get_project_state()
+
+    deferred = _task(medium_env, "task_9")
+    total_effort = sum(t.original_effort for t in state.tasks)
+    assert obs.project_completion == pytest.approx(1 - deferred.original_effort / total_effort)
+    assert _compute_completion_score(state) < 1.0
+
+
+def test_deferring_does_not_raise_the_completion_score(medium_env):
+    """Deferring is a scope cut, not free credit: it scores like leaving the work undone."""
+    _defer_and_finish_the_rest(medium_env)
+    state = medium_env.get_project_state()
+    deferred_score = _compute_completion_score(state)
+
+    _task(medium_env, "task_9").status = "todo"
+    assert _compute_completion_score(state) == pytest.approx(deferred_score)

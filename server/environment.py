@@ -485,7 +485,7 @@ class AdaptiveProjectManagerEnv(Environment):
 
             # Check if task is available for assignment: finished, cancelled
             # and deferred tasks can't be (re)started
-            if task.is_resolved or task.status == "deferred":
+            if task.is_resolved:
                 continue
 
             # Check dependencies - can't work on blocked tasks
@@ -587,11 +587,7 @@ class AdaptiveProjectManagerEnv(Environment):
             for task in ps.tasks:
                 if task.id in visited:
                     continue
-                if (
-                    current_id in task.dependencies
-                    and not task.is_resolved
-                    and task.status != "deferred"
-                ):
+                if current_id in task.dependencies and not task.is_resolved:
                     count += 1
                     visited.add(task.id)
                     queue.append(task.id)
@@ -966,11 +962,18 @@ class AdaptiveProjectManagerEnv(Environment):
         """Check if episode should terminate."""
         ps = self._project_state
 
-        # Check if all tasks are resolved (done, or cancelled as the losing alternative)
+        # Check if all tasks are resolved (done, cancelled as the losing
+        # alternative, or deferred by the agent)
         all_done = all(t.is_resolved for t in ps.tasks)
         if all_done:
             self._done = True
-            self._messages.append("All tasks completed!")
+            deferred = sum(1 for t in ps.tasks if t.status == "deferred")
+            if deferred:
+                self._messages.append(
+                    f"All remaining work completed; {deferred} deferred task(s) left undelivered."
+                )
+            else:
+                self._messages.append("All tasks completed!")
             return
 
         # Check if deadline reached
@@ -998,7 +1001,8 @@ class AdaptiveProjectManagerEnv(Environment):
             return
 
         # Check for deadlock: unresolved tasks remain (all_done returned above) but
-        # every one of them is blocked. Resolved tasks (done or cancelled) don't count.
+        # every one of them is blocked. Resolved tasks (done, cancelled, deferred)
+        # don't count.
         remaining_tasks = [t for t in ps.tasks if not t.is_resolved]
         workable_tasks = [
             t
