@@ -1,6 +1,14 @@
-"""Build the agent's observation from the project state."""
+"""
+Build the agent's observation from the project state.
 
-from typing import TYPE_CHECKING, Any, Dict, Optional
+With PARTIAL_OBSERVABILITY the observation shows each task's effort (original
+and remaining) as a noisy estimate, x a fixed per-task factor
+(EngineState._observed_effort_factor), computes project_completion from those
+estimates, and lists only the risks that have happened. The project state,
+the reward and the grader keep using the true values.
+"""
+
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from ...graders import GRADER_REGISTRY, SCORING_VERSION
 from ...models import EmployeeState, ProjectObservation, RiskState, StakeholderState, TaskState
@@ -13,6 +21,31 @@ class ObservationMixin(EngineState):
     if TYPE_CHECKING:
         # Defined by QualityMixin.
         def _quality_report(self) -> Optional[Dict[str, Any]]: ...
+
+    def _observed_task(self, task: TaskState) -> TaskState:
+        """The task as the agent sees it (a copy; effort estimates under partial observability)."""
+        observed = TaskState(**task.model_dump())
+        if self.PARTIAL_OBSERVABILITY:
+            factor = self._observed_effort_factor(task.id)
+            observed.original_effort = task.original_effort * factor
+            observed.remaining_effort = task.remaining_effort * factor
+        return observed
+
+    def _observed_risks(self) -> List[RiskState]:
+        """
+        The risks the agent sees (copies).
+
+        All of them, or under partial observability only those that have
+        happened, without their scenario-written impact text (which may state
+        a true effort figure; the event's message reports what happened).
+        """
+        if not self.PARTIAL_OBSERVABILITY:
+            return [RiskState(**r.model_dump()) for r in self._project.risks]
+        return [
+            RiskState(**{**r.model_dump(), "impact": ""})
+            for r in self._project.risks
+            if r.triggered
+        ]
 
     def _grade(self) -> float:
         """The scenario grader's score for the current project state."""
@@ -39,8 +72,16 @@ class ObservationMixin(EngineState):
         # Calculate derived values. Cancelled tasks (the buy-vs-build alternative
         # not taken) are out of scope and left out of the progress totals.
         scope = [t for t in ps.tasks if t.in_scope]
-        total_effort = sum(t.original_effort for t in scope)
-        completed_effort = sum(t.original_effort for t in scope if t.status == "done")
+        if self.PARTIAL_OBSERVABILITY:
+            # From the estimates the agent sees, so it reveals no true effort
+            estimates = {
+                t.id: t.original_effort * self._observed_effort_factor(t.id) for t in scope
+            }
+            total_effort = sum(estimates.values())
+            completed_effort = sum(estimates[t.id] for t in scope if t.status == "done")
+        else:
+            total_effort = sum(t.original_effort for t in scope)
+            completed_effort = sum(t.original_effort for t in scope if t.status == "done")
         project_completion = completed_effort / total_effort if total_effort > 0 else 0.0
 
         blocked_tasks = sum(1 for t in ps.tasks if t.status == "blocked")
@@ -82,9 +123,9 @@ class ObservationMixin(EngineState):
             blocked_tasks=blocked_tasks,
             overdue_tasks=overdue_tasks,
             average_burnout=avg_burnout,
-            tasks=[TaskState(**t.model_dump()) for t in ps.tasks],
+            tasks=[self._observed_task(t) for t in ps.tasks],
             employees=[EmployeeState(**e.model_dump()) for e in ps.employees],
-            risks=[RiskState(**r.model_dump()) for r in ps.risks],
+            risks=self._observed_risks(),
             stakeholders=[StakeholderState(**s.model_dump()) for s in ps.stakeholders],
             message=message,
             critical_path_progress=critical_progress,

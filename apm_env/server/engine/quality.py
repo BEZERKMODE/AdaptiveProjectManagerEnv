@@ -67,12 +67,18 @@ class QualityMixin(EngineState):
         task.quality = weighted / work if work > 0 else 1.0
 
     def _work_quality(self) -> Optional[float]:
-        """Quality of the work delivered so far, weighted by original effort; None if none."""
+        """
+        Quality of the work delivered so far, weighted by original effort; None if none.
+
+        Under partial observability the weights are the observed effort
+        estimates, so the report reveals no true effort.
+        """
         done = [t for t in self._project.tasks if t.status == "done" and t.quality is not None]
-        effort = sum(t.original_effort for t in done)
+        weights = [t.original_effort * self._observed_effort_factor(t.id) for t in done]
+        effort = sum(weights)
         if not done or effort <= 0:
             return None
-        return sum((t.quality or 0.0) * t.original_effort for t in done) / effort
+        return sum((t.quality or 0.0) * w for t, w in zip(done, weights)) / effort
 
     def _release(self) -> None:
         """

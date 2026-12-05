@@ -71,6 +71,8 @@ class EngineState:
     _work_done: Dict[str, float]
     # Task id -> [sum of daily quality x work, sum of work] (QualityMixin)
     _quality_work: Dict[str, List[float]]
+    # Task id -> factor its effort is observed at (partial observability)
+    _effort_noise: Dict[str, float]
 
     # Tuning constants (SimConfig fields), set on AdaptiveProjectManagerEnv
     BURNOUT_WORK_RATE: float
@@ -125,6 +127,8 @@ class EngineState:
     QUALITY_BURNOUT_FACTOR: float
     QUALITY_PAIR_BONUS: float
     QUALITY_BUG_RATE: float
+    PARTIAL_OBSERVABILITY: bool
+    OBSERVATION_NOISE: float
     # Other constants
     CONTRACTOR_SKILLS: Tuple[str, ...]
     REWARD_COMPONENTS: Tuple[str, ...]
@@ -160,6 +164,29 @@ class EngineState:
         if project is None:
             raise RuntimeError("Environment not initialized. Call reset() first.")
         return project
+
+    def _observed_effort_factor(self, task_id: str) -> float:
+        """
+        The factor a task's effort is shown at in observations and messages.
+
+        1.0 unless PARTIAL_OBSERVABILITY is on. Then it is drawn once per task
+        (and kept for the episode) from [1 - OBSERVATION_NOISE, 1 +
+        OBSERVATION_NOISE], from the task's own random stream
+        ("effort_estimate:<task id>", seeded from the scenario seed), so it
+        doesn't depend on when the task appears or on any other draw. The
+        same factor scales the task's original and remaining effort, so the
+        estimate is consistent from day to day, and the true values can't be
+        recovered from it.
+        """
+        if not self.PARTIAL_OBSERVABILITY:
+            return 1.0
+        factor = self._effort_noise.get(task_id)
+        if factor is None:
+            noise = self.OBSERVATION_NOISE
+            rng = stream_rng(self._task_config["seed"], f"effort_estimate:{task_id}")
+            factor = rng.uniform(1.0 - noise, 1.0 + noise)
+            self._effort_noise[task_id] = factor
+        return factor
 
     def _tasks_by_id(self) -> Dict[str, TaskState]:
         """Index of the current tasks by id (see index_by_id)."""

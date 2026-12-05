@@ -93,7 +93,10 @@ class ScopeMixin(EngineState):
                     emp.workload = 0.0
                     emp.days_on_current_task = 0
             task.assigned_employees = []
-            if delivered > 0:
+            if delivered > 0 and self.PARTIAL_OBSERVABILITY:
+                # The delivered share would reveal the true remaining effort
+                cut.append(f"{task.id} (split: the work done is delivered, the rest dropped)")
+            elif delivered > 0:
                 cut.append(
                     f"{task.id} (split: {delivered:.0%} delivered, the rest dropped; "
                     f"satisfaction -{cost:.3f})"

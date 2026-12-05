@@ -119,6 +119,8 @@ class TaskState(BaseModel):
 
 `remaining_effort` makes long-running tasks explicit, which is essential for planning depth.
 
+With the optional `partial_observability` mechanic (`sim_config: {partial_observability: true}`), `original_effort` and `remaining_effort` in observations are estimates: the true values × a fixed factor per task in [1 − `observation_noise`, 1 + `observation_noise`] (default 0.25), seeded and constant for the episode. The simulation and the grader use the true values (`get_project_state()` holds them).
+
 ### Risk State
 
 ```python
@@ -139,7 +141,7 @@ Typical risk types:
 - urgent requirement,
 - burnout escalation.
 
-Risk state allows proactive decisions instead of purely reactive ones: the agent sees every risk, its `impact` and its `trigger_day` from day 0.
+Risk state allows proactive decisions instead of purely reactive ones: the agent sees every risk, its `impact` and its `trigger_day` from day 0 (except with the optional `partial_observability` mechanic, which lists a risk only once it has happened, without its `impact` text).
 
 A risk is a forecast of the scenario's scheduled events linked to it. The events do the damage; the risk reports it. An event is linked to a risk by an explicit `risk_id`, or else to the one risk whose `trigger_day` is the event's day (`apm_env/tasks/risks.py`; an event with neither belongs to no risk and always happens).
 
