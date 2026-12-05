@@ -56,6 +56,10 @@ if readme_path.exists():
     os.environ.setdefault("ENV_README_PATH", str(readme_path))
 
 
+# The static dashboard page served at /dashboard. It is a single
+# self-contained file, so build_app reads it once instead of on every request.
+DASHBOARD_FILE = SERVER_DIR / "static" / "index.html"
+
 # How many WebSocket sessions (each with its own environment instance) the
 # server runs at once. Each AdaptiveProjectManagerEnv keeps all of its episode
 # state on the instance (SUPPORTS_CONCURRENT_SESSIONS = True), so raising this
@@ -89,12 +93,15 @@ def max_concurrent_envs_from_env(environ: Optional[Mapping[str, str]] = None) ->
     return value
 
 
-def build_app(max_concurrent_envs: Optional[int] = None) -> FastAPI:
+def build_app(
+    max_concurrent_envs: Optional[int] = None, dashboard_file: Path = DASHBOARD_FILE
+) -> FastAPI:
     """
     Create the FastAPI app with the custom Mission Control Dashboard.
 
     max_concurrent_envs defaults to APM_MAX_CONCURRENT_ENVS (see
-    max_concurrent_envs_from_env).
+    max_concurrent_envs_from_env). dashboard_file is read once, here; /dashboard
+    serves that copy (404 if the file was missing).
     """
     if max_concurrent_envs is None:
         max_concurrent_envs = max_concurrent_envs_from_env()
@@ -106,19 +113,32 @@ def build_app(max_concurrent_envs: Optional[int] = None) -> FastAPI:
         max_concurrent_envs=max_concurrent_envs,
         gradio_builder=build_gradio_ui,  # Use custom NASA-inspired dashboard
     )
-    application.add_api_route("/dashboard", dashboard, methods=["GET"], response_class=HTMLResponse)
+    application.add_api_route(
+        "/dashboard",
+        dashboard_route(dashboard_file),
+        methods=["GET"],
+        response_class=HTMLResponse,
+    )
     return application
 
 
-async def dashboard() -> HTMLResponse:
-    """Serve static dashboard HTML if present."""
-    dashboard_file = SERVER_DIR / "static" / "index.html"
-    if dashboard_file.exists():
-        return HTMLResponse(content=dashboard_file.read_text(encoding="utf-8"))
-    return HTMLResponse(
-        content="<h1>Dashboard not found</h1><p>Add apm_env/server/static/index.html and refresh.</p>",
-        status_code=404,
-    )
+def dashboard_route(dashboard_file: Path):
+    """Build the /dashboard handler, reading the page once (now) rather than per request."""
+    page = dashboard_file.read_text(encoding="utf-8") if dashboard_file.is_file() else None
+
+    async def dashboard() -> HTMLResponse:
+        """Serve the static dashboard page."""
+        if page is None:
+            return HTMLResponse(
+                content=(
+                    "<h1>Dashboard not found</h1>"
+                    f"<p>{dashboard_file.name} was missing when the server started.</p>"
+                ),
+                status_code=404,
+            )
+        return HTMLResponse(content=page)
+
+    return dashboard
 
 
 app = build_app()
