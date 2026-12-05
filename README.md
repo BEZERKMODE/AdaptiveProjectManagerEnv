@@ -393,6 +393,8 @@ MODEL_NAME=Qwen/Qwen2.5-72B-Instruct
 
 `API_BASE_URL` and `MODEL_NAME` are the defaults for `--base-url` and `--model`. Other options: `--temperature` (0.3), `--max-tokens` (500), `--timeout` seconds per request (60), `--retries` (3; timeouts, connection errors, 408/409/429 and 5xx responses are retried after 1s, 2s, 4s, ..., up to 30s), `--tasks` (easy medium hard) and `--max-steps` (50; an episode still running then is scored by the grader on its last state). `uv run python inference.py --help` lists them all.
 
+Replies are structured output: each request asks for JSON matching the action's schema (`response_format` of type `json_schema`, strict, generated from `ProjectAction`), and every reply is validated against `ProjectAction` with pydantic. `--response-format json_object` asks only for a JSON object, `--response-format text` for none; an endpoint that rejects the format with a 400 or 422 is switched to `text` for the rest of the run (a `[WARN]` on stderr), where the JSON is also found inside prose or a code fence.
+
 **Output format:**
 ```
 [START] task=easy
@@ -405,7 +407,7 @@ MODEL_NAME=Qwen/Qwen2.5-72B-Instruct
 [SUMMARY] average_score=0.76 errors=0
 ```
 
-`[STATS]` counts the days the LLM failed (`api_errors`) or replied with something that isn't a valid action (`parse_errors`); the heuristic policy plays those days, so a score with `fallbacks` above 0 is partly the heuristic's. Pass `--no-fallback` to fail the episode instead.
+`[STATS]` counts the days the LLM failed (`api_errors`) or replied with something that isn't a valid action (`parse_errors`: not JSON, or JSON that fails the schema); the heuristic policy plays those days, so a score with `fallbacks` above 0 is partly the heuristic's. Pass `--no-fallback` to fail the episode instead.
 
 An episode that fails (the environment errors, or the LLM fails under `--no-fallback`) prints `[ERROR] task=...` and scores 0; the script then stops and exits with status 1. Pass `--keep-going` to score failed episodes 0, run the remaining tasks and exit with status 0; `errors=` in `[SUMMARY]` counts them.
 

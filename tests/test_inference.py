@@ -17,6 +17,7 @@ import pytest
 import inference
 from apm_env.graders import grade_hard
 from apm_env.models import ProjectAction, ProjectObservation
+from apm_env.policies import CONTINGENCIES
 from apm_env.server.environment import AdaptiveProjectManagerEnv
 from inference import (
     EpisodeStats,
@@ -115,6 +116,8 @@ def test_a_valid_reply_is_counted_as_an_llm_action(easy_env):
         ("I think you should hire more people.", "parse_errors"),
         ('{"assignments": [], "contingency_action": "panic"}', "parse_errors"),
         ('{"assignments": [{"employee_id": "emp_1"}]}', "parse_errors"),
+        ('{"assignments": [], "contingency": "none"}', "parse_errors"),
+        ('{"assignments": "emp_1->task_1"}', "parse_errors"),
     ],
 )
 def test_a_failed_reply_falls_back_to_the_heuristic_and_is_counted(easy_env, reply, field):
@@ -377,8 +380,10 @@ def test_retries_give_up_with_the_last_error():
 def test_other_errors_are_not_retried(error):
     client = StubClient(lambda n: error)
     delays: List[float] = []
+    # text: no response_format, which a 400 would switch off (and retry once)
+    config = LLMConfig(max_retries=3, response_format="text")
     with pytest.raises(type(error)):
-        request_completion(client, MESSAGES, LLMConfig(max_retries=3), sleep=delays.append)
+        request_completion(client, MESSAGES, config, sleep=delays.append)
     assert len(client.calls) == 1 and delays == []
 
 
@@ -472,3 +477,113 @@ def test_main_applies_the_command_line_options(monkeypatch, capsys):
     assert _tasks_run(out) == ["hard"]
     assert "[WARN] task=hard stopped after 2 steps" in out
     assert len(re.findall(r"^\[STEP\]", out, re.M)) == 2
+
+
+# ---------------------------------------------------------------------------
+# Structured output (plan #88)
+# ---------------------------------------------------------------------------
+
+jsonschema = pytest.importorskip("jsonschema")
+
+
+def test_the_action_schema_is_strict_and_follows_project_action():
+    schema = inference.action_json_schema()
+    assert schema["additionalProperties"] is False
+    assert schema["required"] == ["assignments", "reprioritized_tasks", "contingency_action"]
+    assert "metadata" not in schema["properties"]
+    item = schema["properties"]["assignments"]["items"]
+    assert item["additionalProperties"] is False
+    assert item["required"] == ["employee_id", "task_id"]
+    enum = schema["properties"]["contingency_action"]["enum"]
+    assert tuple(enum) == CONTINGENCIES
+    assert "$ref" not in json.dumps(schema) and '"default"' not in json.dumps(schema)
+
+
+def test_the_schema_accepts_exactly_what_project_action_accepts():
+    validator = jsonschema.Draft202012Validator(inference.action_json_schema())
+    good = {
+        "assignments": [{"employee_id": "emp_1", "task_id": "task_1"}],
+        "reprioritized_tasks": ["task_2"],
+        "contingency_action": "hire_contractor",
+    }
+    validator.validate(good)
+    assert inference.parse_action_response(json.dumps(good)) == ProjectAction(**good)
+    for bad in (
+        {**good, "contingency_action": "panic"},
+        {**good, "reasoning": "because"},
+        {**good, "assignments": [{"employee_id": "emp_1"}]},
+    ):
+        assert not validator.is_valid(bad)
+        assert inference.parse_action_response(json.dumps(bad)) is None
+
+
+def test_requests_ask_for_the_action_schema_by_default():
+    client = StubClient(lambda n: VALID_REPLY)
+    request_completion(client, MESSAGES, LLMConfig())
+    (call,) = client.calls
+    assert call["response_format"] == {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "project_action",
+            "strict": True,
+            "schema": inference.action_json_schema(),
+        },
+    }
+
+
+def test_json_object_and_text_formats():
+    client = StubClient(lambda n: VALID_REPLY)
+    request_completion(client, MESSAGES, LLMConfig(response_format="json_object"))
+    request_completion(client, MESSAGES, LLMConfig(response_format="text"))
+    assert client.calls[0]["response_format"] == {"type": "json_object"}
+    assert "response_format" not in client.calls[1]
+
+
+@pytest.mark.parametrize("status", [400, 422])
+def test_an_endpoint_rejecting_the_format_falls_back_to_text(status, capsys):
+    def reply(n: int) -> Reply:
+        return _status_error(status) if n == 1 else VALID_REPLY
+
+    client = StubClient(reply)
+    config = LLMConfig()
+    stats = EpisodeStats()
+    assert request_completion(client, MESSAGES, config, stats) == VALID_REPLY
+    assert "response_format" in client.calls[0] and "response_format" not in client.calls[1]
+    assert config.response_format == "text"  # and stays so for later requests
+    assert stats.retries == 0
+    assert "[WARN] the endpoint rejected response_format=json_schema" in capsys.readouterr().err
+    request_completion(client, MESSAGES, config)
+    assert "response_format" not in client.calls[2]
+
+
+def test_a_400_without_a_format_is_raised():
+    client = StubClient(lambda n: _status_error(400))
+    with pytest.raises(openai.APIStatusError):
+        request_completion(client, MESSAGES, LLMConfig())
+    assert len(client.calls) == 2  # with the format, then without
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        VALID_REPLY,
+        "```json\n" + VALID_REPLY + "\n```",
+        "Here is my action: " + VALID_REPLY + " Good luck!",
+    ],
+)
+def test_plain_text_replies_are_still_parsed(reply):
+    assert inference.parse_action_response(reply) == ProjectAction()
+
+
+@pytest.mark.parametrize(
+    "reply", ["[]", '"none"', "{not json}", '{"metadata": {"x": 1}}', "", "} nothing {"]
+)
+def test_replies_that_are_not_an_action_object_are_rejected(reply):
+    assert inference.parse_action_response(reply) is None
+
+
+def test_the_command_line_sets_the_response_format(monkeypatch):
+    assert inference.parse_args([]).response_format == "json_schema"
+    assert inference.parse_args(["--response-format", "text"]).response_format == "text"
+    with pytest.raises(SystemExit):
+        inference.parse_args(["--response-format", "xml"])
