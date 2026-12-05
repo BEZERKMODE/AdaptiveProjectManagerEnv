@@ -108,6 +108,9 @@ class EngineState:
     RISK_MITIGATION: bool
     RISK_MITIGATION_COST: float
     RISK_MITIGATION_IMPACT: float
+    SKILL_PRACTICE: bool
+    SKILL_PRACTICE_RATE: float
+    SKILL_PRACTICE_CAP: float
     # Other constants
     CONTRACTOR_SKILLS: Tuple[str, ...]
     REWARD_COMPONENTS: Tuple[str, ...]

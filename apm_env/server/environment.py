@@ -173,6 +173,9 @@ class AdaptiveProjectManagerEnv(
     RISK_MITIGATION = _DEFAULTS.risk_mitigation
     RISK_MITIGATION_COST = _DEFAULTS.risk_mitigation_cost
     RISK_MITIGATION_IMPACT = _DEFAULTS.risk_mitigation_impact
+    SKILL_PRACTICE = _DEFAULTS.skill_practice
+    SKILL_PRACTICE_RATE = _DEFAULTS.skill_practice_rate
+    SKILL_PRACTICE_CAP = _DEFAULTS.skill_practice_cap
 
     # --- Other constants (not tunable per scenario) ---
     # Default contractor skills; a scenario can override them with "contractor_skills"
