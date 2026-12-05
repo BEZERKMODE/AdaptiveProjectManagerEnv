@@ -385,11 +385,13 @@ API_BASE_URL=https://router.huggingface.co/v1
 MODEL_NAME=Qwen/Qwen2.5-72B-Instruct
 ```
 
+`API_BASE_URL` and `MODEL_NAME` are the defaults for `--base-url` and `--model`. Other options: `--temperature` (0.3), `--max-tokens` (500), `--timeout` seconds per request (60), `--retries` (3; timeouts, connection errors, 408/409/429 and 5xx responses are retried after 1s, 2s, 4s, ..., up to 30s), `--tasks` (easy medium hard) and `--max-steps` (50; an episode still running then is scored by the grader on its last state). `uv run python inference.py --help` lists them all.
+
 **Output format:**
 ```
 [START] task=easy
 [STEP] day=2 action={"assignments":[{"e":"emp_1","t":"task_1"}],"contingency":"none"} reward=0.50
-[STATS] task=easy steps=14 llm_actions=14 fallbacks=0 api_errors=0 parse_errors=0
+[STATS] task=easy steps=14 llm_actions=14 fallbacks=0 api_errors=0 parse_errors=0 retries=0
 [END] task=easy score=0.96
 [START] task=medium
 ...

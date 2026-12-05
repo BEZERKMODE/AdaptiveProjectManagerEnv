@@ -10,13 +10,23 @@ import re
 from types import SimpleNamespace
 from typing import Callable, List, Optional, Union
 
+import httpx
+import openai
 import pytest
 
 import inference
 from apm_env.graders import grade_hard
 from apm_env.models import ProjectAction, ProjectObservation
 from apm_env.server.environment import AdaptiveProjectManagerEnv
-from inference import EpisodeStats, LLMActionError, get_model_action, run_task, run_tasks
+from inference import (
+    EpisodeStats,
+    LLMActionError,
+    LLMConfig,
+    get_model_action,
+    request_completion,
+    run_task,
+    run_tasks,
+)
 
 VALID_REPLY = json.dumps({"assignments": [], "contingency_action": "none"})
 
@@ -305,3 +315,160 @@ def test_run_tasks_reports_the_average_over_the_episodes_run(capsys):
     assert status == 0
     assert "[ERROR] task=nope" in out
     assert f"[SUMMARY] average_score={easy / 2:.2f} errors=1" in out
+
+
+# ---------------------------------------------------------------------------
+# Retries, timeouts and command-line options (plan #87)
+# ---------------------------------------------------------------------------
+
+_REQUEST = httpx.Request("POST", "https://llm.invalid/v1/chat/completions")
+
+
+def _status_error(status: int) -> openai.APIStatusError:
+    response = httpx.Response(status, request=_REQUEST)
+    return openai.APIStatusError(f"HTTP {status}", response=response, body=None)
+
+
+MESSAGES = [{"role": "user", "content": "hi"}]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        openai.APITimeoutError(request=_REQUEST),
+        openai.APIConnectionError(request=_REQUEST),
+        _status_error(408),
+        _status_error(429),
+        _status_error(500),
+        _status_error(503),
+    ],
+    ids=lambda e: type(e).__name__ + getattr(e, "message", ""),
+)
+def test_transient_errors_are_retried_with_exponential_backoff(error):
+    client = StubClient(lambda n: error if n <= 3 else VALID_REPLY)
+    stats = EpisodeStats()
+    delays: List[float] = []
+    config = LLMConfig(max_retries=3, backoff_initial=1.0)
+    reply = request_completion(client, MESSAGES, config, stats, sleep=delays.append)
+    assert reply == VALID_REPLY
+    assert len(client.calls) == 4
+    assert delays == [1.0, 2.0, 4.0]
+    assert stats.retries == 3
+
+
+def test_backoff_is_capped():
+    config = LLMConfig(backoff_initial=1.0, backoff_max=30.0)
+    assert [config.backoff(n) for n in range(1, 8)] == [1, 2, 4, 8, 16, 30, 30]
+
+
+def test_retries_give_up_with_the_last_error():
+    errors = [_status_error(500), _status_error(502), _status_error(503)]
+    client = StubClient(lambda n: errors[n - 1])
+    delays: List[float] = []
+    with pytest.raises(openai.APIStatusError) as raised:
+        request_completion(client, MESSAGES, LLMConfig(max_retries=2), sleep=delays.append)
+    assert raised.value.status_code == 503
+    assert len(client.calls) == 3 and delays == [1.0, 2.0]
+
+
+@pytest.mark.parametrize(
+    "error", [_status_error(400), _status_error(401), _status_error(404), RuntimeError("bug")]
+)
+def test_other_errors_are_not_retried(error):
+    client = StubClient(lambda n: error)
+    delays: List[float] = []
+    with pytest.raises(type(error)):
+        request_completion(client, MESSAGES, LLMConfig(max_retries=3), sleep=delays.append)
+    assert len(client.calls) == 1 and delays == []
+
+
+def test_requests_use_the_configured_model_sampling_and_timeout():
+    client = StubClient(lambda n: VALID_REPLY)
+    config = LLMConfig(model="m-1", temperature=0.9, max_tokens=77, timeout=12.5)
+    request_completion(client, MESSAGES, config)
+    (call,) = client.calls
+    assert (call["model"], call["temperature"], call["max_tokens"], call["timeout"]) == (
+        "m-1",
+        0.9,
+        77,
+        12.5,
+    )
+    assert call["messages"] == MESSAGES
+
+
+def test_a_retried_request_that_succeeds_is_not_a_fallback(easy_env, capsys):
+    client = StubClient(
+        lambda n: openai.APITimeoutError(request=_REQUEST) if n == 1 else VALID_REPLY
+    )
+    stats = EpisodeStats()
+    config = LLMConfig(backoff_initial=0.0)
+    action = _model_action(client, easy_env.reset(), stats, config=config)
+    assert action == ProjectAction()
+    assert stats == EpisodeStats(llm_actions=1, retries=1)
+    assert "[RETRY] attempt 2/4" in capsys.readouterr().err
+
+
+def test_a_request_failing_after_its_retries_is_one_api_error(easy_env, capsys):
+    client = StubClient(lambda n: _status_error(429))
+    stats = EpisodeStats()
+    _model_action(client, easy_env.reset(), stats, config=LLMConfig(backoff_initial=0.0))
+    assert len(client.calls) == 4
+    assert stats == EpisodeStats(api_errors=1, retries=3)
+
+
+def test_command_line_defaults_come_from_the_environment(monkeypatch):
+    monkeypatch.setattr(inference, "MODEL_NAME", "env-model")
+    monkeypatch.setattr(inference, "API_BASE_URL", "https://env.invalid/v1")
+    args = inference.parse_args([])
+    assert args.model == "env-model" and args.base_url == "https://env.invalid/v1"
+    assert (args.temperature, args.max_tokens) == (inference.TEMPERATURE, inference.MAX_TOKENS)
+    assert (args.timeout, args.retries) == (inference.REQUEST_TIMEOUT, inference.MAX_RETRIES)
+    assert args.tasks == ["easy", "medium", "hard"] and args.max_steps == inference.MAX_STEPS
+
+
+@pytest.mark.parametrize(
+    "argv", [["--max-steps", "0"], ["--retries", "-1"], ["--timeout", "0"], ["--temperature", "x"]]
+)
+def test_command_line_rejects_bad_values(argv):
+    with pytest.raises(SystemExit):
+        inference.parse_args(argv)
+
+
+def test_main_applies_the_command_line_options(monkeypatch, capsys):
+    made: List[dict] = []
+
+    class RecordingClient(StubClient):
+        def __init__(self, **kwargs):
+            made.append(kwargs)
+            super().__init__(lambda n: VALID_REPLY)
+
+    monkeypatch.setattr(inference, "OpenAI", RecordingClient)
+    monkeypatch.setattr(inference, "AdaptiveProjectManagerClient", FakeDockerClient)
+    argv = [
+        "--model",
+        "cli-model",
+        "--base-url",
+        "https://cli.invalid/v1",
+        "--temperature",
+        "0.0",
+        "--max-tokens",
+        "64",
+        "--timeout",
+        "7",
+        "--retries",
+        "1",
+        "--tasks",
+        "hard",
+        "--max-steps",
+        "2",
+    ]
+    assert asyncio.run(inference.main(argv)) == 0
+    out = capsys.readouterr().out
+
+    (client_kwargs,) = made
+    assert client_kwargs["base_url"] == "https://cli.invalid/v1"
+    assert client_kwargs["timeout"] == 7.0
+    assert client_kwargs["max_retries"] == 0  # retries are ours, not the SDK's
+    assert _tasks_run(out) == ["hard"]
+    assert "[WARN] task=hard stopped after 2 steps" in out
+    assert len(re.findall(r"^\[STEP\]", out, re.M)) == 2
