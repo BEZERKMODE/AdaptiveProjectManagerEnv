@@ -105,6 +105,7 @@ class AdaptiveProjectManagerClient(EnvClient[ProjectAction, ProjectObservation, 
             reward=payload.get("reward"),
             metadata=obs_data.get("metadata", {}),
             final_score=obs_data.get("final_score"),  # Direct field for final score
+            scoring_version=obs_data.get("scoring_version"),
         )
 
         return StepResult(
