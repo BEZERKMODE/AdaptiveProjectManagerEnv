@@ -271,6 +271,8 @@ def patched_main(monkeypatch):
     FakeDockerClient.closed = False
     monkeypatch.setattr(inference, "OpenAI", MediumFailsClient)
     monkeypatch.setattr(inference, "AdaptiveProjectManagerClient", FakeDockerClient)
+    # An image is configured, so main() runs the environment "in Docker"
+    monkeypatch.setattr(inference, "IMAGE_FROM_ENV", "test-image")
     return inference.main
 
 
@@ -450,6 +452,7 @@ def test_main_applies_the_command_line_options(monkeypatch, capsys):
     monkeypatch.setattr(inference, "OpenAI", RecordingClient)
     monkeypatch.setattr(inference, "AdaptiveProjectManagerClient", FakeDockerClient)
     argv = [
+        "--docker",
         "--model",
         "cli-model",
         "--base-url",
@@ -587,3 +590,48 @@ def test_the_command_line_sets_the_response_format(monkeypatch):
     assert inference.parse_args(["--response-format", "text"]).response_format == "text"
     with pytest.raises(SystemExit):
         inference.parse_args(["--response-format", "xml"])
+
+
+# ---------------------------------------------------------------------------
+# Running without Docker (plan #90)
+# ---------------------------------------------------------------------------
+
+
+class NoDockerClient:
+    """Fails the test if main() tries to start a container."""
+
+    @classmethod
+    async def from_docker_image(cls, image: str):
+        raise AssertionError(f"tried to start Docker image {image}")
+
+
+@pytest.mark.parametrize(
+    "image, argv, expected",
+    [
+        (None, [], "in-process"),
+        ("some-image", [], "docker"),
+        ("some-image", ["--in-process"], "in-process"),
+        (None, ["--docker"], "docker"),
+    ],
+)
+def test_environment_mode(monkeypatch, image, argv, expected):
+    monkeypatch.setattr(inference, "IMAGE_FROM_ENV", image)
+    assert inference.environment_mode(inference.parse_args(argv)) == expected
+
+
+def test_in_process_and_docker_exclude_each_other():
+    with pytest.raises(SystemExit):
+        inference.parse_args(["--in-process", "--docker"])
+
+
+@pytest.mark.parametrize("argv", [[], ["--in-process"]])
+def test_main_runs_in_process_without_docker(monkeypatch, capsys, argv):
+    monkeypatch.setattr(inference, "OpenAI", lambda **kw: StubClient(lambda n: VALID_REPLY))
+    monkeypatch.setattr(inference, "AdaptiveProjectManagerClient", NoDockerClient)
+    monkeypatch.setattr(inference, "IMAGE_FROM_ENV", None if not argv else "some-image")
+    assert asyncio.run(inference.main([*argv, "--tasks", "hard", "--max-steps", "3"])) == 0
+    captured = capsys.readouterr()
+    assert "[INFO] environment: in-process" in captured.err
+    # In-process, an episode cut short by the step limit can be graded
+    assert "[WARN] task=hard stopped after 3 steps" in captured.out
+    assert "errors=0" in captured.out

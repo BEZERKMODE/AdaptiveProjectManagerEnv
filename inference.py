@@ -9,6 +9,10 @@ Configuration (environment variables or a local .env file):
     API_BASE_URL   The API endpoint for the LLM (default for --base-url).
     MODEL_NAME     The model identifier to use for inference (default for --model).
     HF_TOKEN       Your Hugging Face / API key.
+    LOCAL_IMAGE_NAME (or IMAGE_NAME)
+                   Docker image of the environment. When set, the episodes
+                   run in a container started from it; when unset, the
+                   environment runs in this process (no Docker needed).
 
 Command-line options:
     --model NAME, --base-url URL
@@ -36,6 +40,12 @@ Command-line options:
                    reward_breakdown (the previous step's reward by
                    component), or all. scripts/prompt_ablation.py compares
                    them.
+    --in-process, --docker
+                   Run the environment in this process, or in the Docker
+                   image (LOCAL_IMAGE_NAME / IMAGE_NAME, else the default
+                   image), whatever is configured. The simulation is the
+                   same; in-process also lets an episode cut short by
+                   --max-steps be graded.
     --tasks ID...  Scenarios to run (default: easy medium hard).
     --max-steps N  Steps per episode before it is cut short and graded on its
                    last state (default 50).
@@ -79,7 +89,7 @@ import textwrap
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Type
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Type, Union
 
 import openai
 from openai import OpenAI
@@ -124,7 +134,11 @@ def load_local_env_file(path: str = ".env") -> None:
 
 load_local_env_file()
 
-IMAGE_NAME = os.getenv("LOCAL_IMAGE_NAME") or os.getenv("IMAGE_NAME") or DEFAULT_IMAGE
+# The Docker image configured in the environment, if any. When one is set
+# the environment runs in it by default; otherwise in-process (--docker /
+# --in-process override this; see environment_mode).
+IMAGE_FROM_ENV = os.getenv("LOCAL_IMAGE_NAME") or os.getenv("IMAGE_NAME")
+IMAGE_NAME = IMAGE_FROM_ENV or DEFAULT_IMAGE
 API_KEY = os.getenv("HF_TOKEN") or os.getenv("API_KEY") or os.getenv("OPENAI_API_KEY")
 
 API_BASE_URL = os.getenv("API_BASE_URL") or "https://router.huggingface.co/v1"
@@ -1130,6 +1144,24 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
             f"{', '.join(PROMPT_FEATURES)} or all (default: none, the baseline prompt)"
         ),
     )
+    where = parser.add_mutually_exclusive_group()
+    where.add_argument(
+        "--in-process",
+        dest="environment",
+        action="store_const",
+        const="in-process",
+        help="Run the environment in this process (no Docker); the default without an image",
+    )
+    where.add_argument(
+        "--docker",
+        dest="environment",
+        action="store_const",
+        const="docker",
+        help=(
+            "Run the environment in the Docker image $LOCAL_IMAGE_NAME / $IMAGE_NAME "
+            f"(default {DEFAULT_IMAGE}); the default when one of them is set"
+        ),
+    )
     parser.add_argument(
         "--tasks", nargs="+", default=TASKS, help=f"Scenarios to run (default: {' '.join(TASKS)})"
     )
@@ -1165,6 +1197,19 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     return args
 
 
+def environment_mode(args: argparse.Namespace) -> str:
+    """
+    "docker" or "in-process": where the environment runs.
+
+    --docker and --in-process decide; without either, an image set in
+    LOCAL_IMAGE_NAME or IMAGE_NAME means Docker (the OpenEnv submission
+    setup) and no image means in-process.
+    """
+    if args.environment is not None:
+        return str(args.environment)
+    return "docker" if IMAGE_FROM_ENV else "in-process"
+
+
 async def main(argv: Optional[List[str]] = None) -> int:
     """Main inference loop over all tasks; returns the exit status."""
 
@@ -1181,7 +1226,14 @@ async def main(argv: Optional[List[str]] = None) -> int:
     # SDK's own retries are switched off.
     client = OpenAI(base_url=args.base_url, api_key=API_KEY, timeout=args.timeout, max_retries=0)
 
-    env = await AdaptiveProjectManagerClient.from_docker_image(IMAGE_NAME)
+    mode = environment_mode(args)
+    env: Union[AdaptiveProjectManagerClient, InProcessEnvClient]
+    if mode == "docker":
+        print(f"[INFO] environment: Docker image {IMAGE_NAME}", file=sys.stderr, flush=True)
+        env = await AdaptiveProjectManagerClient.from_docker_image(IMAGE_NAME)
+    else:
+        print("[INFO] environment: in-process", file=sys.stderr, flush=True)
+        env = InProcessEnvClient()
 
     try:
         return await run_tasks(
