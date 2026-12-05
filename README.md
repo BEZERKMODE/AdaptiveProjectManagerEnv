@@ -20,7 +20,7 @@ tags:
 **An OpenEnv reinforcement learning environment that simulates software project management under uncertainty.**
 
 [![OpenEnv Compatible](https://img.shields.io/badge/OpenEnv-Compatible-blue)](https://github.com/meta-pytorch/OpenEnv)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://www.python.org/)
+[![Python 3.10–3.14](https://img.shields.io/badge/Python-3.10--3.14-blue.svg)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-BSD--3-green.svg)](LICENSE)
 [![HF Space](https://img.shields.io/badge/HuggingFace-Live-yellow)](https://huggingface.co/spaces/virustechhacks/adaptive-project-management)
 
@@ -309,6 +309,9 @@ class EmployeeState(BaseModel):
 ## Quick Start
 
 ### Prerequisites
+
+Python 3.10 to 3.14 is supported (3.12 is the default, pinned in `.python-version`).
+Python 3.15+ is not supported yet: some dependencies (e.g. `rpds-py`) have no wheels for it and fail to build.
 
 ```bash
 git clone <repo-url> && cd adaptive-project-manager
