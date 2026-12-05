@@ -3,7 +3,7 @@
 import pytest
 
 from graders.base_grader import _compute_completion_score, _compute_deadline_score
-from models import ProjectAction, ProjectState, TaskState
+from models import Assignment, ProjectAction, ProjectState, TaskState
 
 
 def _task(env, task_id):
@@ -105,3 +105,56 @@ def test_deadlock_detected_when_only_cancelled_and_blocked_tasks_remain(easy_env
 
     assert obs.done
     assert "deadlock" in obs.message.lower()
+
+
+# --- #22: task "blocked" status follows dependencies --------------------------
+
+
+def test_tasks_with_unmet_dependencies_start_blocked(hard_env):
+    obs = hard_env._create_observation()
+
+    blocked = {t.id for t in obs.tasks if t.status == "blocked"}
+    with_deps = {t.id for t in obs.tasks if t.dependencies}
+    assert blocked == with_deps
+    assert obs.blocked_tasks == 13
+    assert all(t.status == "todo" for t in obs.tasks if not t.dependencies)
+
+
+def test_completing_a_dependency_unblocks_and_rewards(easy_env):
+    _task(easy_env, "task_1").remaining_effort = 0.1
+
+    obs = easy_env.step(
+        ProjectAction(assignments=[Assignment(employee_id="emp_1", task_id="task_1")])
+    )
+
+    assert _task(easy_env, "task_1").status == "done"
+    assert _task(easy_env, "task_3").status == "todo"
+    assert _task(easy_env, "task_5").status == "blocked"  # still waits on task_3/task_4
+    # 5 (critical task) + 1 (unblocked task_3) + 1.5 * 2 (task_3, task_5 downstream)
+    # + 0.5 (skill match) - 0.25 (time cost), normalized by 10
+    assert obs.reward == pytest.approx(0.925)
+
+
+def test_task_added_mid_project_with_unmet_dependencies_is_blocked(hard_env):
+    while hard_env.get_project_state().day < 9:
+        obs = hard_env.step(ProjectAction())
+
+    audit = _task(hard_env, "task_17")  # depends on the unfinished auth tasks
+    assert audit.status == "blocked"
+    assert obs.blocked_tasks == sum(1 for t in obs.tasks if t.status == "blocked")
+
+
+def test_starting_a_formerly_blocked_task_pays_its_fixed_cost(hard_env):
+    for task_id in ("task_1", "task_2", "task_4", "task_6"):
+        task = _task(hard_env, task_id)
+        task.status, task.remaining_effort = "done", 0.0
+    buy_auth = _task(hard_env, "task_15")
+    assert buy_auth.status == "blocked"  # synced at reset, before task_6 was finished
+    state = hard_env.get_project_state()
+    spent_before = state.budget_spent
+
+    hard_env.step(ProjectAction(assignments=[Assignment(employee_id="emp_2", task_id="task_15")]))
+
+    assert buy_auth.status in ("in_progress", "done")
+    daily_burn = hard_env._task_config["daily_burn_rate"]
+    assert state.budget_spent - spent_before == pytest.approx(buy_auth.fixed_cost + daily_burn)
