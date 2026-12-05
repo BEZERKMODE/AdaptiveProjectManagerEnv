@@ -7,7 +7,7 @@ The AdaptiveProjectManagerEnv simulates software project management under uncert
 from typing import List, Literal, Optional
 
 from openenv.core.env_server.types import Action, Observation
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 # ============================================================================
 # State Models
@@ -56,7 +56,18 @@ class EmployeeState(BaseModel):
     assigned_task_id: Optional[str] = Field(default=None, description="Currently assigned task ID")
     workload: float = Field(default=0.0, description="Current workload (0-1)")
     burnout: float = Field(default=0.0, description="Current burnout level (0-1)")
-    productivity_modifier: float = Field(default=1.0, description="Productivity modifier")
+    base_productivity: float = Field(
+        default=1.0,
+        description=(
+            "Productivity without today's overtime boost (1.0 for staff, 0.8 for contractors; "
+            "lowered permanently by productivity-penalty events). Defaults to "
+            "productivity_modifier when only that is given."
+        ),
+    )
+    productivity_modifier: float = Field(
+        default=1.0,
+        description="Effective productivity multiplier today (base_productivity x overtime boost)",
+    )
     unavailable_until: Optional[int] = Field(
         default=None, description="Day when employee becomes available again"
     )
@@ -64,6 +75,16 @@ class EmployeeState(BaseModel):
         default=0,
         description="Days spent on current task (0 = just assigned, used for ramp-up cost)",
     )
+
+    @model_validator(mode="after")
+    def _default_base_productivity(self) -> "EmployeeState":
+        # Configs written before base_productivity existed set only productivity_modifier.
+        if (
+            "base_productivity" not in self.model_fields_set
+            and "productivity_modifier" in self.model_fields_set
+        ):
+            self.base_productivity = self.productivity_modifier
+        return self
 
 
 class RiskState(BaseModel):

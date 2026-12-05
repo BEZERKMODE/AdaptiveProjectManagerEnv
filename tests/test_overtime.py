@@ -61,3 +61,42 @@ def test_overtime_burnout_only_on_requested_days(easy_env):
     easy_env.step(work)
     assert _emp(easy_env, "emp_2").assigned_task_id == "task_2"
     assert _emp(easy_env, "emp_2").burnout - burnout == pytest.approx(work_rate)
+
+
+def test_overtime_boost_does_not_compound(easy_env):
+    """Consecutive overtime days give a flat +20%, including for the contractor."""
+    boost = AdaptiveProjectManagerEnv.OVERTIME_PRODUCTIVITY_BOOST
+    contractor_base = AdaptiveProjectManagerEnv.CONTRACTOR_PRODUCTIVITY
+    easy_env.step(ProjectAction(contingency_action="hire_contractor"))
+
+    for _ in range(3):
+        easy_env.step(OVERTIME)
+        assert _emp(easy_env, "emp_1").productivity_modifier == pytest.approx(boost)
+        assert _emp(easy_env, "contractor_1").productivity_modifier == pytest.approx(
+            contractor_base * boost
+        )
+
+
+def test_overtime_boost_does_not_compound_with_penalties():
+    """A persistent productivity penalty is boosted once per overtime day, then restored."""
+    env = AdaptiveProjectManagerEnv()
+    env.reset(task_id="hard")
+    env._task_config["scheduled_events"] = [
+        {
+            "day": 2,
+            "type": "burnout_check",
+            "threshold": -1.0,  # always fires
+            "affected_skills": ["qa"],
+            "productivity_penalty": 0.5,
+            "message": "QA productivity halves",
+        }
+    ]
+    boost = AdaptiveProjectManagerEnv.OVERTIME_PRODUCTIVITY_BOOST
+
+    env.step(NO_ACTION)
+    assert _emp(env, "emp_4").productivity_modifier == pytest.approx(0.5)
+    for _ in range(3):
+        env.step(OVERTIME)
+        assert _emp(env, "emp_4").productivity_modifier == pytest.approx(0.5 * boost)
+    env.step(NO_ACTION)
+    assert _emp(env, "emp_4").productivity_modifier == pytest.approx(0.5)
