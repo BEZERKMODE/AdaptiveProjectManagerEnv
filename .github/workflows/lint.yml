@@ -47,9 +47,10 @@ jobs:
 
       # mypy is pinned in the dev extra; its configuration (strict for the
       # simulation package, lenient for the UI and inference script) is in
-      # pyproject.toml.
+      # pyproject.toml. The rl extra is installed too, so the Gymnasium
+      # wrapper (apm_env/gym_env.py) is checked against the real types.
       - name: Install dependencies
-        run: uv sync --locked --extra dev
+        run: uv sync --locked --extra dev --extra rl
 
       - name: Type-check
         run: uv run --no-sync mypy
