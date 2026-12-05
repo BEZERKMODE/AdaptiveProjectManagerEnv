@@ -22,6 +22,7 @@ class RandomPolicy(Policy):
     """
 
     name = "random"
+    deterministic = False
 
     def __init__(self, seed: int = 0) -> None:
         self.seed = seed

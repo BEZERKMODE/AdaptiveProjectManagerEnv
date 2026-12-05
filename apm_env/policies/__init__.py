@@ -14,6 +14,7 @@ from .base import CONTINGENCIES, Contingency, Policy
 from .heuristic import HeuristicPolicy, heuristic_action
 from .idle import IdlePolicy
 from .random_policy import RandomPolicy
+from .rollout import EpisodeOutcome, run_episode
 
 #: Policies by name, each built with no arguments (RandomPolicy seeded with 0).
 POLICY_REGISTRY: Dict[str, Callable[[], Policy]] = {
@@ -36,6 +37,7 @@ def make_policy(name: str) -> Policy:
 __all__ = [
     "CONTINGENCIES",
     "Contingency",
+    "EpisodeOutcome",
     "HeuristicPolicy",
     "IdlePolicy",
     "POLICY_REGISTRY",
@@ -43,4 +45,5 @@ __all__ = [
     "RandomPolicy",
     "heuristic_action",
     "make_policy",
+    "run_episode",
 ]

@@ -33,6 +33,8 @@ class Policy(ABC):
 
     #: Short name used in result tables and on the command line.
     name: str = "policy"
+    #: Whether act() depends only on the observation (the seed changes nothing).
+    deterministic: bool = True
 
     def reset(self, seed: Optional[int] = None) -> None:
         """Prepare for a new episode (stateless policies do nothing)."""
