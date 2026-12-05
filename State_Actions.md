@@ -208,7 +208,7 @@ class Action(BaseModel):
         "request_overtime",
         "hire_contractor",
         "defer_low_priority_work",
-        "request_emergency_funding"
+        "request_emergency_funding",
     ]
 ```
 ```

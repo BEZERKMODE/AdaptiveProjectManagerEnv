@@ -247,15 +247,16 @@ The step reward and terminal grader are intentionally aligned: optimizing step r
 
 ```python
 class ProjectAction(BaseModel):
-    assignments: List[Assignment]           # Employee-to-task assignments
-    reprioritized_tasks: List[str]         # Tasks to escalate to critical
+    assignments: List[Assignment]  # Employee-to-task assignments
+    reprioritized_tasks: List[str]  # Tasks to escalate to critical
     contingency_action: Literal[
         "none",
         "request_overtime",
         "hire_contractor",
         "defer_low_priority_work",
-        "request_emergency_funding"
+        "request_emergency_funding",
     ]
+
 
 class Assignment(BaseModel):
     employee_id: str
@@ -266,19 +267,19 @@ class Assignment(BaseModel):
 
 ```python
 class ProjectObservation(BaseModel):
-    day: int                    # Current project day
-    days_remaining: int         # Days until deadline
-    budget_remaining: float     # Remaining budget
-    project_completion: float   # Overall completion (0.0–1.0)
-    blocked_tasks: int          # Tasks that cannot proceed
-    overdue_tasks: int          # Tasks past internal deadline
-    average_burnout: float      # Team health (0.0–1.0)
-    tasks: List[TaskState]      # Full task details
+    day: int  # Current project day
+    days_remaining: int  # Days until deadline
+    budget_remaining: float  # Remaining budget
+    project_completion: float  # Overall completion (0.0–1.0)
+    blocked_tasks: int  # Tasks that cannot proceed
+    overdue_tasks: int  # Tasks past internal deadline
+    average_burnout: float  # Team health (0.0–1.0)
+    tasks: List[TaskState]  # Full task details
     employees: List[EmployeeState]  # Full employee details
-    risks: List[RiskState]      # Active risks
-    message: str                # Recent events
-    done: bool                  # Episode complete
-    reward: float               # Step reward
+    risks: List[RiskState]  # Active risks
+    message: str  # Recent events
+    done: bool  # Episode complete
+    reward: float  # Step reward
 ```
 
 ### State Models
@@ -289,17 +290,18 @@ class TaskState(BaseModel):
     priority: Literal["low", "medium", "high", "critical"]
     status: Literal["todo", "in_progress", "blocked", "done", "cancelled"]
     required_skill: str
-    remaining_effort: float       # Continuous: tracks long-running work
+    remaining_effort: float  # Continuous: tracks long-running work
     dependencies: List[str]
     is_critical_path: bool
+
 
 class EmployeeState(BaseModel):
     id: str
     skills: List[str]
     available: bool
     assigned_task_id: Optional[str]
-    workload: float               # 0.0–1.0
-    burnout: float                # 0.0–1.0, >0.8 halves productivity
+    workload: float  # 0.0–1.0
+    burnout: float  # 0.0–1.0, >0.8 halves productivity
 ```
 
 > Complete state/action design rationale: [State_Actions.md](State_Actions.md)
@@ -354,11 +356,12 @@ obs = env.reset(task_id="easy")
 
 while not obs.done:
     action = ProjectAction(
-        assignments=[Assignment(employee_id="emp_1", task_id="task_1")],
-        contingency_action="none"
+        assignments=[Assignment(employee_id="emp_1", task_id="task_1")], contingency_action="none"
     )
     obs = env.step(action)
-    print(f"Day {obs.day}: {obs.project_completion:.0%} complete, burnout={obs.average_burnout:.2f}")
+    print(
+        f"Day {obs.day}: {obs.project_completion:.0%} complete, burnout={obs.average_burnout:.2f}"
+    )
 ```
 
 ### Docker

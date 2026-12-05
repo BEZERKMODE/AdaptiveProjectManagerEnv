@@ -15,12 +15,12 @@ if TYPE_CHECKING:
 def grade_easy(state: "ProjectState") -> float:
     """
     Grade the easy task.
-    
+
     The easy task has no special considerations - just use the base grader.
-    
+
     Args:
         state: Final project state
-        
+
     Returns:
         Score in [0.0, 1.0]
     """

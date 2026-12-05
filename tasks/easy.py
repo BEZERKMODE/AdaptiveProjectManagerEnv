@@ -16,7 +16,7 @@ from models import EmployeeState, RiskState, TaskState
 def get_easy_task() -> Dict[str, Any]:
     """
     Generate the easy task configuration: Small Web Launch.
-    
+
     A straightforward web project with clear dependencies and no surprises.
     """
     return {

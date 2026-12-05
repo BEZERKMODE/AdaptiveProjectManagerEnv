@@ -187,6 +187,7 @@ button.secondary-btn {
 # UTILITY FUNCTIONS
 # ============================================================================
 
+
 def format_burnout_html(name, value):
     percent = int(value * 100)
     color = "var(--green)"
@@ -194,7 +195,7 @@ def format_burnout_html(name, value):
         color = "var(--red)"
     elif percent > 40:
         color = "var(--amber)"
-    
+
     return f"""
     <div style="margin-bottom: 12px;">
         <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px;">
@@ -207,56 +208,66 @@ def format_burnout_html(name, value):
     </div>
     """
 
+
 def create_reward_chart(history):
     if not history:
         # Return empty chart
         fig = go.Figure()
         fig.update_layout(
             template="plotly_dark",
-            paper_bgcolor='rgba(0,0,0,0)',
-            plot_bgcolor='rgba(0,0,0,0)',
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
             margin=dict(l=0, r=0, t=0, b=0),
-            height=200
+            height=200,
         )
         return fig
-    
-    days = [h['day'] for h in history]
-    rewards = [h['cumulative_reward'] for h in history]
-    
+
+    days = [h["day"] for h in history]
+    rewards = [h["cumulative_reward"] for h in history]
+
     fig = go.Figure()
-    fig.add_trace(go.Scatter(
-        x=days, y=rewards,
-        mode='lines+markers',
-        line=dict(color='#00D9FF', width=2),
-        marker=dict(color='#FFB84D', size=6),
-        fill='tozeroy',
-        fillcolor='rgba(0, 217, 255, 0.1)'
-    ))
-    
+    fig.add_trace(
+        go.Scatter(
+            x=days,
+            y=rewards,
+            mode="lines+markers",
+            line=dict(color="#00D9FF", width=2),
+            marker=dict(color="#FFB84D", size=6),
+            fill="tozeroy",
+            fillcolor="rgba(0, 217, 255, 0.1)",
+        )
+    )
+
     fig.update_layout(
         template="plotly_dark",
-        paper_bgcolor='rgba(0,0,0,0)',
-        plot_bgcolor='rgba(0,0,0,0)',
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         margin=dict(l=20, r=20, t=20, b=20),
-        xaxis=dict(showgrid=False, title=dict(text='DAY', font=dict(size=10))),
-        yaxis=dict(showgrid=True, gridcolor='#2A3447', title=dict(text='CUMULATIVE REWARD', font=dict(size=10))),
-        height=240
+        xaxis=dict(showgrid=False, title=dict(text="DAY", font=dict(size=10))),
+        yaxis=dict(
+            showgrid=True,
+            gridcolor="#2A3447",
+            title=dict(text="CUMULATIVE REWARD", font=dict(size=10)),
+        ),
+        height=240,
     )
     return fig
+
 
 # ============================================================================
 # UI BUILDER
 # ============================================================================
 
+
 def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
     """Build the Mission Control Dashboard."""
-    
+
     with gr.Blocks(title="◉ Mission Control") as demo:
         gr.HTML(f"<style>{CUSTOM_CSS}</style>")
         # State persistence
         obs_state = gr.State(None)
         history_state = gr.State([])
-        
+
         # 1. HEADER
         with gr.HTML():
             gr.HTML("""
@@ -272,38 +283,52 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                 </div>
             </div>
             """)
-        
+
         with gr.Row():
             # 2. LEFT PANEL: SITUATION
             with gr.Column(scale=1):
                 gr.HTML('<div class="panel-title">📡 SITUATION</div>')
-                
+
                 with gr.Row():
-                    comp_box = gr.HTML('<div class="metric-card"><div class="metric-label">COMPLETION</div><div class="metric-value">0%</div></div>')
-                    days_box = gr.HTML('<div class="metric-card"><div class="metric-label">DAYS LEFT</div><div class="metric-value" style="color: var(--red);">0</div></div>')
-                
+                    comp_box = gr.HTML(
+                        '<div class="metric-card"><div class="metric-label">COMPLETION</div><div class="metric-value">0%</div></div>'
+                    )
+                    days_box = gr.HTML(
+                        '<div class="metric-card"><div class="metric-label">DAYS LEFT</div><div class="metric-value" style="color: var(--red);">0</div></div>'
+                    )
+
                 with gr.Row():
-                    block_box = gr.HTML('<div class="metric-card"><div class="metric-label">BLOCKED</div><div class="metric-value" style="color: var(--amber);">0</div></div>')
-                    budget_box = gr.HTML('<div class="metric-card"><div class="metric-label">BUDGET</div><div class="metric-value" style="color: var(--green);">$0</div></div>')
-                
+                    block_box = gr.HTML(
+                        '<div class="metric-card"><div class="metric-label">BLOCKED</div><div class="metric-value" style="color: var(--amber);">0</div></div>'
+                    )
+                    budget_box = gr.HTML(
+                        '<div class="metric-card"><div class="metric-label">BUDGET</div><div class="metric-value" style="color: var(--green);">$0</div></div>'
+                    )
+
                 gr.HTML('<div class="panel-title" style="margin-top: 30px;">👥 TEAM STATUS</div>')
-                team_meters = gr.HTML('<div class="event-log">Awaiting personnel deployment...</div>')
+                team_meters = gr.HTML(
+                    '<div class="event-log">Awaiting personnel deployment...</div>'
+                )
 
             # 3. CENTER PANEL: DECISIONS
             with gr.Column(scale=1):
                 gr.HTML('<div class="panel-title">🎮 COMMANDS</div>')
-                
+
                 task_selector = gr.Dropdown(
                     choices=["easy", "medium", "hard"],
                     value="easy",
                     label="PROXIMITY SCAN (TASK SELECTION)",
-                    interactive=True
+                    interactive=True,
                 )
-                
-                reset_btn = gr.Button("↻ RESET & INITIALIZE PROTOCOL", variant="secondary", elem_classes=["secondary-btn"])
-                
+
+                reset_btn = gr.Button(
+                    "↻ RESET & INITIALIZE PROTOCOL",
+                    variant="secondary",
+                    elem_classes=["secondary-btn"],
+                )
+
                 gr.Markdown("---")
-                
+
                 # Structured Assignment Controls
                 gr.HTML('<div class="metric-label">PERSONNEL ASSIGNMENTS</div>')
                 auto_assign_btn = gr.Button("⚡ AUTO ASSIGN TASKS", variant="secondary")
@@ -313,115 +338,143 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                     row_count=5,
                     column_count=3,
                     interactive=True,
-                    label=None
+                    label=None,
                 )
-                
+
                 with gr.Row():
                     contingency_select = gr.Dropdown(
                         choices=[
-                            "none", 
-                            "request_overtime", 
-                            "hire_contractor", 
+                            "none",
+                            "request_overtime",
+                            "hire_contractor",
                             "defer_low_priority_work",
-                            "request_emergency_funding"
+                            "request_emergency_funding",
                         ],
                         value="none",
-                        label="CONTINGENCY PROTOCOL"
+                        label="CONTINGENCY PROTOCOL",
                     )
                     reprio_select = gr.Dropdown(
-                        choices=[],
-                        multiselect=True,
-                        label="PRIORITY ESCALATION"
+                        choices=[], multiselect=True, label="PRIORITY ESCALATION"
                     )
-                
-                step_btn = gr.Button("▶ EXECUTE DAY CYCLE", variant="primary", elem_classes=["primary-btn"])
+
+                step_btn = gr.Button(
+                    "▶ EXECUTE DAY CYCLE", variant="primary", elem_classes=["primary-btn"]
+                )
 
             # 4. RIGHT PANEL: telemetry
             with gr.Column(scale=1):
                 gr.HTML('<div class="panel-title">📈 TELEMETRY</div>')
                 reward_plot = gr.Plot(label="Cumulative Reward")
-                
+
                 with gr.Row():
-                    step_rew_box = gr.HTML('<div class="metric-card"><div class="metric-label">STEP REWARD</div><div class="metric-value" style="font-size: 18px;">0.00</div></div>')
-                    tot_rew_box = gr.HTML('<div class="metric-card"><div class="metric-label">TOTAL ACCUMULATED</div><div class="metric-value" style="color: var(--cyan); font-size: 18px;">0.00</div></div>')
-                
+                    step_rew_box = gr.HTML(
+                        '<div class="metric-card"><div class="metric-label">STEP REWARD</div><div class="metric-value" style="font-size: 18px;">0.00</div></div>'
+                    )
+                    tot_rew_box = gr.HTML(
+                        '<div class="metric-card"><div class="metric-label">TOTAL ACCUMULATED</div><div class="metric-value" style="color: var(--cyan); font-size: 18px;">0.00</div></div>'
+                    )
+
                 gr.HTML('<div class="panel-title" style="margin-top: 30px;">📜 LOGGING</div>')
-                event_log_html = gr.HTML('<div class="event-log" style="height: 250px;">Waiting for telemetry...</div>')
+                event_log_html = gr.HTML(
+                    '<div class="event-log" style="height: 250px;">Waiting for telemetry...</div>'
+                )
 
         # ========================================================================
         # LOGIC & WIRING
         # ========================================================================
-        
+
         def update_ui_components(obs_dict, history):
             if not obs_dict:
-                return [gr.update()]*11
-            
+                return [gr.update()] * 11
+
             # Format Metrics
-            comp_html = f'<div class="metric-card"><div class="metric-label">COMPLETION</div><div class="metric-value">{int(obs_dict.get("project_completion", 0)*100)}%</div></div>'
+            comp_html = f'<div class="metric-card"><div class="metric-label">COMPLETION</div><div class="metric-value">{int(obs_dict.get("project_completion", 0) * 100)}%</div></div>'
             days_html = f'<div class="metric-card"><div class="metric-label">DAYS LEFT</div><div class="metric-value" style="color: var(--red);">{obs_dict.get("days_remaining", 0)}</div></div>'
             block_html = f'<div class="metric-card"><div class="metric-label">BLOCKED</div><div class="metric-value" style="color: var(--amber);">{obs_dict.get("blocked_tasks", 0)}</div></div>'
             budget_html = f'<div class="metric-card"><div class="metric-label">BUDGET</div><div class="metric-value" style="color: var(--green);">${int(obs_dict.get("budget_remaining", 0))}</div></div>'
-            
+
             # Format Team
             team_html = '<div style="padding: 10px;">'
             employees = obs_dict.get("employees", [])
             for e in employees:
                 team_html += format_burnout_html(e.get("id"), e.get("burnout", 0))
             team_html += "</div>"
-            
+
             # Format Assignment Dataframe
             tasks = obs_dict.get("tasks", [])
-            
+
             df_data = []
             for e in employees:
-                df_data.append([e.get("id"), " • ".join(e.get("skills", [])), e.get("assigned_task_id") or "None"])
-            
+                df_data.append(
+                    [
+                        e.get("id"),
+                        " • ".join(e.get("skills", [])),
+                        e.get("assigned_task_id") or "None",
+                    ]
+                )
+
             # Format Log
             log_entries = ""
             for h in reversed(history):
                 log_entries += f'<div class="log-entry"><span class="log-day">D{h["day"]}</span> {h["message"]}</div>'
             log_html = f'<div class="event-log" style="height: 250px;">{log_entries}</div>'
-            
+
             # Rewards
             step_rew_html = f'<div class="metric-card"><div class="metric-label">STEP REWARD</div><div class="metric-value" style="font-size: 18px;">{obs_dict.get("reward", 0):.2f}</div></div>'
-            total_rew = history[-1]['cumulative_reward'] if history else 0
+            total_rew = history[-1]["cumulative_reward"] if history else 0
             tot_rew_html = f'<div class="metric-card"><div class="metric-label">TOTAL ACCUMULATED</div><div class="metric-value" style="color: var(--cyan); font-size: 18px;">{total_rew:.2f}</div></div>'
-            
+
             # Task & Reprio options
             todo_tasks = [t.get("id") for t in tasks if t.get("status") != "done"]
-            
+
             return [
-                comp_html, days_html, block_html, budget_html,
+                comp_html,
+                days_html,
+                block_html,
+                budget_html,
                 team_html,
                 pd.DataFrame(df_data, columns=["Employee", "Skill", "Task Assignment"]),
                 gr.update(choices=todo_tasks),
                 create_reward_chart(history),
-                step_rew_html, tot_rew_html,
-                log_html
+                step_rew_html,
+                tot_rew_html,
+                log_html,
             ]
 
         def _normalize_observation(serialized: Dict[str, Any]) -> Dict[str, Any]:
             """Convert web_manager serialized payload into one observation dict for UI."""
             obs = dict(serialized.get("observation", {}) if isinstance(serialized, dict) else {})
-            obs["reward"] = serialized.get("reward", obs.get("reward", 0.0)) if isinstance(serialized, dict) else obs.get("reward", 0.0)
-            obs["done"] = serialized.get("done", obs.get("done", False)) if isinstance(serialized, dict) else obs.get("done", False)
+            obs["reward"] = (
+                serialized.get("reward", obs.get("reward", 0.0))
+                if isinstance(serialized, dict)
+                else obs.get("reward", 0.0)
+            )
+            obs["done"] = (
+                serialized.get("done", obs.get("done", False))
+                if isinstance(serialized, dict)
+                else obs.get("done", False)
+            )
             return obs
 
         async def reset_env(task_name, history):
             if web_manager is None:
                 obs = _default_obs(task_name)
-                obs["message"] = f"Reset unavailable (no web manager). Loaded local default for {task_name}."
+                obs["message"] = (
+                    f"Reset unavailable (no web manager). Loaded local default for {task_name}."
+                )
                 new_history = list(history or [])
                 new_history.append({"day": 1, "message": obs["message"], "cumulative_reward": 0.0})
                 return obs, new_history
 
             serialized = await web_manager.reset_environment({"task_id": task_name})
             obs = _normalize_observation(serialized)
-            new_history = [{
-                "day": obs.get("day", 1),
-                "message": obs.get("message") or f"Mission reset for task '{task_name}'",
-                "cumulative_reward": 0.0,
-            }]
+            new_history = [
+                {
+                    "day": obs.get("day", 1),
+                    "message": obs.get("message") or f"Mission reset for task '{task_name}'",
+                    "cumulative_reward": 0.0,
+                }
+            ]
             return obs, new_history
 
         def _parse_assignments(df_value) -> List[Dict[str, str]]:
@@ -432,12 +485,21 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                 headers = df_value.get("headers", [])
                 data = df_value.get("data", [])
                 for row_vals in data:
-                    row = {headers[i]: row_vals[i] if i < len(row_vals) else "" for i in range(len(headers))}
+                    row = {
+                        headers[i]: row_vals[i] if i < len(row_vals) else ""
+                        for i in range(len(headers))
+                    }
                     rows.append(row)
             elif isinstance(df_value, list):
                 for row_vals in df_value:
                     if isinstance(row_vals, (list, tuple)) and len(row_vals) >= 3:
-                        rows.append({"Employee": row_vals[0], "Skill": row_vals[1], "Task Assignment": row_vals[2]})
+                        rows.append(
+                            {
+                                "Employee": row_vals[0],
+                                "Skill": row_vals[1],
+                                "Task Assignment": row_vals[2],
+                            }
+                        )
 
             assignments = []
             for row in rows:
@@ -469,11 +531,14 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
             prev_history = list(history or [])
             cumulative_before = prev_history[-1]["cumulative_reward"] if prev_history else 0.0
             reward = float(obs.get("reward", 0.0) or 0.0)
-            prev_history.append({
-                "day": obs.get("day", 1),
-                "message": obs.get("message") or f"Executed day cycle ({len(action_data['assignments'])} assignments)",
-                "cumulative_reward": cumulative_before + reward,
-            })
+            prev_history.append(
+                {
+                    "day": obs.get("day", 1),
+                    "message": obs.get("message")
+                    or f"Executed day cycle ({len(action_data['assignments'])} assignments)",
+                    "cumulative_reward": cumulative_before + reward,
+                }
+            )
             return obs, prev_history
 
         def auto_assign_tasks(obs_dict):
@@ -498,7 +563,13 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
 
             ready_tasks = [t for t in tasks if is_ready(t)]
             priority_rank = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-            ready_tasks.sort(key=lambda t: (priority_rank.get(t.get("priority", "low"), 4), not t.get("is_critical_path", False), t.get("remaining_effort", 999)))
+            ready_tasks.sort(
+                key=lambda t: (
+                    priority_rank.get(t.get("priority", "low"), 4),
+                    not t.get("is_critical_path", False),
+                    t.get("remaining_effort", 999),
+                )
+            )
 
             available_employees = [e for e in employees if e.get("available", True)]
             assignments = {}
@@ -530,11 +601,13 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
 
             rows = []
             for emp in employees:
-                rows.append([
-                    emp.get("id", ""),
-                    " • ".join(emp.get("skills", [])),
-                    assignments.get(emp.get("id"), "None"),
-                ])
+                rows.append(
+                    [
+                        emp.get("id", ""),
+                        " • ".join(emp.get("skills", [])),
+                        assignments.get(emp.get("id"), "None"),
+                    ]
+                )
 
             return pd.DataFrame(rows, columns=["Employee", "Skill", "Task Assignment"])
 
@@ -564,21 +637,23 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
         # However, we'll keep our updated logic for a premium experience.
 
         reset_btn.click(
-            fn=reset_env,
-            inputs=[task_selector, history_state],
-            outputs=[obs_state, history_state]
+            fn=reset_env, inputs=[task_selector, history_state], outputs=[obs_state, history_state]
         ).then(
             fn=update_ui_components,
             inputs=[obs_state, history_state],
             outputs=[
-                comp_box, days_box, block_box, budget_box,
+                comp_box,
+                days_box,
+                block_box,
+                budget_box,
                 team_meters,
                 assignment_df,
                 reprio_select,
                 reward_plot,
-                step_rew_box, tot_rew_box,
-                event_log_html
-            ]
+                step_rew_box,
+                tot_rew_box,
+                event_log_html,
+            ],
         )
 
         auto_assign_btn.click(
@@ -586,26 +661,38 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
             inputs=[obs_state],
             outputs=[assignment_df],
         )
-        
+
         step_btn.click(
             fn=execute_day_cycle,
-            inputs=[assignment_df, contingency_select, reprio_select, task_selector, obs_state, history_state],
-            outputs=[obs_state, history_state]
+            inputs=[
+                assignment_df,
+                contingency_select,
+                reprio_select,
+                task_selector,
+                obs_state,
+                history_state,
+            ],
+            outputs=[obs_state, history_state],
         ).then(
             fn=update_ui_components,
             inputs=[obs_state, history_state],
             outputs=[
-                comp_box, days_box, block_box, budget_box,
+                comp_box,
+                days_box,
+                block_box,
+                budget_box,
                 team_meters,
                 assignment_df,
                 reprio_select,
                 reward_plot,
-                step_rew_box, tot_rew_box,
-                event_log_html
-            ]
+                step_rew_box,
+                tot_rew_box,
+                event_log_html,
+            ],
         )
-        
+
     return demo
+
 
 # Export for OpenEnv
 def build_gradio_ui(web_manager=None, *args, **kwargs) -> gr.Blocks:
