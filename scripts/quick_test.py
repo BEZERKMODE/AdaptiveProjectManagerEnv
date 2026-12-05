@@ -1,11 +1,23 @@
 """
-Quick test using the NEW container
+Quick smoke test against the Docker image.
+
+Starts a container from ``adaptive-project-manager:latest`` (build it first
+with ``docker build -t adaptive-project-manager:latest .``), runs one easy
+episode with a simple heuristic and prints the final score.
+
+Usage (from the repository root):
+    python scripts/quick_test.py
 """
 
 import asyncio
+import sys
+from pathlib import Path
 
-from client import AdaptiveProjectManagerClient
-from models import Assignment, ProjectAction
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from client import AdaptiveProjectManagerClient  # noqa: E402
+from models import Assignment, ProjectAction  # noqa: E402
 
 
 async def quick_test():

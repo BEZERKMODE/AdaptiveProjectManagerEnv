@@ -1,11 +1,24 @@
 """
-Debug script to trace why final_score is 0.
+Trace how an episode ends and what final score it reports.
+
+Starts a container from ``adaptive-project-manager:latest`` (build it first
+with ``docker build -t adaptive-project-manager:latest .``), runs an easy
+episode step by step and prints the termination details and final score.
+Useful when the reported final_score looks wrong.
+
+Usage (from the repository root):
+    python scripts/debug_score.py
 """
 
 import asyncio
+import sys
+from pathlib import Path
 
-from client import AdaptiveProjectManagerClient
-from models import Assignment, ProjectAction
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from client import AdaptiveProjectManagerClient  # noqa: E402
+from models import Assignment, ProjectAction  # noqa: E402
 
 
 async def debug_scoring():

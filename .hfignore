@@ -6,5 +6,5 @@ __pycache__/
 .pytest_cache/
 .git/
 outputs/
-debug_scripts/
+tests/
 test_*.py
