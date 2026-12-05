@@ -59,6 +59,15 @@ rl-train = [
     "stable-baselines3>=2.3.0",
     "sb3-contrib>=2.3.0",
 ]
+# LLM fine-tuning example examples/grpo_train.py (plan #117): TRL's
+# GRPOTrainer. Needs a GPU in practice; the example's reward function itself
+# needs none of these.
+llm-train = [
+    "trl>=0.20.0",
+    "transformers>=4.50.0",
+    "datasets>=3.0.0",
+    "accelerate>=1.0.0",
+]
 
 [project.scripts]
 # Server entry point - enables running via: uv run --project . server

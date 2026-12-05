@@ -624,7 +624,7 @@ obs, info = env.reset(seed=0)
 masks = env.unwrapped.action_masks()
 ```
 
-[examples/train_ppo.py](examples/README.md) trains sb3-contrib's MaskablePPO on it (`uv sync --extra rl-train`, which pulls in PyTorch), evaluating against the heuristic and random policies as it goes.
+[examples/train_ppo.py](examples/README.md) trains sb3-contrib's MaskablePPO on it (`uv sync --extra rl-train`, which pulls in PyTorch), evaluating against the heuristic and random policies as it goes. [examples/grpo_train.py](examples/README.md) is a sketch of fine-tuning an LLM with TRL's GRPO, rewarding each day's action JSON with the final score of the episode it leads to; it needs a GPU and has not been run yet (its reward function is tested).
 
 ### Run Locally (No Docker)
 
