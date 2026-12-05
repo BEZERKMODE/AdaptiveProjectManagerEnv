@@ -14,6 +14,7 @@ Each scenario is defined as data in `apm_env/tasks/scenarios/<name>.yaml` (forma
 | Medium | `mobile_app_launch` | Criticality vs priority, competing stakeholders |
 | Hard | `data_platform_migration` | Buy vs build, scarce skills at uneven proficiency, hiring ahead of need |
 | Medium | `security_incident_response` | Ordering work by deadlines under a short horizon |
+| Easy | `open_source_release` | A release chain with a little friction and plenty of slack |
 
 Expected policy ordering is:
 
@@ -522,6 +523,84 @@ It is the first scenario run by deadlines rather than one end date:
 | Strong agent (target, not measured) | 0.80+ |
 
 The heuristic misses two of the three early deadlines: isolation and the backdoor are finished on days 5 and 7 (due days 3 and 6), partly because it sends its security lead to help with the notification first. Eradication starts only on day 8, service is restored on the last day, and the regression tests (critical path) are never finished.
+
+## Open-Source 1.0 Release — `open_source_release` (easy)
+
+### Objective
+
+Cut the 1.0 release of a popular open-source library: freeze the API, remove what was deprecated, document the migration, and publish.
+
+### Why This Task Exists
+
+It checks the basics with a little friction, and with slack for a sensible plan:
+
+- one chain carries the release (API freeze → deprecation removal → migration guide → release candidate → publish), and the publish step also waits on the changelog, a medium-priority task;
+- a vulnerability in a dependency (day 6) needs the security skill, which only the part-time contributor Dev has;
+- the lead maintainer is away for two days while the release candidate is prepared;
+- three stakeholders (users, corporate sponsors, core contributors) weight different tasks.
+
+### Configuration
+
+| Property | Value |
+| --- | --- |
+| Employees | 4 (one with a skill level below 1) |
+| Tasks | 10 (+1 added on day 6) |
+| Deadline | 16 days |
+| Budget | 60,000 (burn 3,000/day) |
+| Max Episode Length | 16 steps |
+| Random Seed | 1010 |
+| Contractor skills | backend, testing, documentation |
+| Grader | base grader |
+
+### Team
+
+| Employee | Skills |
+| --- | --- |
+| Ada | backend, api |
+| Ben | testing, devops |
+| Chloe | documentation, frontend |
+| Dev | security, backend (0.8) |
+
+### Task List
+
+| Task ID | Description | Skill | Effort | Depends On | Priority | Critical path |
+| --- | --- | --- | --- | --- | --- | --- |
+| task_1 | API Freeze and Deprecations | api | 2 | None | Critical | Yes |
+| task_2 | Remove Deprecated Code | backend | 2 | task_1 | High | Yes |
+| task_3 | CI Matrix for Supported Platforms | devops | 2 | None | High | No |
+| task_4 | Public API Test Coverage | testing | 3 | task_1 | High | Yes |
+| task_5 | Migration Guide (0.x to 1.0) | documentation | 2 | task_2 | High | Yes |
+| task_6 | Docs Site Refresh | frontend | 2 | None | Low | No |
+| task_7 | Security Policy and Audit | security | 1.5 | task_2 | Medium | No |
+| task_8 | Release Candidate | devops | 1 | task_3, task_4, task_5 | Critical | Yes |
+| task_9 | Changelog and Release Notes | documentation | 1 | task_2 | Medium | No |
+| task_10 | Tag 1.0 and Publish | devops | 1 | task_8, task_9 | Critical | Yes |
+
+### Scheduled Events
+
+| Day | Event |
+| --- | --- |
+| 6 | A CVE in a dependency: `task_11` Patch Vulnerable Dependency (security, 1, critical, due day 9) |
+| 9 | Ada is at a conference for 2 days |
+
+### Stakeholders
+
+| Stakeholder | Influence | Cares about |
+| --- | --- | --- |
+| User community | 1.0 | Migration Guide (3), Docs Site (1), Publish (3) |
+| Corporate sponsors | 1.0 | Test Coverage (2), Security Policy (2), CVE patch (3) |
+| Core contributors | 0.5 | Remove Deprecated Code (2), Changelog (1) |
+
+### Baseline Performance
+
+| Policy | Score |
+| --- | --- |
+| Random (seeds 0–9) | 0.192 ± 0.059 |
+| Idle (never acts) | 0.280 |
+| Heuristic baseline | 0.896 |
+| Strong agent (target, not measured) | 0.93+ |
+
+The heuristic delivers everything two days early; the remaining headroom is cost (it hires the contractor on day 7 and ends with little budget left) and a slightly earlier finish.
 
 ---
 

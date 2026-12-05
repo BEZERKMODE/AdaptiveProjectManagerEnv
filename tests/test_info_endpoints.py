@@ -34,6 +34,7 @@ def test_tasks_lists_each_scenario_once_with_its_aliases(client):
         "mobile_app_launch": ["mobile"],
         "data_platform_migration": ["data_migration"],
         "security_incident_response": ["incident_response"],
+        "open_source_release": ["oss_release"],
         "generated_easy": [],
         "generated_medium": ["generated"],
         "generated_hard": [],

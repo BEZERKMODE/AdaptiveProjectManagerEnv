@@ -6,7 +6,8 @@
     "hard",
     "mobile_app_launch",
     "data_platform_migration",
-    "security_incident_response"
+    "security_incident_response",
+    "open_source_release"
   ],
   "rows": [
     {
@@ -40,6 +41,11 @@
         },
         "security_incident_response": {
           "mean": 0.6092932890365448,
+          "std": 0.0,
+          "episodes": 1
+        },
+        "open_source_release": {
+          "mean": 0.8956840909090911,
           "std": 0.0,
           "episodes": 1
         }
@@ -84,6 +90,11 @@
           "mean": 0.2285747063609108,
           "std": 0.039234904910114776,
           "episodes": 10
+        },
+        "open_source_release": {
+          "mean": 0.19192958333333332,
+          "std": 0.0587149490348788,
+          "episodes": 10
         }
       },
       "fallbacks": null,
@@ -124,6 +135,11 @@
         },
         "security_incident_response": {
           "mean": 0.28828,
+          "std": 0.0,
+          "episodes": 1
+        },
+        "open_source_release": {
+          "mean": 0.280125,
           "std": 0.0,
           "episodes": 1
         }

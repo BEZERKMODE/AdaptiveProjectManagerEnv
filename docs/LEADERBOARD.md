@@ -4,11 +4,11 @@
 
 Final scores (0 to 1) on the shipped scenarios, from `scripts/benchmark.py`. Every row was scored under the same `SCORING_VERSION`; scores from other versions are not comparable and are not listed. A score with `±` is the mean and sample standard deviation over several episodes.
 
-| Rank | Agent | Type | Easy | Medium | Hard | Mobile app launch | Data platform migration | Security incident response | Mean | Fallbacks | SCORING_VERSION | Date |
-|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|:---:|---|
-| 1 | heuristic | baseline | 0.893 | 0.628 | 0.425 | 0.551 | 0.541 | 0.609 | 0.608 | n/a | 2 | 2026-12-03 |
-| 2 | idle | baseline | 0.313 | 0.275 | 0.184 | 0.269 | 0.266 | 0.288 | 0.266 | n/a | 2 | 2026-12-03 |
-| 3 | random | baseline | 0.310 ± 0.184 | 0.200 ± 0.061 | 0.023 ± 0.048 | 0.189 ± 0.032 | 0.177 ± 0.033 | 0.229 ± 0.039 | 0.188 | n/a | 2 | 2026-12-03 |
+| Rank | Agent | Type | Easy | Medium | Hard | Mobile app launch | Data platform migration | Security incident response | Open source release | Mean | Fallbacks | SCORING_VERSION | Date |
+|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---:|---|
+| 1 | heuristic | baseline | 0.893 | 0.628 | 0.425 | 0.551 | 0.541 | 0.609 | 0.896 | 0.649 | n/a | 2 | 2026-12-03 |
+| 2 | idle | baseline | 0.313 | 0.275 | 0.184 | 0.269 | 0.266 | 0.288 | 0.280 | 0.268 | n/a | 2 | 2026-12-03 |
+| 3 | random | baseline | 0.310 ± 0.184 | 0.200 ± 0.061 | 0.023 ± 0.048 | 0.189 ± 0.032 | 0.177 ± 0.033 | 0.229 ± 0.039 | 0.192 ± 0.059 | 0.188 | n/a | 2 | 2026-12-03 |
 
 **Fallbacks** are the steps the heuristic policy played because the model's request failed or its reply was not a valid action; a row with fallbacks is partly the heuristic's score.
 
