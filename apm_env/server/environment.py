@@ -7,6 +7,8 @@ step() orchestration. The simulation mechanics live in server/engine/, one
 mixin per concern.
 """
 
+import asyncio
+import logging
 import random
 import warnings
 from typing import Any, Dict, List, Optional
@@ -40,6 +42,9 @@ from .engine import (
     WorkMixin,
 )
 from .engine.base import stream_rng
+from .structured_log import log_event
+
+logger = logging.getLogger(__name__)
 
 # Default tuning values; the class constants below alias them.
 _DEFAULTS = SimConfig()
@@ -306,7 +311,37 @@ class AdaptiveProjectManagerEnv(
             f"{self._project_state.total_days} working days until the deadline."
         ]
 
+        log_event(
+            logger,
+            logging.INFO,
+            "reset",
+            episode_id=self._state.episode_id,
+            task_id=task_id_normalized,
+            total_days=self._project_state.total_days,
+            tasks=len(self._project_state.tasks),
+            employees=len(self._project_state.employees),
+        )
         return self._create_observation()
+
+    # The server awaits these when they are overridden. Running the sync
+    # methods with asyncio.to_thread keeps the event loop free and, unlike
+    # OpenEnv's executors, carries the request's context (its request id, see
+    # structured_log) into the thread, so the reset/step log lines have it.
+    async def reset_async(
+        self,
+        seed: Optional[int] = None,
+        episode_id: Optional[str] = None,
+        task_id: str = "easy",
+        **kwargs: Any,
+    ) -> ProjectObservation:
+        """reset() in a worker thread that inherits the caller's context."""
+        return await asyncio.to_thread(
+            self.reset, seed=seed, episode_id=episode_id, task_id=task_id, **kwargs
+        )
+
+    async def step_async(self, action: ProjectAction) -> ProjectObservation:  # type: ignore[override]
+        """step() in a worker thread that inherits the caller's context."""
+        return await asyncio.to_thread(self.step, action)
 
     # Narrower than Environment.step(action, timeout_s=None, **kwargs) on purpose:
     # OpenEnv's server passes step() only the keyword arguments it declares.
@@ -385,9 +420,30 @@ class AdaptiveProjectManagerEnv(
         # 10. Check termination
         self._check_termination()
 
-        return self._create_observation(
+        observation = self._create_observation(
             reward=reward, raw_reward=raw_reward, reward_breakdown=reward_breakdown
         )
+        # Scalars only at INFO; the action (not the observation) at DEBUG
+        log_event(
+            logger,
+            logging.INFO,
+            "step",
+            episode_id=self._state.episode_id,
+            step=self._state.step_count,
+            day=self._project_state.day,
+            reward=reward,
+            done=observation.done,
+            final_score=observation.final_score,
+        )
+        log_event(
+            logger,
+            logging.DEBUG,
+            "action",
+            episode_id=self._state.episode_id,
+            step=self._state.step_count,
+            action=action.model_dump_json(),
+        )
+        return observation
 
     @property
     def state(self) -> State:

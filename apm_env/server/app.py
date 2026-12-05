@@ -48,6 +48,7 @@ from ..tasks import UnknownTaskError
 from .custom_gradio_ui import build_gradio_ui
 from .environment import AdaptiveProjectManagerEnv
 from .info import TasksResponse, VersionResponse, tasks, version_info
+from .structured_log import RequestIdMiddleware, configure_logging
 
 # Ensure README is visible in OpenEnv web panel during local development.
 # OpenEnv checks ENV_README_PATH; default lookup does not include repo-root README.md.
@@ -106,8 +107,11 @@ def build_app(
 
     max_concurrent_envs defaults to APM_MAX_CONCURRENT_ENVS (see
     max_concurrent_envs_from_env). dashboard_file is read once, here; /dashboard
-    serves that copy (404 if the file was missing).
+    serves that copy (404 if the file was missing). Also sets up key=value
+    logging at APM_LOG_LEVEL with a request id per HTTP request / WebSocket
+    connection (see structured_log).
     """
+    configure_logging()
     if max_concurrent_envs is None:
         max_concurrent_envs = max_concurrent_envs_from_env()
     application: FastAPI = create_app(
@@ -122,6 +126,7 @@ def build_app(
     # not a 500 with a traceback (covers POST /reset and POST /web/reset; the
     # WebSocket already answers with an error message carrying the same text).
     application.add_exception_handler(UnknownTaskError, unknown_task_response)
+    application.add_middleware(RequestIdMiddleware)
     application.add_api_route(
         "/tasks", tasks, methods=["GET"], response_model=TasksResponse, tags=["Environment Info"]
     )
