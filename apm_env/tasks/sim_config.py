@@ -220,6 +220,45 @@ class SimConfig(BaseModel):
         ),
     )
 
+    quality_tracking: bool = Field(
+        False,
+        description=(
+            "Track the quality of each task's work and draw escaped bugs from low-quality "
+            "work at release (the episode's end); the final score then includes a quality "
+            "component (graders/base_grader.py)"
+        ),
+    )
+    quality_overtime_factor: float = Field(
+        0.8, ge=0, le=1, description="Work quality multiplier on overtime days (quality_tracking)"
+    )
+    quality_burnout_factor: float = Field(
+        0.7,
+        ge=0,
+        le=1,
+        description=(
+            "Work quality multiplier for an employee above burnout_productivity_threshold "
+            "(quality_tracking)"
+        ),
+    )
+    quality_pair_bonus: float = Field(
+        0.5,
+        ge=0,
+        le=1,
+        description=(
+            "Share of the missing quality recovered when 2+ people work on a task "
+            "(review; quality_tracking)"
+        ),
+    )
+    quality_bug_rate: float = Field(
+        1.0,
+        ge=0,
+        le=1,
+        description=(
+            "Chance that a done task escapes a bug at release, per unit of missing quality "
+            "(quality_tracking)"
+        ),
+    )
+
     @model_validator(mode="after")
     def _check_ranges(self) -> "SimConfig":
         if self.effort_uncertainty_min > self.effort_uncertainty_max:

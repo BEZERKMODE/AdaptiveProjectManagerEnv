@@ -69,6 +69,8 @@ class EngineState:
     _resting: Set[str]
     # Task id -> effort worked on it so far (WorkMixin; used by scope cuts)
     _work_done: Dict[str, float]
+    # Task id -> [sum of daily quality x work, sum of work] (QualityMixin)
+    _quality_work: Dict[str, List[float]]
 
     # Tuning constants (SimConfig fields), set on AdaptiveProjectManagerEnv
     BURNOUT_WORK_RATE: float
@@ -118,6 +120,11 @@ class EngineState:
     COMMUNICATION_OVERHEAD: float
     SCOPE_NEGOTIATION: bool
     SCOPE_CUT_SATISFACTION_COST: float
+    QUALITY_TRACKING: bool
+    QUALITY_OVERTIME_FACTOR: float
+    QUALITY_BURNOUT_FACTOR: float
+    QUALITY_PAIR_BONUS: float
+    QUALITY_BUG_RATE: float
     # Other constants
     CONTRACTOR_SKILLS: Tuple[str, ...]
     REWARD_COMPONENTS: Tuple[str, ...]
@@ -135,6 +142,13 @@ class EngineState:
 
         # Defined by ObservationMixin; used by RewardsMixin for the terminal reward.
         def _grade(self) -> float: ...
+
+        # Defined by QualityMixin; called by WorkMixin.
+        def _record_quality(
+            self, task: TaskState, work: float, employees_by_id: Dict[str, EmployeeState]
+        ) -> None: ...
+
+        def _finish_quality(self, task: TaskState) -> None: ...
 
         # Defined by StakeholdersMixin; used for satisfaction costs elsewhere.
         def _lower_satisfaction(self, amount: float, task_id: Optional[str] = None) -> None: ...

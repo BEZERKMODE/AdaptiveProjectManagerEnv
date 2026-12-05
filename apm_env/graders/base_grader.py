@@ -9,12 +9,26 @@ Final score formula:
         + 0.15 * team_health_score
         + 0.10 * stakeholder_satisfaction
     )
+
+Quality (a scenario-level rule): in a scenario that turns on the optional
+quality_tracking mechanic, the environment sets state.quality_score at
+release (the share of the delivered effort that shipped without an escaped
+bug), and the score becomes
+
+    (1 - QUALITY_WEIGHT) * score + QUALITY_WEIGHT * quality_score
+
+before the scenario grader's own adjustments. Without it (quality_score is
+None, as in every shipped scenario) the formula above is unchanged.
 """
 
 from typing import TYPE_CHECKING, Dict, Optional
 
 if TYPE_CHECKING:
     from ..models import ProjectState
+
+# Share of the final score given to the quality score when the scenario has
+# quality tracking on; the other components keep their relative weights.
+QUALITY_WEIGHT = 0.10
 
 
 def compute_final_score(state: "ProjectState") -> float:
@@ -55,6 +69,10 @@ def compute_final_score(state: "ProjectState") -> float:
         + 0.15 * team_health_score
         + 0.10 * stakeholder_score
     )
+
+    # Quality, only for scenarios with quality tracking (see the module docstring)
+    if state.quality_score is not None:
+        final_score = (1 - QUALITY_WEIGHT) * final_score + QUALITY_WEIGHT * state.quality_score
 
     # Clamp to [0, 1]
     return max(0.0, min(1.0, final_score))

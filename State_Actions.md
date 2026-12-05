@@ -115,6 +115,7 @@ class TaskState(BaseModel):
 | `mutually_exclusive_with` | Alternative branch task ID to auto-cancel if this completes |
 | `dependencies` | Upstream tasks that must complete first |
 | `is_critical_path` | Whether delay directly affects deadline |
+| `quality` | Quality (0-1) of the work that delivered the task; set when it is done, only with the optional `quality_tracking` mechanic (otherwise `None`) |
 
 `remaining_effort` makes long-running tasks explicit, which is essential for planning depth.
 

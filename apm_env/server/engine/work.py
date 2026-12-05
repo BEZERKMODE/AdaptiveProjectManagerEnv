@@ -123,6 +123,10 @@ class WorkMixin(EngineState):
             if self.SKILL_PRACTICE:
                 self._practice(task, employees_by_id)
 
+            # Work quality (optional): today's work at today's quality
+            if self.QUALITY_TRACKING:
+                self._record_quality(task, productivity, employees_by_id)
+
             # Apply work
             task.remaining_effort -= productivity
             self._work_done[task.id] = self._work_done.get(task.id, 0.0) + productivity
@@ -133,6 +137,8 @@ class WorkMixin(EngineState):
                 task.status = "done"
                 ps.completed_tasks.append(task.id)
                 newly_completed.append(task.id)
+                if self.QUALITY_TRACKING:
+                    self._finish_quality(task)
 
                 # Check if completion quality triggers technical debt (medium/hard only)
                 if ps.task_id in ("medium", "hard"):

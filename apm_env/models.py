@@ -77,6 +77,15 @@ class TaskState(BaseModel):
             "agent; used for scoring. Defaults to is_critical_path when the task is created."
         ),
     )
+    quality: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "Quality (0-1) of the work that delivered the task, set when it is done with "
+            "the quality_tracking option; None otherwise"
+        ),
+    )
 
     @model_validator(mode="after")
     def _default_originals(self) -> "TaskState":
@@ -247,6 +256,18 @@ class ProjectState(BaseModel):
         default=0, description="Tasks escalated to critical so far this episode"
     )
     task_id: str = Field(default="", description="Current task/scenario ID")
+    quality_score: Optional[float] = Field(
+        default=None,
+        description=(
+            "Share of the delivered effort that shipped without an escaped bug, set at "
+            "release (the episode's end) with the quality_tracking option; the grader then "
+            "includes it in the final score. None otherwise"
+        ),
+    )
+    escaped_bugs: List[str] = Field(
+        default_factory=list,
+        description="IDs of done tasks that escaped a bug at release (quality_tracking)",
+    )
     settled_days: int = Field(
         default=0,
         description=(
@@ -375,6 +396,15 @@ class ProjectObservation(Observation):
             "the episode before its deadline: the remaining days were settled with no "
             "progress before grading. Keys: reason, days, cost, satisfaction_before, "
             "satisfaction_after"
+        ),
+    )
+    # Top-level, like final_score, so it survives OpenEnv's HTTP serializer.
+    quality: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "With the quality_tracking option: work_quality (effort-weighted quality of the "
+            "work delivered so far, None before any), and on the final observation also "
+            "escaped_bugs, quality_score and quality_weight. None when the option is off"
         ),
     )
     # Top-level for the same reason as final_score: OpenEnv's HTTP serializer
