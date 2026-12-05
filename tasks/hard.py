@@ -31,6 +31,11 @@ def get_hard_task() -> Dict[str, Any]:
         "total_days": 22,
         "budget_total": 130000.0,
         "daily_burn_rate": 5000.0,
+        # A migration/security specialist: backs up Bob (backend, out days 5-7),
+        # Carol (the only migration developer) and the in-house auth build.
+        # Compliance (Eve) and QA (David) stay single points of failure, so the
+        # key-person and burnout-check risks still bite.
+        "contractor_skills": ["backend", "migration", "security"],
         "employees": get_employees(),
         "tasks": get_tasks(),
         "risks": get_risks(),

@@ -144,3 +144,14 @@ def test_reset_rejects_invalid_scenario(monkeypatch):
 
     with pytest.raises(ValueError, match="depends on unknown task 't9'"):
         AdaptiveProjectManagerEnv().reset(task_id="broken")
+
+
+def test_scenario_contractor_skills_override_the_default():
+    config = _config(tasks=[_task("t1", required_skill="cobol")])
+    config["contractor_skills"] = ["cobol"]
+    validate_scenario(config, contractor_skills=CONTRACTOR_SKILLS)
+
+    config = _config(tasks=[_task("t1", required_skill="frontend")])
+    config["contractor_skills"] = []
+    with pytest.raises(ValueError, match="requires skill 'frontend'"):
+        validate_scenario(config, contractor_skills=CONTRACTOR_SKILLS)

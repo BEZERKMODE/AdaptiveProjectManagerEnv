@@ -130,3 +130,25 @@ class TestContingencies:
         assert low_tasks
         for task in low_tasks:
             assert task.status == "deferred"
+
+
+def _hire_contractor(task_id):
+    env = AdaptiveProjectManagerEnv()
+    env.reset(task_id=task_id)
+    obs = env.step(ProjectAction(contingency_action="hire_contractor"))
+    return next(e for e in obs.employees if e.id == "contractor_1")
+
+
+def test_contractor_skills_come_from_the_scenario():
+    assert _hire_contractor("hard").skills == ["backend", "migration", "security"]
+    assert _hire_contractor("medium").skills == ["backend", "api", "testing"]
+    assert _hire_contractor("easy").skills == ["frontend", "backend", "testing"]
+
+
+def test_contractor_skills_default_when_scenario_omits_them():
+    env = AdaptiveProjectManagerEnv()
+    env.reset(task_id="easy")
+    del env._task_config["contractor_skills"]
+    obs = env.step(ProjectAction(contingency_action="hire_contractor"))
+    contractor = next(e for e in obs.employees if e.id == "contractor_1")
+    assert contractor.skills == list(AdaptiveProjectManagerEnv.CONTRACTOR_SKILLS)

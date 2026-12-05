@@ -26,6 +26,8 @@ def get_easy_task() -> Dict[str, Any]:
         "total_days": 12,
         "budget_total": 50000.0,
         "daily_burn_rate": 2000.0,  # Cost per day
+        # A generalist web developer: covers the frontend/backend/testing work.
+        "contractor_skills": ["frontend", "backend", "testing"],
         "employees": get_employees(),
         "tasks": get_tasks(),
         "risks": get_risks(),
