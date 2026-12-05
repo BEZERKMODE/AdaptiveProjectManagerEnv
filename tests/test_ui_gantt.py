@@ -95,7 +95,11 @@ def test_session_through_the_ui_handlers_fills_the_chart():
     policy = HeuristicPolicy()
     policy.reset()
     for _ in range(4):
-        action = policy.act(ProjectObservation.model_validate(obs))
+        action = policy.act(
+            ProjectObservation.model_validate(
+                {k: v for k, v in obs.items() if not k.startswith("ui_")}
+            )
+        )
         rows = [[a.employee_id, "", a.task_id] for a in action.assignments]
         obs, history = asyncio.run(
             handlers["execute_day_cycle"](rows, "none", [], "easy", 0, obs, history)
@@ -104,4 +108,4 @@ def test_session_through_the_ui_handlers_fills_the_chart():
     states = {s["state"] for s in gantt_segments(history)}
     assert "worked" in states
     panels = handlers["update_ui_components"](obs, history)
-    assert isinstance(panels[-1], go.Figure) and panels[-1].data
+    assert isinstance(panels[11], go.Figure) and panels[11].data

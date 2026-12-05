@@ -15,6 +15,8 @@ from .ui_core import (
     DEFAULT_SCENARIO,
     LocalManager,
     ReplayError,
+    build_action_data,
+    cuttable_tasks,
     default_observation,
     dependency_figure,
     gantt_figure,
@@ -25,6 +27,9 @@ from .ui_core import (
     replay_summary,
     reset_kwargs,
     scenario_choices,
+    scenario_options,
+    score_breakdown,
+    score_html,
     snapshot,
 )
 
@@ -188,6 +193,19 @@ button.secondary-btn {
     color: var(--cyan) !important;
     border: 1px solid var(--cyan) !important;
 }
+
+.score-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px;
+    margin-top: 12px;
+}
+
+.score-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.score-table caption { text-align: left; color: var(--text-secondary); padding-bottom: 4px; }
+.score-table th, .score-table td { padding: 4px 6px; border-bottom: 1px solid var(--border); text-align: right; }
+.score-table th[scope="row"], .score-table th[scope="col"]:first-child { text-align: left; }
 
 .gradio-dropdown label, .gradio-textbox label, .gradio-checkboxgroup label {
     color: var(--cyan) !important;
@@ -389,6 +407,31 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                         choices=[], multiselect=True, label="PRIORITY ESCALATION"
                     )
 
+                rest_select = gr.Dropdown(
+                    choices=[],
+                    multiselect=True,
+                    label="REST: EMPLOYEES TO GIVE TODAY OFF",
+                    info="They keep their task, are still paid and recover more burnout.",
+                )
+                # The next three only appear in scenarios that enable the mechanic.
+                mitigate_select = gr.Dropdown(
+                    choices=[],
+                    multiselect=True,
+                    visible=False,
+                    label="MITIGATE RISKS (costs budget, before the risk's day)",
+                )
+                release_check = gr.Checkbox(
+                    value=False,
+                    visible=False,
+                    label="RELEASE THE CONTRACTOR TODAY (stops their daily cost)",
+                )
+                cut_select = gr.Dropdown(
+                    choices=[],
+                    multiselect=True,
+                    visible=False,
+                    label="CUT SCOPE: TASKS TO NEGOTIATE OUT (costs stakeholder satisfaction)",
+                )
+
                 step_btn = gr.Button(
                     "▶ EXECUTE DAY CYCLE", variant="primary", elem_classes=["primary-btn"]
                 )
@@ -405,6 +448,8 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                     tot_rew_box = gr.HTML(
                         '<div class="metric-card"><div class="metric-label">TOTAL ACCUMULATED</div><div class="metric-value" style="color: var(--cyan); font-size: 18px;">0.00</div></div>'
                     )
+
+                score_box = gr.HTML(score_html(None))
 
                 gr.HTML('<div class="panel-title" style="margin-top: 30px;">📜 LOGGING</div>')
                 event_log_html = gr.HTML(
@@ -470,6 +515,11 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
             event_log_html,
             gantt_plot,
             dependency_plot,
+            rest_select,
+            mitigate_select,
+            release_check,
+            cut_select,
+            score_box,
         ]
 
         def update_ui_components(obs_dict, history):
@@ -513,6 +563,8 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
             total_rew = history[-1]["cumulative_reward"] if history else 0
             tot_rew_html = f'<div class="metric-card"><div class="metric-label">TOTAL ACCUMULATED</div><div class="metric-value" style="color: var(--cyan); font-size: 18px;">{total_rew:.2f}</div></div>'
 
+            options = obs_dict.get("ui_options") or {}
+
             # Task & Reprio options
             todo_tasks = [t.get("id") for t in tasks if t.get("status") != "done"]
 
@@ -530,6 +582,23 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                 log_html,
                 gantt_figure(history, obs_dict.get("day", 0) + obs_dict.get("days_remaining", 0)),
                 dependency_figure(obs_dict),
+                gr.update(choices=[e.get("id") for e in employees]),
+                gr.update(
+                    choices=[
+                        r.get("id")
+                        for r in obs_dict.get("risks", [])
+                        if not r.get("triggered") and not r.get("mitigated")
+                    ],
+                    value=[],
+                    visible=bool(options.get("risk_mitigation")),
+                ),
+                gr.update(value=False, visible=bool(options.get("contractor_release"))),
+                gr.update(
+                    choices=cuttable_tasks(obs_dict),
+                    value=[],
+                    visible=bool(options.get("scope_negotiation")),
+                ),
+                score_html(obs_dict.get("ui_score")),
             ]
 
         def _normalize_observation(serialized: Dict[str, Any]) -> Dict[str, Any]:
@@ -550,6 +619,7 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
         async def reset_env(task_name, seed, history):
             serialized = await web_manager.reset_environment(reset_kwargs(task_name, seed))
             obs = _normalize_observation(serialized)
+            obs["ui_options"] = scenario_options(task_name, seed)
             new_history = [
                 {
                     "day": obs.get("day", 1),
@@ -593,20 +663,38 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
             return assignments
 
         async def execute_day_cycle(
-            df_value, contingency, reprio, task_name, seed, obs_dict, history
+            df_value,
+            contingency,
+            reprio,
+            task_name,
+            seed,
+            obs_dict,
+            history,
+            rest=None,
+            mitigate=None,
+            release=False,
+            cut=None,
         ):
             if not obs_dict:
                 serialized = await web_manager.reset_environment(reset_kwargs(task_name, seed))
                 obs_dict = _normalize_observation(serialized)
+                obs_dict["ui_options"] = scenario_options(task_name, seed)
 
-            action_data = {
-                "assignments": _parse_assignments(df_value),
-                "reprioritized_tasks": list(reprio or []),
-                "contingency_action": contingency or "none",
-            }
+            options = obs_dict.get("ui_options") or {}
+            action_data = build_action_data(
+                _parse_assignments(df_value),
+                contingency,
+                reprio,
+                rest,
+                mitigate,
+                release,
+                cut,
+                options,
+            )
 
             serialized = await web_manager.step_environment(action_data)
             obs = _normalize_observation(serialized)
+            obs["ui_options"] = options
 
             prev_history = list(history or [])
             cumulative_before = prev_history[-1]["cumulative_reward"] if prev_history else 0.0
@@ -620,6 +708,15 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                     "snapshot": snapshot(obs),
                 }
             )
+            if obs.get("done"):
+                try:
+                    obs["ui_score"] = score_breakdown(
+                        web_manager.env.get_project_state(),
+                        obs,
+                        prev_history[-1]["cumulative_reward"],
+                    )
+                except Exception:  # no project state to grade (should not happen after a step)
+                    obs["ui_score"] = None
             return obs, prev_history
 
         def auto_assign_tasks(obs_dict):
@@ -729,7 +826,9 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
 
         def preview_scenario(task_name, seed):
             """Show a scenario's real first observation (a fresh reset) before any episode."""
-            return update_ui_components(default_observation(task_name, seed), [])
+            obs = default_observation(task_name, seed)
+            obs["ui_options"] = scenario_options(task_name, seed)
+            return update_ui_components(obs, [])
 
         def toggle_seed(task_name):
             return gr.update(visible=is_generated(task_name))
@@ -764,6 +863,10 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                 seed_input,
                 obs_state,
                 history_state,
+                rest_select,
+                mitigate_select,
+                release_check,
+                cut_select,
             ],
             outputs=[obs_state, history_state],
         ).then(
