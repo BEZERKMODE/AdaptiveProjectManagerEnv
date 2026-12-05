@@ -234,6 +234,8 @@ The agent receives `R`; the unscaled `R_raw` is reported too, as the observation
 | Burnout penalty | −(avg − 0.6) × 2 when average burnout > 0.6 | Protect team sustainability |
 | Reassignment away from an unfinished task | −0.5 per employee moved by an accepted assignment (rejected and repeated assignments aren't penalized) | Discourage thrashing |
 
+Every observation reports the components separately in `reward_breakdown` (also in `metadata["reward_breakdown"]`), keyed `completion`, `unblock`, `critical_path_bonus`, `skill_match`, `time_cost`, `overdue`, `burnout` and `reassignment`. Penalties are negative and the components sum to `raw_reward`.
+
 The values above are the constants in `server/environment.py`. Known loopholes in the current shaping are listed under [Limitations](#limitations).
 
 ### Terminal Score (Grader)
@@ -296,6 +298,7 @@ class ProjectObservation(BaseModel):
     done: bool  # Episode complete
     reward: float  # Step reward: clip(raw_reward / 40, -1, 1)
     raw_reward: float  # Unscaled step reward (0 right after reset)
+    reward_breakdown: Dict[str, float]  # raw_reward per component; sums to raw_reward
     final_score: Optional[float]  # Grader score, set on the final observation
     scoring_version: str  # Version of the reward and grading rules
 ```

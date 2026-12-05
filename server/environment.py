@@ -287,7 +287,7 @@ class AdaptiveProjectManagerEnv(Environment):
         self._return_employees()
 
         # 8. Calculate reward
-        raw_reward = self._calculate_reward(
+        raw_reward, reward_breakdown = self._calculate_reward(
             newly_completed=newly_completed,
             newly_unblocked=newly_unblocked,
             accepted_assignments=accepted_assignments,
@@ -302,7 +302,9 @@ class AdaptiveProjectManagerEnv(Environment):
         # 10. Check termination
         self._check_termination()
 
-        return self._create_observation(reward=reward, raw_reward=raw_reward)
+        return self._create_observation(
+            reward=reward, raw_reward=raw_reward, reward_breakdown=reward_breakdown
+        )
 
     @property
     def state(self) -> State:
@@ -320,9 +322,19 @@ class AdaptiveProjectManagerEnv(Environment):
     # ========================================================================
 
     def _create_observation(
-        self, reward: float = 0.0, raw_reward: float = 0.0
+        self,
+        reward: float = 0.0,
+        raw_reward: float = 0.0,
+        reward_breakdown: Optional[Dict[str, float]] = None,
     ) -> ProjectObservation:
-        """Create an observation from the current state."""
+        """
+        Create an observation from the current state.
+
+        Observations not produced by a working step (reset, or stepping a
+        finished episode) report a zero reward with an all-zero breakdown.
+        """
+        if reward_breakdown is None:
+            reward_breakdown = dict.fromkeys(self.REWARD_COMPONENTS, 0.0)
         ps = self._project_state
 
         # Calculate derived values. Cancelled tasks (the buy-vs-build alternative
@@ -351,7 +363,11 @@ class AdaptiveProjectManagerEnv(Environment):
 
         # Compute final score if done. Every observation names the scoring
         # rules it was produced under, so results stay comparable.
-        info: Dict[str, Any] = {"scoring_version": SCORING_VERSION, "raw_reward": raw_reward}
+        info: Dict[str, Any] = {
+            "scoring_version": SCORING_VERSION,
+            "raw_reward": raw_reward,
+            "reward_breakdown": dict(reward_breakdown),
+        }
         computed_final_score = None
         if self._done:
             grader = GRADER_REGISTRY.get(ps.task_id, GRADER_REGISTRY["easy"])
@@ -374,6 +390,7 @@ class AdaptiveProjectManagerEnv(Environment):
             done=self._done,
             reward=reward,
             raw_reward=raw_reward,
+            reward_breakdown=dict(reward_breakdown),
             metadata=info,
             final_score=computed_final_score,  # Direct field for serialization
             scoring_version=SCORING_VERSION,  # Survives HTTP, unlike metadata
@@ -1039,32 +1056,47 @@ class AdaptiveProjectManagerEnv(Environment):
         if ps.overtime_active:
             ps.budget_spent += staff_cost * 0.3  # 30% overtime premium
 
+    # Components of the raw step reward, in the order they are reported.
+    REWARD_COMPONENTS = (
+        "completion",
+        "unblock",
+        "critical_path_bonus",
+        "skill_match",
+        "time_cost",
+        "overdue",
+        "burnout",
+        "reassignment",
+    )
+
     def _calculate_reward(
         self,
         newly_completed: List[str],
         newly_unblocked: List[str],
         accepted_assignments: Dict[str, str],
         prev_assignments: Dict[str, Optional[str]],
-    ) -> float:
+    ) -> Tuple[float, Dict[str, float]]:
         """
         Calculate the raw (unscaled) step reward; see _scale_reward.
 
         Assignment-based terms only look at accepted_assignments (see
         _process_assignments): rejected and repeated assignments earn nothing.
 
-        reward = (
-            5 * newly_completed_critical_tasks
-            + 2 * newly_completed_normal_tasks
-            + 1 * newly_unblocked_tasks
-            + 0.5 * skill_match_count
-            - 0.25
-            - 3 * overdue_critical_tasks  (see _is_overdue)
-            - burnout_penalty
-            - reassignment_penalty
-        )
+        raw_reward = sum of the components (penalties are negative):
+            completion          = 5 * completed critical tasks + 2 * other completed tasks
+            unblock             = 1 * newly unblocked tasks
+            critical_path_bonus = 1.5 * downstream tasks of each completed task
+            skill_match         = 0.5 * accepted exact-skill assignments
+            time_cost           = -0.25
+            overdue             = -3 * overdue critical-path tasks (see _is_overdue)
+            burnout             = -(avg_burnout - 0.6) * 2 when avg_burnout > 0.6
+            reassignment        = -0.5 * accepted moves off an in-progress task
+
+        Returns:
+            (raw_reward, breakdown), where breakdown maps every name in
+            REWARD_COMPONENTS to its value and raw_reward is their sum.
         """
         ps = self._project_state
-        reward = 0.0
+        breakdown = dict.fromkeys(self.REWARD_COMPONENTS, 0.0)
 
         # Reward for completed tasks, by the scenario's own priority and
         # critical flag (escalating a task doesn't make it worth more)
@@ -1072,18 +1104,18 @@ class AdaptiveProjectManagerEnv(Environment):
             task = next((t for t in ps.tasks if t.id == task_id), None)
             if task:
                 if task.original_is_critical_path or task.original_priority == "critical":
-                    reward += self.REWARD_CRITICAL_TASK
+                    breakdown["completion"] += self.REWARD_CRITICAL_TASK
                 else:
-                    reward += self.REWARD_NORMAL_TASK
+                    breakdown["completion"] += self.REWARD_NORMAL_TASK
 
         # Reward for unblocked tasks (flat per unblock)
-        reward += self.REWARD_UNBLOCK * len(newly_unblocked)
+        breakdown["unblock"] = self.REWARD_UNBLOCK * len(newly_unblocked)
 
         # Critical path bonus: reward completing tasks that unblock downstream work
         for task_id in newly_completed:
             downstream = self._count_downstream_blocked(task_id)
             if downstream > 0:
-                reward += self.REWARD_CRITICAL_PATH_BONUS * downstream
+                breakdown["critical_path_bonus"] += self.REWARD_CRITICAL_PATH_BONUS * downstream
 
         # Reward for good skill matches, once per accepted assignment
         skill_match_count = 0
@@ -1092,24 +1124,24 @@ class AdaptiveProjectManagerEnv(Environment):
             task = next((t for t in ps.tasks if t.id == task_id), None)
             if emp and task and task.required_skill in emp.skills:
                 skill_match_count += 1
-        reward += self.REWARD_SKILL_MATCH * skill_match_count
+        breakdown["skill_match"] = self.REWARD_SKILL_MATCH * skill_match_count
 
         # Base cost per step
-        reward -= self.PENALTY_TIME_COST
+        breakdown["time_cost"] = -self.PENALTY_TIME_COST
 
         # Penalty for critical-path tasks past their deadline (same rule as the
         # observation's overdue_tasks)
         overdue_critical = sum(1 for t in ps.tasks if t.is_critical_path and self._is_overdue(t))
-        reward -= self.PENALTY_OVERDUE_CRITICAL * overdue_critical
+        breakdown["overdue"] = -self.PENALTY_OVERDUE_CRITICAL * overdue_critical
 
         # Burnout penalty
         avg_burnout = (
             sum(e.burnout for e in ps.employees) / len(ps.employees) if ps.employees else 0
         )
         if avg_burnout > self.PENALTY_BURNOUT_THRESHOLD:
-            reward -= (
-                avg_burnout - self.PENALTY_BURNOUT_THRESHOLD
-            ) * self.PENALTY_BURNOUT_MULTIPLIER
+            breakdown["burnout"] = (
+                -(avg_burnout - self.PENALTY_BURNOUT_THRESHOLD) * self.PENALTY_BURNOUT_MULTIPLIER
+            )
 
         # Reassignment penalty: once per employee whose accepted assignment
         # moved them off a task that is still in progress
@@ -1121,9 +1153,11 @@ class AdaptiveProjectManagerEnv(Environment):
                 prev_task_obj = next((t for t in ps.tasks if t.id == prev_task), None)
                 if prev_task_obj and prev_task_obj.status == "in_progress":
                     reassignment_count += 1
-        reward -= self.PENALTY_REASSIGNMENT * reassignment_count
+        breakdown["reassignment"] = -self.PENALTY_REASSIGNMENT * reassignment_count
 
-        return reward
+        # Normalise -0.0 to 0.0 so the reported breakdown reads cleanly
+        breakdown = {name: value + 0.0 for name, value in breakdown.items()}
+        return sum(breakdown.values()), breakdown
 
     def _scale_reward(self, raw_reward: float) -> float:
         """

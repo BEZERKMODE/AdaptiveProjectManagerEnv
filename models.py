@@ -4,7 +4,7 @@ Data models for the Adaptive Project Manager Environment.
 The AdaptiveProjectManagerEnv simulates software project management under uncertainty.
 """
 
-from typing import List, Literal, Optional
+from typing import Dict, List, Literal, Optional
 
 from openenv.core.env_server.types import Action, Observation
 from pydantic import BaseModel, Field, model_validator
@@ -261,6 +261,14 @@ class ProjectObservation(Observation):
     raw_reward: float = Field(
         default=0.0,
         description="This step's reward before scaling (reward = scaled raw_reward); 0 on reset",
+    )
+    reward_breakdown: Dict[str, float] = Field(
+        default_factory=dict,
+        description=(
+            "raw_reward split into its components (completion, unblock, critical_path_bonus, "
+            "skill_match, time_cost, overdue, burnout, reassignment; penalties are negative). "
+            "The components sum to raw_reward"
+        ),
     )
     # Top-level for the same reason as final_score: OpenEnv's HTTP serializer
     # drops metadata, and results must say which scoring rules produced them.
