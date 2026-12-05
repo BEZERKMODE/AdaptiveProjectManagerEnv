@@ -25,6 +25,9 @@ Version history:
          - the step reward is clip(raw / 40, -1, 1) instead of
            clip(raw / 10, -1, 1), so large completions no longer saturate;
            the unscaled raw_reward is reported alongside it
+         - stakeholder satisfaction tracks the effort-weighted delivery of
+           the scenario's original critical path (all tasks if it has
+           none), not the count of done critical tasks
 """
 
 SCORING_VERSION = "2"
