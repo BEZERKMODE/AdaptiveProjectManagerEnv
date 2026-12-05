@@ -107,15 +107,16 @@ def test_mutually_exclusive_with_unknown_task():
     assert "task 't1' is mutually exclusive with unknown task 't9'" in _errors(config)
 
 
-@pytest.mark.parametrize("day", [0, 1, 11])
+@pytest.mark.parametrize("day", [0, 11])
 def test_event_day_outside_timeline(day):
     event = {"day": day, "type": "task_effort_increase", "task_id": "t1", "effort_increase": 1}
     message = _errors(_config(events=[event], total_days=10))
     assert f"task_effort_increase event on day {day} is outside the project timeline" in message
 
 
-def test_event_on_last_day_is_allowed():
-    event = {"day": 10, "type": "task_effort_increase", "task_id": "t1", "effort_increase": 1}
+@pytest.mark.parametrize("day", [1, 10])
+def test_event_on_first_or_last_day_is_allowed(day):
+    event = {"day": day, "type": "task_effort_increase", "task_id": "t1", "effort_increase": 1}
     validate_scenario(_config(events=[event], total_days=10), contractor_skills=CONTRACTOR_SKILLS)
 
 

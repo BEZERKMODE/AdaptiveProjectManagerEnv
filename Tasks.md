@@ -216,7 +216,7 @@ Local heuristics should not solve this task reliably.
 | Tasks | 15 (+ mutually exclusive branch) |
 | Deadline | 22 days |
 | Budget | 130000 units |
-| Max Episode Length | 25 steps |
+| Max Episode Length | 22 steps |
 | Random Seed | 9001 |
 
 ### Team

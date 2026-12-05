@@ -101,7 +101,7 @@ class EmployeeState(BaseModel):
         ),
     )
     unavailable_until: Optional[int] = Field(
-        default=None, description="Day when employee becomes available again"
+        default=None, description="First day the employee works again after an absence"
     )
     days_on_current_task: int = Field(
         default=0,
@@ -134,8 +134,10 @@ class RiskState(BaseModel):
 class ProjectState(BaseModel):
     """Complete project state."""
 
-    day: int = Field(default=1, description="Current project day")
-    total_days: int = Field(default=30, description="Total project days allowed")
+    day: int = Field(default=0, description="Last working day completed (0 before the first step)")
+    total_days: int = Field(
+        default=30, description="Working days allowed; the episode lasts at most this many steps"
+    )
     budget_total: float = Field(default=100000.0, description="Total project budget")
     budget_spent: float = Field(default=0.0, description="Budget spent so far")
     tasks: List[TaskState] = Field(default_factory=list, description="All project tasks")
@@ -191,8 +193,10 @@ class ProjectAction(Action):
 class ProjectObservation(Observation):
     """Observation from the Adaptive Project Manager environment."""
 
-    day: int = Field(default=1, description="Current project day")
-    days_remaining: int = Field(default=30, description="Days remaining until deadline")
+    day: int = Field(default=0, description="Last working day completed (0 before the first step)")
+    days_remaining: int = Field(
+        default=30, description="Working days left before the deadline (total_days - day)"
+    )
     budget_remaining: float = Field(default=100000.0, description="Remaining budget")
     project_completion: float = Field(
         default=0.0, description="Project completion percentage (0-1)"

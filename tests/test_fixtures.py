@@ -12,5 +12,5 @@ def test_named_fixtures_reset_to_their_scenario(easy_env, medium_env, hard_env):
 def test_parametrized_env_is_reset(env):
     assert isinstance(env, AdaptiveProjectManagerEnv)
     state = env.get_project_state()
-    assert state.day == 1
+    assert state.day == 0
     assert state.task_id in ("easy", "medium", "hard")
