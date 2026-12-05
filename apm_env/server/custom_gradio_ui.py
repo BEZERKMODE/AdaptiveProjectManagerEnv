@@ -14,9 +14,14 @@ import plotly.graph_objects as go
 from .ui_core import (
     DEFAULT_SCENARIO,
     LocalManager,
+    ReplayError,
     default_observation,
     gantt_figure,
     is_generated,
+    list_trajectory_files,
+    load_replay,
+    replay_frame,
+    replay_summary,
     reset_kwargs,
     scenario_choices,
     snapshot,
@@ -409,6 +414,36 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
         gr.HTML('<div class="panel-title">TASK TIMELINE</div>')
         gantt_plot = gr.Plot(label="Task progress by day (Gantt chart)")
 
+        # 6. REPLAY VIEWER for JSONL trajectories (evaluate.py / inference.py --trajectories)
+        replay_state = gr.State(None)
+        with gr.Accordion("REPLAY VIEWER (JSONL trajectories)", open=False):
+            with gr.Row():
+                replay_upload = gr.File(
+                    label="UPLOAD A TRAJECTORY (.jsonl)", file_types=[".jsonl"], type="filepath"
+                )
+                replay_pick = gr.Dropdown(
+                    choices=list_trajectory_files(),
+                    value=None,
+                    label="OR PICK A FILE FOUND ON THE SERVER",
+                    interactive=True,
+                )
+            replay_summary_md = gr.Markdown("No trajectory loaded.")
+            replay_slider = gr.Slider(
+                minimum=0, maximum=0, step=1, value=0, label="STEP", interactive=False
+            )
+            replay_label = gr.Markdown("")
+            replay_text = gr.Textbox(
+                label="OBSERVATION (text rendering)", lines=18, max_lines=40, interactive=False
+            )
+            with gr.Row():
+                replay_action = gr.JSON(label="ACTION TAKEN")
+                replay_breakdown = gr.Dataframe(
+                    headers=["Component", "Value"],
+                    datatype=["str", "number"],
+                    label="REWARD BREAKDOWN",
+                    interactive=False,
+                )
+
         # ========================================================================
         # LOGIC & WIRING
         # ========================================================================
@@ -648,6 +683,41 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
 
             return pd.DataFrame(rows, columns=["Employee", "Skill", "Task Assignment"])
 
+        def load_replay_file(upload, picked):
+            """Load the uploaded (or picked) trajectory and point the slider at its frames."""
+            path = upload or picked
+            if not path:
+                return None, gr.update(maximum=0, value=0, interactive=False), "No file chosen."
+            try:
+                replay = load_replay(path)
+            except ReplayError as error:
+                return None, gr.update(maximum=0, value=0, interactive=False), f"**Error:** {error}"
+            last = len(replay["frames"]) - 1
+            return (
+                replay,
+                gr.update(maximum=last, value=0, interactive=last > 0),
+                replay_summary(replay),
+            )
+
+        def show_replay_frame(replay, index):
+            """The slider's frame: label, rendered observation, action and reward breakdown."""
+            if not replay:
+                return "", "", None, pd.DataFrame(columns=["Component", "Value"])
+            frame = replay_frame(replay, index)
+            reward = "" if frame["reward"] is None else f" | reward {frame['reward']:.3f}"
+            note = ""
+            if frame["info"] and frame["info"].get("fallback"):
+                note = " | heuristic fallback (the LLM reply was unusable)"
+            return (
+                f"**{frame['label']}**{reward}{note}",
+                frame["text"],
+                frame["action"],
+                pd.DataFrame(frame["breakdown"], columns=["Component", "Value"]),
+            )
+
+        def refresh_replay_files():
+            return gr.update(choices=list_trajectory_files())
+
         def preview_scenario(task_name, seed):
             """Show a scenario's real first observation (a fresh reset) before any episode."""
             return update_ui_components(default_observation(task_name, seed), [])
@@ -699,6 +769,19 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
         seed_input.change(
             fn=preview_scenario, inputs=[task_selector, seed_input], outputs=ui_outputs
         )
+        replay_outputs = [replay_label, replay_text, replay_action, replay_breakdown]
+        for source in (replay_upload, replay_pick):
+            source.change(
+                fn=load_replay_file,
+                inputs=[replay_upload, replay_pick],
+                outputs=[replay_state, replay_slider, replay_summary_md],
+            ).then(
+                fn=show_replay_frame, inputs=[replay_state, replay_slider], outputs=replay_outputs
+            )
+        replay_slider.change(
+            fn=show_replay_frame, inputs=[replay_state, replay_slider], outputs=replay_outputs
+        )
+        demo.load(fn=refresh_replay_files, outputs=[replay_pick])
         demo.load(fn=preview_scenario, inputs=[task_selector, seed_input], outputs=ui_outputs)
 
     return demo

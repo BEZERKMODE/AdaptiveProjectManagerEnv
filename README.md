@@ -673,6 +673,7 @@ With the server running, open `http://localhost:8000/web/` and pick the **Custom
 The scenario list has all seven shipped scenarios and the generated presets (`generated_easy` ... `generated_expert`); a seed field appears for the generated ones. Before a reset the panels show the scenario's real first observation.
 
 - **Task timeline.** A Gantt chart of the days played so far: one bar per task and day, showing progress, completion, waiting on dependencies or no work (each state has its own fill pattern and label, not just a colour), with deadline markers. Observations carry no history, so the dashboard records a per-day snapshot of every task in its session history.
+- **Replay viewer.** Open the *Replay viewer* section, upload a trajectory written by `evaluate.py --trajectories` or `inference.py --trajectories` (schema: [docs/TRAJECTORIES.md](docs/TRAJECTORIES.md)) or pick one the server finds under `outputs/` (set `APM_TRAJECTORY_DIR` to look elsewhere), and move the step slider: each step shows the text rendering of the observation, the action taken and its reward breakdown; the last frame is the final state. A file that is not a trajectory is reported as an error instead of crashing the page.
 
 ### Docker
 
