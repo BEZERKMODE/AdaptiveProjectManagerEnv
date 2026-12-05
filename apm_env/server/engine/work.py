@@ -140,8 +140,9 @@ class WorkMixin(EngineState):
                 if self.QUALITY_TRACKING:
                     self._finish_quality(task)
 
-                # Check if completion quality triggers technical debt (medium/hard only)
-                if ps.task_id in ("medium", "hard"):
+                # Check if completion quality triggers technical debt (a
+                # scenario setting, so aliases behave like their canonical id)
+                if self.TECHNICAL_DEBT:
                     self._check_task_quality(task, employees_by_id)
 
                 # Check for mutually exclusive tasks (Buy vs Build)

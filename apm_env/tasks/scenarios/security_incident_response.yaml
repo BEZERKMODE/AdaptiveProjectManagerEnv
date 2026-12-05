@@ -38,6 +38,8 @@ budget_total: 100000.0
 daily_burn_rate: 6000.0  # Incident rates: everyone on call
 # The incident-response retainer: a security firm's responder.
 contractor_skills: [security, devops, testing]
+sim_config:
+  technical_debt: true  # Poorly matched solo work spawns bugs (medium/hard tier)
 employees:
   - id: emp_1
     name: Sana

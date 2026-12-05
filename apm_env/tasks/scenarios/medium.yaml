@@ -21,6 +21,8 @@ daily_burn_rate: 3000.0
 # Bob (emp_2) is the only API developer and is off sick on days 6-7;
 # an API-capable contractor is a real (if costly) way to cover him.
 contractor_skills: [backend, api, testing]
+sim_config:
+  technical_debt: true  # Poorly matched solo work spawns bugs (medium/hard tier)
 employees:
   - id: emp_1
     name: Alice
