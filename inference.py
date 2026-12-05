@@ -10,16 +10,29 @@ Configuration (environment variables or a local .env file):
     MODEL_NAME     The model identifier to use for inference.
     HF_TOKEN       Your Hugging Face / API key.
 
+Command-line options:
+    --no-fallback  Fail the episode when the LLM call fails or its reply can't
+                   be parsed, instead of playing that day with the heuristic
+                   policy.
+
 STDOUT FORMAT:
     [START] task=<task_name>
     [STEP] day=<n> action={...} reward=<0.00>
+    [STATS] task=<task_name> steps=<n> llm_actions=<n> fallbacks=<n> api_errors=<n> parse_errors=<n>
     [END] task=<task_name> score=<score>
+
+A fallback is a day the heuristic policy played because the LLM call raised
+(api_errors) or its reply was not a valid action (parse_errors). A score with
+fallbacks > 0 is partly the heuristic's, not the model's.
 """
 
+import argparse
 import asyncio
 import json
 import os
+import sys
 import textwrap
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -114,6 +127,34 @@ def log_end(task: str, score: float) -> None:
     print(f"[END] task={task} score={score:.2f}", flush=True)
 
 
+@dataclass
+class EpisodeStats:
+    """Where each day's action came from in one episode."""
+
+    steps: int = 0
+    llm_actions: int = 0
+    api_errors: int = 0
+    parse_errors: int = 0
+
+    @property
+    def fallbacks(self) -> int:
+        """Days the heuristic policy played instead of the LLM."""
+        return self.api_errors + self.parse_errors
+
+
+def log_stats(task: str, stats: EpisodeStats) -> None:
+    print(
+        f"[STATS] task={task} steps={stats.steps} llm_actions={stats.llm_actions} "
+        f"fallbacks={stats.fallbacks} api_errors={stats.api_errors} "
+        f"parse_errors={stats.parse_errors}",
+        flush=True,
+    )
+
+
+class LLMActionError(RuntimeError):
+    """The LLM gave no usable action and falling back to the heuristic is disabled."""
+
+
 def build_user_prompt(
     day: int,
     days_remaining: int,
@@ -200,7 +241,9 @@ def parse_action_response(response: str) -> Optional[ProjectAction]:
             reprioritized_tasks=data.get("reprioritized_tasks", []),
             contingency_action=data.get("contingency_action", "none"),
         )
-    except (json.JSONDecodeError, KeyError, TypeError):
+    # ValueError covers json.JSONDecodeError and pydantic's ValidationError
+    # (e.g. an unknown contingency_action).
+    except (ValueError, KeyError, TypeError, AttributeError):
         return None
 
 
@@ -353,8 +396,18 @@ def get_model_action(
     tasks: List[TaskState],
     employees: List[EmployeeState],
     message: str,
+    stats: Optional[EpisodeStats] = None,
+    allow_fallback: bool = True,
 ) -> ProjectAction:
-    """Get action from LLM or fall back to heuristic."""
+    """
+    Get the day's action from the LLM.
+
+    When the call raises or the reply is not a valid action, fall back to the
+    heuristic policy and count it in ``stats`` (api_errors or parse_errors);
+    with ``allow_fallback=False`` raise LLMActionError instead.
+    """
+    if stats is None:
+        stats = EpisodeStats()
 
     user_prompt = build_user_prompt(
         day=day,
@@ -379,15 +432,19 @@ def get_model_action(
             stream=False,
         )
         response = (completion.choices[0].message.content or "").strip()
-
+    except Exception as exc:
+        stats.api_errors += 1
+        if not allow_fallback:
+            raise LLMActionError(f"day {day}: LLM call failed: {exc!r}") from exc
+    else:
         action = parse_action_response(response)
-        if action:
+        if action is not None:
+            stats.llm_actions += 1
             return action
+        stats.parse_errors += 1
+        if not allow_fallback:
+            raise LLMActionError(f"day {day}: LLM reply is not a valid action: {response[:200]!r}")
 
-    except Exception:
-        pass
-
-    # Fallback to heuristic
     return get_heuristic_action(
         tasks=tasks,
         employees=employees,
@@ -397,13 +454,14 @@ def get_model_action(
     )
 
 
-async def run_task(client: OpenAI, env, task_id: str) -> float:
+async def run_task(client: OpenAI, env, task_id: str, allow_fallback: bool = True) -> float:
     """Run a single task and return the final score."""
 
     log_start(task=task_id)
 
     rewards: List[float] = []
     final_score = 0.0
+    stats = EpisodeStats()
 
     try:
         result = await env.reset(task_id=task_id)
@@ -424,10 +482,13 @@ async def run_task(client: OpenAI, env, task_id: str) -> float:
                 tasks=obs.tasks,
                 employees=obs.employees,
                 message=obs.message,
+                stats=stats,
+                allow_fallback=allow_fallback,
             )
 
             # Execute action
             result = await env.step(action)
+            stats.steps += 1
             obs = result.observation
             reward = result.reward or 0.0
 
@@ -483,13 +544,27 @@ async def run_task(client: OpenAI, env, task_id: str) -> float:
         print(email_body)
         print("==============================\n", flush=True)
 
+    log_stats(task=task_id, stats=stats)
     log_end(task=task_id, score=final_score)
     return final_score
 
 
-async def main() -> None:
+def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--no-fallback",
+        action="store_true",
+        help="Fail the episode instead of playing the heuristic when the LLM gives no usable action",
+    )
+    return parser.parse_args(argv)
+
+
+async def main(argv: Optional[List[str]] = None) -> None:
     """Main inference loop over all tasks."""
 
+    args = parse_args(argv)
     client = OpenAI(base_url=API_BASE_URL, api_key=API_KEY)
 
     env = await AdaptiveProjectManagerClient.from_docker_image(IMAGE_NAME)
@@ -498,7 +573,7 @@ async def main() -> None:
 
     try:
         for task_id in TASKS:
-            score = await run_task(client, env, task_id)
+            score = await run_task(client, env, task_id, allow_fallback=not args.no_fallback)
             scores[task_id] = score
 
     finally:
@@ -513,4 +588,4 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(main(sys.argv[1:]))

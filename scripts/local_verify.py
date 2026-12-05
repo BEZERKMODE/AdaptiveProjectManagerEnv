@@ -27,14 +27,26 @@ def test_output_parsing(content: str, source: str) -> bool:
     start_pattern = r"\[START\] task=([\w\-]+)"
     step_pattern = r"\[STEP\] day=(\d+) action=(\{.*?\}) reward=([\-\d\.]+)"
     end_pattern = r"\[END\] task=([\w\-]+) score=([\d\.]+)"
+    # Written by inference.py before each [END]; optional (the in-process
+    # heuristic log has none, since no LLM is involved).
+    stats_pattern = r"\[STATS\] task=([\w\-]+) .*?fallbacks=(\d+)"
 
     starts = re.findall(start_pattern, content)
     steps = re.findall(step_pattern, content)
     ends = re.findall(end_pattern, content)
+    stats = re.findall(stats_pattern, content)
 
     print(f"Found {len(starts)} [START] tags: {starts}")
     print(f"Found {len(steps)} [STEP] tags")
     print(f"Found {len(ends)} [END] tags: {ends}")
+    if stats:
+        print(f"Found {len(stats)} [STATS] tags: {stats}")
+        fallbacks = sum(int(n) for _task, n in stats)
+        if fallbacks:
+            print(
+                f"[WARN] {fallbacks} step(s) were played by the heuristic fallback, "
+                "not the LLM; the scores are not pure LLM scores"
+            )
 
     ok = True
     if not starts:

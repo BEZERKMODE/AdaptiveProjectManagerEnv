@@ -389,12 +389,15 @@ MODEL_NAME=Qwen/Qwen2.5-72B-Instruct
 ```
 [START] task=easy
 [STEP] day=2 action={"assignments":[{"e":"emp_1","t":"task_1"}],"contingency":"none"} reward=0.50
+[STATS] task=easy steps=14 llm_actions=14 fallbacks=0 api_errors=0 parse_errors=0
 [END] task=easy score=0.96
 [START] task=medium
 ...
 [END] task=hard score=0.66
 [SUMMARY] average_score=0.76
 ```
+
+`[STATS]` counts the days the LLM failed (`api_errors`) or replied with something that isn't a valid action (`parse_errors`); the heuristic policy plays those days, so a score with `fallbacks` above 0 is partly the heuristic's. Pass `--no-fallback` to fail the episode instead.
 
 ### Run Locally (No Docker)
 
