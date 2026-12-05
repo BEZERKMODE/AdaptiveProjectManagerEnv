@@ -143,7 +143,7 @@ class AssignmentsMixin(EngineState):
             # A not-yet-started task is "todo", or still "blocked" if its last
             # dependency was finished outside the normal step flow.
             if task.status in ("todo", "blocked"):
-                effort_multiplier = self._rng.uniform(
+                effort_multiplier = self._effort_rng.uniform(
                     self.EFFORT_UNCERTAINTY_MIN, self.EFFORT_UNCERTAINTY_MAX
                 )
                 task.remaining_effort *= effort_multiplier

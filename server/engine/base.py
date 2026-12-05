@@ -1,5 +1,6 @@
 """Shared state declaration for the simulation engine mixins."""
 
+import hashlib
 import random
 from typing import Any, Dict, Iterable, List, Optional, TypeVar
 
@@ -24,6 +25,19 @@ def index_by_id(items: Iterable[_Item]) -> Dict[str, _Item]:
     return index
 
 
+def stream_rng(seed: int, stream: str) -> random.Random:
+    """
+    An independent random stream for one mechanic, derived from the scenario seed.
+
+    Each mechanic that draws random numbers has its own stream, so a draw
+    added to one mechanic never shifts another's numbers. The stream's seed
+    is the SHA-256 of "<seed>:<stream>": stable across runs, platforms and
+    Python versions (unlike hash(), which is salted per process).
+    """
+    digest = hashlib.sha256(f"{seed}:{stream}".encode()).digest()
+    return random.Random(int.from_bytes(digest, "big"))
+
+
 class EngineState:
     """
     The episode state every engine mixin works on.
@@ -38,7 +52,9 @@ class EngineState:
 
     _project_state: Optional[ProjectState]
     _task_config: Dict[str, Any]
-    _rng: Optional[random.Random]
+    # Random streams, one per mechanic (see stream_rng)
+    _effort_rng: Optional[random.Random]  # Effort uncertainty when a task starts
+    _tech_debt_rng: Optional[random.Random]  # Delay before a tech-debt bug appears
     _messages: List[str]
     _cumulative_reward: float
     _done: bool

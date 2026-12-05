@@ -27,13 +27,16 @@ def test_project_of_n_days_allows_n_steps(make_env, task_id):
 
 
 def test_day_one_is_worked_on_the_first_step(easy_env):
+    # No effort uncertainty, so the effort left shows exactly the day's work
+    easy_env.EFFORT_UNCERTAINTY_MIN = easy_env.EFFORT_UNCERTAINTY_MAX = 1.0
     obs = easy_env.step(
         ProjectAction(assignments=[Assignment(employee_id="emp_1", task_id="task_1")])
     )
 
     assert obs.day == 1
     task = next(t for t in obs.tasks if t.id == "task_1")
-    assert task.remaining_effort < task.original_effort
+    # Alice's first day on the task: a full match at the ramp-up rate
+    assert task.remaining_effort == pytest.approx(task.original_effort - easy_env.RAMP_UP_PENALTY)
 
 
 def test_day_one_event_fires_on_the_first_step(easy_env):

@@ -36,6 +36,10 @@ Version history:
            (tasks/skills.py) instead of a substring check, which never fired
            for the shipped skills; e.g. frontend now half-covers ui_design
            and backend half-covers api
+         - each random mechanic (effort uncertainty, technical-debt bug
+           delay) draws from its own stream derived from the scenario seed,
+           instead of all sharing one random.Random(seed); every scenario's
+           random draws changed once
 """
 
 SCORING_VERSION = "2"
