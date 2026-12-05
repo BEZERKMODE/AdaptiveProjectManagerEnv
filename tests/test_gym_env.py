@@ -362,3 +362,93 @@ def test_keep_and_none_are_always_allowed():
         blocks = mask_blocks(env)
         assert all(block[KEEP] for block in blocks)
         _, _, done, _, _ = env.step(masked_sample(env, rng))
+
+
+# ---------------------------------------------------------------- vector env (#115)
+
+
+def test_make_vec_env_shapes_and_masks():
+    from apm_env.gym_env import make_vec_env, vec_action_masks
+
+    vec = make_vec_env(3, scenario="easy")
+    try:
+        obs, _ = vec.reset(seed=0)
+        single = ProjectManagerGymEnv("easy")
+        assert obs.shape == (3, *single.observation_space.shape)
+        assert vec.action_space.shape == (3, len(single.action_space.nvec))
+        masks = vec_action_masks(vec)
+        assert masks.shape == (3, int(single.action_space.nvec.sum()))
+        assert masks.dtype == np.bool_
+        obs, reward, term, trunc, _ = vec.step(np.zeros(vec.action_space.shape, dtype=np.int64))
+        assert obs.shape[0] == reward.shape[0] == term.shape[0] == trunc.shape[0] == 3
+    finally:
+        vec.close()
+
+
+def test_make_vec_env_is_deterministic_and_masks_match_each_copy():
+    from apm_env.gym_env import make_vec_env, vec_action_masks
+
+    def rollout():
+        vec = make_vec_env(2, scenario="generated_easy")
+        try:
+            obs, info = vec.reset(seed=5)
+            seeds = list(info["scenario_seed"])
+            rng = np.random.default_rng(0)
+            trace = [obs.copy()]
+            for _ in range(5):
+                masks = vec_action_masks(vec)
+                actions = []
+                for row in masks:
+                    act, offset = [], 0
+                    for n in vec.single_action_space.nvec:
+                        act.append(int(rng.choice(np.flatnonzero(row[offset : offset + n]))))
+                        offset += n
+                    actions.append(act)
+                obs, *_ = vec.step(np.array(actions, dtype=np.int64))
+                trace.append(obs.copy())
+            return seeds, trace
+        finally:
+            vec.close()
+
+    seeds_a, trace_a = rollout()
+    seeds_b, trace_b = rollout()
+    assert seeds_a == seeds_b and seeds_a[0] != seeds_a[1]
+    for a, b in zip(trace_a, trace_b):
+        assert np.array_equal(a, b)
+
+    # Each copy's mask equals a standalone env's under the same seed
+    vec = make_vec_env(2, scenario="generated_easy")
+    try:
+        vec.reset(seed=5)
+        stacked = vec_action_masks(vec)
+    finally:
+        vec.close()
+    for k in range(2):
+        env = ProjectManagerGymEnv("generated_easy")
+        env.reset(seed=5 + k)
+        assert np.array_equal(stacked[k], env.action_masks())
+
+
+def test_make_vec_env_async_matches_sync():
+    from apm_env.gym_env import make_vec_env
+
+    outs = []
+    for async_ in (False, True):
+        vec = make_vec_env(2, scenario="easy", async_=async_)
+        try:
+            obs, _ = vec.reset(seed=1)
+            obs2, *_ = vec.step(np.zeros(vec.action_space.shape, dtype=np.int64))
+            outs.append((obs, obs2))
+        finally:
+            vec.close()
+    assert np.array_equal(outs[0][0], outs[1][0])
+    assert np.array_equal(outs[0][1], outs[1][1])
+
+
+def test_make_vec_env_validates():
+    from apm_env.gym_env import make_vec_env
+
+    with pytest.raises(ValueError):
+        make_vec_env(0)
+    with pytest.raises(Exception):
+        make_vec_env(2, scenario="nope")

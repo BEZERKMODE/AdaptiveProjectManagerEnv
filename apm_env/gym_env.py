@@ -112,6 +112,7 @@ a failure); the wrapper never truncates.
 
 from __future__ import annotations
 
+import functools
 import warnings
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
@@ -733,6 +734,51 @@ class ProjectManagerGymEnv(gym.Env[FloatArray, IntArray]):
         )
 
 
+def make_vec_env(
+    n: int,
+    scenario: Union[str, Sequence[str]] = "easy",
+    split: str = "train",
+    async_: bool = False,
+    **env_kwargs: Any,
+) -> "gym.vector.VectorEnv":
+    """
+    ``n`` ProjectManagerGymEnv copies behind a ``gymnasium.vector`` env (plan #115).
+
+    ``scenario`` and ``split`` are the env's ``task_id`` and ``split``; other
+    keyword arguments (``max_tasks``, ``escalation``, ...) go to every copy.
+    ``async_=True`` runs each copy in its own process
+    (``gymnasium.vector.AsyncVectorEnv``), otherwise they run in turn in this
+    one (``SyncVectorEnv``).
+
+    ``vec.reset(seed=s)`` seeds copy k with ``s + k``, so copies draw different
+    projects and the same ``s`` replays the whole batch. Finished copies reset
+    on their next step (Gymnasium's default next-step autoreset).
+
+    Action masks: ``vec_action_masks(vec)`` stacks every copy's
+    ``action_masks()`` into an ``(n, sum(nvec))`` boolean array. For
+    sb3-contrib's MaskablePPO, whose own vec-env API calls
+    ``env_method("action_masks")``, either wrap the same factory in sb3's
+    ``DummyVecEnv``/``SubprocVecEnv`` or compute masks from this env and pass
+    them as ``model.predict(obs, action_masks=vec_action_masks(vec))``.
+    """
+    if n < 1:
+        raise ValueError("n must be at least 1")
+
+    # A partial (not a closure) so it pickles for worker processes
+    factory = functools.partial(ProjectManagerGymEnv, scenario, split=split, **env_kwargs)
+    factory()  # validate in the parent so errors aren't hidden in workers
+    fns = [factory] * n
+    if async_:
+        return gym.vector.AsyncVectorEnv(fns)
+    return gym.vector.SyncVectorEnv(fns)
+
+
+def vec_action_masks(vec_env: "gym.vector.VectorEnv") -> BoolArray:
+    """Stack the action masks of every copy of a make_vec_env env: ``(n, sum(nvec))``."""
+    masks = vec_env.call("action_masks")  # type: ignore[attr-defined]
+    return np.stack([np.asarray(m, dtype=np.bool_) for m in masks])
+
+
 def register_env() -> None:
     """Register ENV_ID with Gymnasium (done on import; safe to call again)."""
     if ENV_ID not in gym.registry:
@@ -753,5 +799,7 @@ __all__ = [
     "TASK_FEATURES",
     "TASK_STATUSES",
     "ProjectManagerGymEnv",
+    "make_vec_env",
     "register_env",
+    "vec_action_masks",
 ]

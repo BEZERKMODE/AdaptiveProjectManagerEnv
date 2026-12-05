@@ -34,6 +34,7 @@ sys.path.insert(0, str(REPO_ROOT))
 try:
     from sb3_contrib import MaskablePPO
     from stable_baselines3.common.callbacks import BaseCallback
+    from stable_baselines3.common.env_util import make_vec_env as make_sb3_vec_env
 except ImportError:  # pragma: no cover - depends on the extra
     sys.exit("This example needs the rl-train extra: uv sync --extra rl-train")
 
@@ -173,6 +174,12 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--eval-projects", type=int, default=5, help="Test-split projects per generated scenario"
     )
+    parser.add_argument(
+        "--n-envs",
+        type=int,
+        default=1,
+        help="Parallel training environments (sb3 DummyVecEnv; --n-steps is per environment)",
+    )
     parser.add_argument("--n-steps", type=int, default=512, help="PPO rollout length")
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
@@ -198,8 +205,15 @@ def main(argv: Optional[List[str]] = None) -> None:
     for row in summarize(baselines):
         print(f"[baseline] {row['policy']} mean score={row['mean_score']:.3f}")
 
-    train_env = ProjectManagerGymEnv(args.task_ids)
-    train_env.reset(seed=args.seed)
+    task_ids = args.task_ids
+    if args.n_envs > 1:
+        # sb3's vec env exposes env_method("action_masks"), which MaskablePPO uses
+        train_env = make_sb3_vec_env(
+            lambda: ProjectManagerGymEnv(task_ids), n_envs=args.n_envs, seed=args.seed
+        )
+    else:
+        train_env = ProjectManagerGymEnv(task_ids)
+        train_env.reset(seed=args.seed)
     callback = EvalCallback(args.eval_every, ProjectManagerGymEnv(args.task_ids), episodes)
     model = MaskablePPO(
         "MlpPolicy",
