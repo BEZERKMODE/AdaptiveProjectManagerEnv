@@ -79,3 +79,34 @@ def test_accepted_reassignment_away_from_unfinished_task_is_penalized(make_env):
 
     # -0.5 reassignment penalty (raw reward).
     assert moved == pytest.approx(baseline - 0.5)
+
+
+def test_restating_a_standing_assignment_earns_no_skill_match_bonus(make_env):
+    # Day 2: re-sending emp_1 -> task_1 (where emp_1 already works) is accepted
+    # but changes nothing, so it must be worth exactly as much as staying idle.
+    baseline = _second_step_reward(make_env, ProjectAction())
+    restated = _second_step_reward(make_env, _assign(("emp_1", "task_1")))
+
+    assert restated == pytest.approx(baseline)
+
+
+def test_restating_assignments_every_day_earns_nothing_extra(make_env):
+    quiet, resent = make_env("easy"), make_env("easy")
+    quiet.step(_assign(("emp_1", "task_1")))
+    resent.step(_assign(("emp_1", "task_1")))
+
+    for _ in range(3):
+        quiet_obs = quiet.step(ProjectAction())
+        resent_obs = resent.step(_assign(("emp_1", "task_1")))
+        assert resent_obs.reward_breakdown["skill_match"] == 0.0
+        assert resent_obs.raw_reward == pytest.approx(quiet_obs.raw_reward)
+
+
+def test_assigning_an_idle_employee_earns_the_skill_match_bonus(make_env):
+    # emp_1 works task_1 on day 1; on day 2 the idle emp_2 (backend) starts task_2.
+    env = make_env("easy")
+    env.step(_assign(("emp_1", "task_1")))
+
+    obs = env.step(_assign(("emp_1", "task_1"), ("emp_2", "task_2")))
+
+    assert obs.reward_breakdown["skill_match"] == pytest.approx(0.5)

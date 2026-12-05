@@ -1079,13 +1079,15 @@ class AdaptiveProjectManagerEnv(Environment):
         Calculate the raw (unscaled) step reward; see _scale_reward.
 
         Assignment-based terms only look at accepted_assignments (see
-        _process_assignments): rejected and repeated assignments earn nothing.
+        _process_assignments): rejected and repeated assignments earn nothing,
+        and neither does restating an employee's standing assignment.
 
         raw_reward = sum of the components (penalties are negative):
             completion          = 5 * completed critical tasks + 2 * other completed tasks
             unblock             = 1 * newly unblocked tasks
             critical_path_bonus = 1.5 * downstream tasks of each completed task
-            skill_match         = 0.5 * accepted exact-skill assignments
+            skill_match         = 0.5 * accepted exact-skill assignments that change
+                                  the employee's task (prev_assignments)
             time_cost           = -0.25
             overdue             = -3 * overdue critical-path tasks (see _is_overdue)
             burnout             = -(avg_burnout - 0.6) * 2 when avg_burnout > 0.6
@@ -1117,9 +1119,13 @@ class AdaptiveProjectManagerEnv(Environment):
             if downstream > 0:
                 breakdown["critical_path_bonus"] += self.REWARD_CRITICAL_PATH_BONUS * downstream
 
-        # Reward for good skill matches, once per accepted assignment
+        # Reward for good skill matches, once per accepted assignment that
+        # changes what the employee works on (a new task, or work for an idle
+        # employee). Restating a standing assignment earns nothing.
         skill_match_count = 0
         for emp_id, task_id in accepted_assignments.items():
+            if prev_assignments.get(emp_id) == task_id:
+                continue
             emp = next((e for e in ps.employees if e.id == emp_id), None)
             task = next((t for t in ps.tasks if t.id == task_id), None)
             if emp and task and task.required_skill in emp.skills:
