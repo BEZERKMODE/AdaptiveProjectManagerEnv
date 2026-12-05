@@ -149,6 +149,19 @@ A risk is a forecast of the scenario's scheduled events linked to it. The events
 
 **`risk_mitigation` (optional, off by default).** The agent can mitigate a risk with the `mitigate_risks` action (see [Risk Mitigation](#risk-mitigation)); `mitigated` then becomes `true` and the risk's linked events happen with reduced impact, or not at all. With the option off nothing sets or reads `mitigated`. `tests/test_risk_mitigation.py` covers it.
 
+### Stakeholders (optional)
+
+```python
+class StakeholderState(BaseModel):
+    id: str
+    name: str
+    influence: float  # > 0, default 1
+    tasks: dict[str, float]  # task id -> weight (> 0)
+    satisfaction: float  # 0-1
+```
+
+A scenario may define several stakeholders (top-level `stakeholders` key). The observation's `stakeholders` lists them with their current satisfaction; it is empty for scenarios without them (every shipped one), which have a single implicit stakeholder tracking the critical path. Each stakeholder judges the project by the delivered share of the work they weight (weight × estimated effort) against the calendar, and the project's `stakeholder_satisfaction` is their influence-weighted mean (README, "Optional Mechanics").
+
 ---
 
 ## Modeling Long-Running Tasks

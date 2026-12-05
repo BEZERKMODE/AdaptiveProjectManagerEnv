@@ -12,9 +12,10 @@ File format (top-level keys):
     task_id, name, seed, total_days, budget_total, daily_burn_rate,
     employees, tasks                 required
     contractor_skills, risks,
-    scheduled_events, sim_config     optional (risks and scheduled_events
+    scheduled_events, sim_config,
+    stakeholders                     optional (risks and scheduled_events
                                      default to empty lists)
-Employees, tasks and risks take the fields of their models; unknown keys
+Employees, tasks, risks and stakeholders take the fields of their models; unknown keys
 anywhere in them are errors, so a typo can't silently fall back to a default.
 A scheduled event may name the risk it belongs to with ``risk_id``
 (tasks/risks.py).
@@ -28,7 +29,7 @@ from typing import Any, Dict, List, Optional, Type, Union
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from ..models import EmployeeState, RiskState, TaskState
+from ..models import EmployeeState, RiskState, StakeholderState, TaskState
 from .skills import DEFAULT_CONTRACTOR_SKILLS
 from .validation import validate_scenario
 
@@ -44,7 +45,7 @@ REQUIRED_KEYS = (
     "employees",
     "tasks",
 )
-OPTIONAL_KEYS = ("contractor_skills", "risks", "scheduled_events", "sim_config")
+OPTIONAL_KEYS = ("contractor_skills", "risks", "scheduled_events", "sim_config", "stakeholders")
 
 # libyaml's loader is much faster; fall back to the pure-Python one
 _Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
@@ -121,6 +122,8 @@ def build_scenario(data: Any, source: str = "<data>") -> Dict[str, Any]:
             value = _models(value, TaskState, "tasks", errors)
         elif key == "risks":
             value = _models(value, RiskState, "risks", errors)
+        elif key == "stakeholders":
+            value = _models(value, StakeholderState, "stakeholders", errors)
         elif key == "scheduled_events":
             value = _events(value, errors)
         config[key] = value

@@ -23,6 +23,7 @@ from ..models import (
     ProjectObservation,
     ProjectState,
     RiskState,
+    StakeholderState,
     TaskState,
 )
 from ..tasks import TASK_REGISTRY, UnknownTaskError, validate_scenario
@@ -44,6 +45,7 @@ from .engine import (
     WorkMixin,
 )
 from .engine.base import stream_rng
+from .engine.stakeholders import aggregate_satisfaction
 from .structured_log import log_event
 
 logger = logging.getLogger(__name__)
@@ -356,8 +358,18 @@ class AdaptiveProjectManagerEnv(
             contractor_hired=False,
             low_priority_deferred=False,
             stakeholder_satisfaction=1.0,
+            stakeholders=[
+                StakeholderState(**s.model_dump())
+                if isinstance(s, StakeholderState)
+                else StakeholderState(**s)
+                for s in self._task_config.get("stakeholders", [])
+            ],
             task_id=task_id_normalized,
         )
+        if self._project_state.stakeholders:
+            self._project_state.stakeholder_satisfaction = aggregate_satisfaction(
+                self._project_state.stakeholders
+            )
 
         self._refresh_productivity_modifiers()
         self._sync_blocked_statuses()

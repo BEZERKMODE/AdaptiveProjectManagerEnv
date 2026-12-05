@@ -7,8 +7,9 @@ tasks, so a duplicate or dangling ID or a dependency cycle anywhere in the
 scenario is caught at reset time instead of silently corrupting an episode.
 Scheduled events are checked against the event types the environment handles
 (EVENT_TYPES) and their fields (including an optional ``risk_id`` linking the
-event to one of the scenario's risks, see tasks/risks.py), and the optional
-``sim_config`` overrides against SimConfig (tasks/sim_config.py).
+event to one of the scenario's risks, see tasks/risks.py), the optional
+``sim_config`` overrides against SimConfig (tasks/sim_config.py), and the
+optional ``stakeholders`` against the scenario's tasks.
 """
 
 from collections import Counter
@@ -240,6 +241,41 @@ def validate_scenario(config: Dict[str, Any], contractor_skills: Iterable[str] =
                     f"task '{task_id}' is mutually exclusive with '{other_id}', "
                     f"but '{other_id}' is not mutually exclusive with '{task_id}'"
                 )
+
+    # Stakeholders, if the scenario defines them: unique ids, positive
+    # influence, and positive weights over known tasks
+    stakeholders = config.get("stakeholders")
+    if stakeholders is not None:
+        if not isinstance(stakeholders, list):
+            errors.append("stakeholders must be a list")
+            stakeholders = []
+        entries = [_as_dict(s) for s in stakeholders if isinstance(s, (dict, BaseModel))]
+        if len(entries) != len(stakeholders):
+            errors.append("every stakeholder must be a mapping")
+        for stakeholder_id, count in Counter(s.get("id") for s in entries).items():
+            if count > 1:
+                errors.append(f"stakeholder id '{stakeholder_id}' is used by {count} stakeholders")
+        for stakeholder in entries:
+            label = f"stakeholder '{stakeholder.get('id')}'"
+            if not isinstance(stakeholder.get("id"), str) or not stakeholder.get("id"):
+                errors.append(f"{label} needs a non-empty string id")
+            influence = stakeholder.get("influence", 1.0)
+            if not _is_number(influence) or influence <= 0:
+                errors.append(f"{label} has influence {influence!r} (expected a positive number)")
+            weights = stakeholder.get("tasks")
+            if not isinstance(weights, dict) or not weights:
+                errors.append(f"{label} needs a non-empty mapping of task ids to weights")
+                continue
+            for task_id, weight in weights.items():
+                if task_id not in tasks_by_id:
+                    errors.append(f"{label} weights unknown task '{task_id}'")
+                if not _is_number(weight) or weight <= 0:
+                    errors.append(
+                        f"{label} has weight {weight!r} for '{task_id}' (expected a positive number)"
+                    )
+            satisfaction = stakeholder.get("satisfaction", 1.0)
+            if not _is_number(satisfaction) or not 0 <= satisfaction <= 1:
+                errors.append(f"{label} has satisfaction {satisfaction!r} (expected 0 to 1)")
 
     # No dependency cycles (they would block their tasks forever)
     for cycle in _dependency_cycles(tasks_by_id):

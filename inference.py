@@ -113,6 +113,7 @@ from apm_env.models import (
     ProjectObservation,
     ProjectState,
     RiskState,
+    StakeholderState,
     TaskState,
 )
 from apm_env.names import DEFAULT_IMAGE
@@ -262,6 +263,17 @@ def optional_mechanics(
             "and the quality score is the share of the delivered effort that shipped clean (0 if "
             f"nothing was delivered). The final score is {_num(1 - QUALITY_WEIGHT)} x the score "
             f"above + {_num(QUALITY_WEIGHT)} x the quality score."
+        )
+    project = e._project_state if isinstance(e, AdaptiveProjectManagerEnv) else None
+    if project is not None and project.stakeholders:
+        lines.append(
+            "STAKEHOLDERS: this project has several stakeholders (listed in each day's "
+            "STAKEHOLDERS section), each caring about some tasks with a weight. Each one's "
+            "satisfaction moves daily with their own weighted share of delivered effort against "
+            "the calendar (+0.02 on schedule, else -0.1 x the gap), and the stakeholder "
+            "satisfaction in the score is their influence-weighted average, so their priorities "
+            "may conflict. A scope cut lowers only the stakeholders who care about the task "
+            "(everyone if nobody does); emergency funding lowers everyone."
         )
     if e.COMMUNICATION_OVERHEAD > 0:
         rate = e.COMMUNICATION_OVERHEAD
@@ -653,6 +665,7 @@ def build_user_prompt(
     message: str,
     extra_context: str = "",
     risks: Optional[Sequence[RiskState]] = None,
+    stakeholders: Optional[Sequence[StakeholderState]] = None,
 ) -> str:
     """
     The user prompt for one day: the project's state and today's events.
@@ -660,7 +673,8 @@ def build_user_prompt(
     extra_context (optional sections from build_prompt_extras) goes after the
     employees, before the closing instruction. risks, when given and not
     empty, are listed after the employees (run_task does so when an optional
-    risk mechanic is on).
+    risk mechanic is on), and so are stakeholders (a scenario that defines
+    several).
     """
 
     # Format tasks
@@ -726,10 +740,24 @@ def build_user_prompt(
     ]
     if risks:
         lines += ["RISKS:", *(_risk_line(r, day) for r in risks), ""]
+    if stakeholders:
+        lines += ["STAKEHOLDERS:", *(_stakeholder_line(s) for s in stakeholders), ""]
     if extra_context:
         lines += [extra_context, ""]
     lines.append("Decide your action for today. Reply with JSON only.")
     return "\n".join(lines)
+
+
+def _stakeholder_line(stakeholder: StakeholderState) -> str:
+    """One stakeholder for the user prompt's STAKEHOLDERS section."""
+    weights = ", ".join(
+        f"{task_id}: {weight:g}"
+        for task_id, weight in sorted(stakeholder.tasks.items(), key=lambda kv: (-kv[1], kv[0]))
+    )
+    return (
+        f"  {stakeholder.id}: {stakeholder.name} | influence={stakeholder.influence:g} | "
+        f"satisfaction={stakeholder.satisfaction:.2f} | cares about {{{weights}}}"
+    )
 
 
 def _risk_line(risk: RiskState, day: int) -> str:
@@ -1009,14 +1037,15 @@ def get_model_action(
     system_prompt: str = SYSTEM_PROMPT,
     action_schema: Optional[Dict[str, Any]] = None,
     risks: Optional[List[RiskState]] = None,
+    stakeholders: Optional[List[StakeholderState]] = None,
 ) -> ProjectAction:
     """
     Get the day's action from the LLM.
 
     extra_context is added to the user prompt (see build_prompt_extras).
     system_prompt and action_schema default to SYSTEM_PROMPT and
-    action_json_schema() (the shipped scenarios' rules); risks, when given,
-    are listed in the user prompt.
+    action_json_schema() (the shipped scenarios' rules); risks and
+    stakeholders, when given, are listed in the user prompt.
 
     Transient request errors are retried (request_completion). When the call
     still fails or the reply is not a valid action, fall back to the
@@ -1039,6 +1068,7 @@ def get_model_action(
         message=message,
         extra_context=extra_context,
         risks=risks,
+        stakeholders=stakeholders,
     )
 
     messages: List[ChatCompletionMessageParam] = [
@@ -1169,6 +1199,7 @@ async def run_task(
                 system_prompt=system_prompt,
                 action_schema=action_schema,
                 risks=obs.risks if show_risks else None,
+                stakeholders=obs.stakeholders,
             )
 
             # Execute action

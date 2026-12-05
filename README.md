@@ -241,6 +241,21 @@ sim_config:
 | `quality_tracking` | `false` | Each day of work on a task has a quality from 0 to 1: the workers' mean skill match (× `quality_burnout_factor`, 0.7, for a worker above 0.8 burnout), × `quality_overtime_factor` (0.8) on an overtime day; with 2+ people on the task, review recovers `quality_pair_bonus` (50%) of what is missing. A done task's `quality` is the average over its work, weighted by the work done each day, and the observation's `quality` field reports `work_quality`, the effort-weighted quality delivered so far. At release (the end of the episode) each done task escapes a bug with probability (1 − quality) × `quality_bug_rate` (1.0), drawn from its own seeded random stream (so better quality never produces more bugs); the **quality score** is the share of the delivered effort that shipped clean (0 if nothing was delivered). The final observation's `quality` adds `escaped_bugs`, `quality_score` and `quality_weight`, and **the final score includes it**: 0.9 × the usual score + 0.1 × the quality score, before the scenario's adjustments (a scenario-level rule in `apm_env/graders/base_grader.py`; shipped scenarios are unaffected, so `SCORING_VERSION` stays 2). Technical debt (bug tasks during the episode) works as before. |
 | `communication_overhead` | `0` | A team-wide cost of communication that grows with the number of people working, on top of the per-task coordination factor: each day all work is multiplied by 1 / (1 + rate × n(n−1)/2), where n is the number of people working that day (available and assigned to a task in progress) and n(n−1)/2 the number of channels between them. With 0.02, 3 people work at 94%, 5 at 83%, 8 at 64%. Idle, resting and absent people don't count, so a smaller team in parallel can outpace a larger one. |
 
+**Several stakeholders (scenario key).** Instead of the single implicit stakeholder who tracks the critical path, a scenario may define `stakeholders` (top level, next to `risks`), each with an `id`, a `name`, an `influence` (default 1) and `tasks`, a mapping of the task ids they care about (including tasks added by events) to positive weights; an optional `satisfaction` sets where they start (default 1.0):
+
+```yaml
+stakeholders:
+  - id: sales
+    name: Head of Sales
+    influence: 2
+    tasks: {task_3: 2, task_5: 1}
+  - id: platform
+    name: Head of Platform
+    tasks: {task_2: 1, task_4: 1}
+```
+
+Each stakeholder's satisfaction follows their own progress (their weight × estimated effort of the tasks delivered, over all they weight) by the usual daily rule (+0.02 on schedule, −0.1 × the gap behind it), so stakeholders who care about different work pull the plan in different directions. The project's `stakeholder_satisfaction`, which the grader uses, is the influence-weighted mean of theirs. Emergency funding lowers every stakeholder; a scope cut lowers the stakeholders who weight the cut task (everyone if nobody does). The observation's `stakeholders` lists them with their current satisfaction, and the LLM prompt describes and lists them. Without the key nothing changes (validated: unique ids, known tasks, positive weights and influence).
+
 **How events link to risks.** A scheduled event may name its risk with `risk_id` (the risk must exist, have a `trigger_day`, and the event can't be before it; one risk can have several events, including later follow-ups). An event without `risk_id` belongs to the one risk whose `trigger_day` is the event's day, if there is exactly one; otherwise it belongs to no risk. The shipped scenarios use the implicit link (one risk and one event per day). The rule is `apm_env/tasks/risks.py`.
 
 When the LLM baseline (`inference.py`) runs in process, its system prompt describes the optional mechanics the scenario turns on; the default prompt describes none.
@@ -341,6 +356,7 @@ class ProjectObservation(BaseModel):
     tasks: List[TaskState]  # Full task details
     employees: List[EmployeeState]  # Full employee details
     risks: List[RiskState]  # Active risks
+    stakeholders: List[StakeholderState]  # Scenario-defined stakeholders, if any (else [])
     message: str  # Recent events
     done: bool  # Episode complete
     reward: float  # Step reward: clip(dense raw / 40, -1, 1), + 20 x final_score on the final step

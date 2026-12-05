@@ -208,6 +208,37 @@ class RiskState(BaseModel):
     )
 
 
+class StakeholderState(BaseModel):
+    """
+    One of a scenario's stakeholders (optional; see ProjectState.stakeholders).
+
+    A stakeholder cares about some tasks, with a weight for each, and judges
+    the project by the delivered share of that work (weight x estimated
+    effort); their satisfaction moves with it day by day, like the single
+    stakeholder's. Stakeholders with different weights pull the project in
+    different directions. The project's stakeholder_satisfaction is the
+    influence-weighted mean of theirs.
+    """
+
+    id: str = Field(..., description="Unique stakeholder identifier")
+    name: str = Field(default="", description="Who the stakeholder is (e.g. 'Head of Sales')")
+    influence: float = Field(
+        default=1.0,
+        gt=0.0,
+        description="Weight of this stakeholder in the project's stakeholder_satisfaction",
+    )
+    tasks: Dict[str, Annotated[float, Field(gt=0.0)]] = Field(
+        ...,
+        description=(
+            "Task id -> how much the stakeholder cares about it (> 0); tasks not listed "
+            "don't count for them"
+        ),
+    )
+    satisfaction: float = Field(
+        default=1.0, ge=0.0, le=1.0, description="This stakeholder's satisfaction (0-1)"
+    )
+
+
 class ProjectState(BaseModel):
     """Complete project state."""
 
@@ -250,7 +281,18 @@ class ProjectState(BaseModel):
         default=False, description="Whether the one-time emergency funding has been granted"
     )
     stakeholder_satisfaction: float = Field(
-        default=1.0, description="Stakeholder satisfaction (0-1)"
+        default=1.0,
+        description=(
+            "Stakeholder satisfaction (0-1); with several stakeholders, the "
+            "influence-weighted mean of theirs"
+        ),
+    )
+    stakeholders: List[StakeholderState] = Field(
+        default_factory=list,
+        description=(
+            "The scenario's stakeholders, if it defines several (optional); empty means "
+            "one implicit stakeholder who tracks the critical path"
+        ),
     )
     reprioritizations_used: int = Field(
         default=0, description="Tasks escalated to critical so far this episode"
@@ -370,6 +412,13 @@ class ProjectObservation(Observation):
     tasks: List[TaskState] = Field(default_factory=list, description="All task states")
     employees: List[EmployeeState] = Field(default_factory=list, description="All employee states")
     risks: List[RiskState] = Field(default_factory=list, description="All risk states")
+    stakeholders: List[StakeholderState] = Field(
+        default_factory=list,
+        description=(
+            "The scenario's stakeholders and their satisfaction, if it defines several; "
+            "empty otherwise"
+        ),
+    )
     message: str = Field(default="", description="Status message about recent events")
     critical_path_progress: float = Field(default=0.0, description="Critical path completion (0-1)")
     # Final score field - populated when episode ends (workaround for OpenEnv metadata serialization)
