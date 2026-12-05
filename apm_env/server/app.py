@@ -48,7 +48,7 @@ from ..models import ProjectAction, ProjectObservation
 from ..names import ENV_NAME
 from ..tasks import UnknownTaskError
 from .custom_gradio_ui import build_gradio_ui
-from .environment import AdaptiveProjectManagerEnv
+from .environment import AdaptiveProjectManagerEnv, EpisodeNotStartedError
 from .info import TasksResponse, VersionResponse, tasks, version_info
 from .structured_log import RequestIdMiddleware, configure_logging
 
@@ -128,6 +128,10 @@ def build_app(
     # not a 500 with a traceback (covers POST /reset and POST /web/reset; the
     # WebSocket already answers with an error message carrying the same text).
     application.add_exception_handler(UnknownTaskError, unknown_task_response)
+    # POST /step without a session: OpenEnv's HTTP endpoints build a fresh
+    # environment per request, so there is no episode to step. 409 pointing at
+    # the WebSocket session API rather than a 500.
+    application.add_exception_handler(EpisodeNotStartedError, episode_not_started_response)
     application.add_middleware(RequestIdMiddleware)
     application.add_api_route(
         "/tasks", tasks, methods=["GET"], response_model=TasksResponse, tags=["Environment Info"]
@@ -154,6 +158,24 @@ async def unknown_task_response(request: Request, exc: Exception) -> JSONRespons
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content={"detail": str(exc), "task_id": exc.task_id, "available": exc.available},
+    )
+
+
+# Why POST /step can't continue an episode started by POST /reset.
+NO_EPISODE_HINT = (
+    "No episode in progress. Over HTTP, POST /reset and POST /step each run on a "
+    "fresh environment, so an episode cannot span requests. For multi-step "
+    "episodes use the WebSocket session API at /ws (e.g. AdaptiveProjectManagerClient "
+    "from apm_env.client), which keeps one environment per connection."
+)
+
+
+async def episode_not_started_response(request: Request, exc: Exception) -> JSONResponse:
+    """409 response for EpisodeNotStartedError, pointing at the WebSocket API."""
+    assert isinstance(exc, EpisodeNotStartedError)
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content={"detail": NO_EPISODE_HINT, "error": str(exc), "websocket": "/ws"},
     )
 
 

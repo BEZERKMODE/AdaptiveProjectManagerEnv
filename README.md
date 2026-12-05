@@ -341,6 +341,8 @@ Besides OpenEnv's standard routes (`POST /reset`, `POST /step`, `GET /state`, `G
 
 An unknown `task_id` in `POST /reset` is a `422` whose body names the valid ids (`{"detail": "Unknown task_id 'nope'. Available: easy, small_web_launch, ...", "task_id": "nope", "available": [...]}`); over the WebSocket it is an `error` message with the same text, and the session stays open.
 
+`POST /step` over plain HTTP cannot continue an episode: OpenEnv's HTTP endpoints build a fresh environment for every request, so there is never an episode to step. Such a request is a `409` whose `detail` says so and points to the WebSocket session API (`WS /ws`, as used by `AdaptiveProjectManagerClient`), which keeps one environment per connection for multi-step episodes. `POST /reset` alone works over HTTP (for example, to look at a scenario's first observation).
+
 ```console
 $ curl -s localhost:8000/tasks
 {"tasks": [{"task_id": "easy", "aliases": ["small_web_launch"], "name": "Small Web Launch",

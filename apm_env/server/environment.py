@@ -50,6 +50,18 @@ logger = logging.getLogger(__name__)
 _DEFAULTS = SimConfig()
 
 
+class EpisodeNotStartedError(RuntimeError):
+    """step() (or get_project_state()) was called before reset().
+
+    A RuntimeError, so existing callers keep working; the server turns it into
+    a 409 response instead of a 500. Over HTTP this is what POST /step without
+    a session always hits: OpenEnv builds a fresh environment per request.
+    """
+
+    def __init__(self) -> None:
+        super().__init__("Environment not initialized. Call reset() first.")
+
+
 class AdaptiveProjectManagerEnv(
     ObservationMixin,
     EventsMixin,
@@ -356,7 +368,7 @@ class AdaptiveProjectManagerEnv(
             ProjectObservation with updated state
         """
         if self._project_state is None:
-            raise RuntimeError("Environment not initialized. Call reset() first.")
+            raise EpisodeNotStartedError()
 
         if self._done:
             return self._create_observation()
@@ -453,5 +465,5 @@ class AdaptiveProjectManagerEnv(
     def get_project_state(self) -> ProjectState:
         """Get the full project state for grading."""
         if self._project_state is None:
-            raise RuntimeError("Environment not initialized. Call reset() first.")
+            raise EpisodeNotStartedError()
         return self._project_state
