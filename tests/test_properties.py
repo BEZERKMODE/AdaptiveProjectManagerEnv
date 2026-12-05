@@ -15,9 +15,9 @@ from hypothesis import strategies as st
 
 from apm_env.models import Assignment, ProjectAction
 from apm_env.server.environment import AdaptiveProjectManagerEnv
-from apm_env.tasks import TASK_REGISTRY
+from apm_env.tasks import SHIPPED_SCENARIOS, TASK_REGISTRY
 
-SCENARIOS = ("easy", "medium", "hard")
+SCENARIOS = SHIPPED_SCENARIOS
 CONTINGENCIES = (
     "none",
     "request_overtime",

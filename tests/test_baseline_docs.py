@@ -11,8 +11,13 @@ from pathlib import Path
 
 import pytest
 
+from apm_env.tasks import SHIPPED_SCENARIOS
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SCENARIOS = ("easy", "medium", "hard")
+SCENARIOS = SHIPPED_SCENARIOS
+# The README's main table has the original three; a second table ("More
+# scenarios") has the ones added after them, in SHIPPED_SCENARIOS order.
+README_TABLES = (SCENARIOS[:3], SCENARIOS[3:])
 
 
 def _scores():
@@ -35,10 +40,14 @@ def _cell(cell, bold=False):
         ("heuristic", "Heuristic", True),
     ],
 )
-def test_the_readme_baseline_table_is_current(policy, label, bold):
+def test_the_readme_baseline_tables_are_current(policy, label, bold):
     scores = _scores()[policy]
-    row = f"| {label} | " + " | ".join(_cell(scores[s], bold) for s in SCENARIOS) + " |"
-    assert row in (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    for scenarios in README_TABLES:
+        if not scenarios:
+            continue
+        row = f"| {label} | " + " | ".join(_cell(scores[s], bold) for s in scenarios) + " |"
+        assert row in readme, scenarios
 
 
 @pytest.mark.parametrize(

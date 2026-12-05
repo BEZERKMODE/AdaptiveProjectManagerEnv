@@ -1,7 +1,7 @@
 # Task Design for `AdaptiveProjectManagerEnv`
 
-This document defines the three benchmark tasks used to evaluate agents in `AdaptiveProjectManagerEnv`.
-The tasks are intentionally progressive: each level adds a new planning challenge instead of only increasing size.
+This document defines the hand-authored benchmark tasks used to evaluate agents in `AdaptiveProjectManagerEnv`.
+The first three are intentionally progressive: each level adds a new planning challenge instead of only increasing size. The scenarios after them each model a different kind of project, with a stated difficulty tier. (Procedurally generated scenarios are described in the README, under Generated Scenarios.)
 Each scenario is defined as data in `apm_env/tasks/scenarios/<name>.yaml` (format in `apm_env/tasks/loader.py`) and checked by `apm_env/tasks/validation.py` when it is loaded.
 
 ## At a Glance
@@ -11,6 +11,7 @@ Each scenario is defined as data in `apm_env/tasks/scenarios/<name>.yaml` (forma
 | Easy | `small_web_launch` | Basic assignment and dependency handling |
 | Medium | `startup_mvp_crunch` | Tradeoff reasoning under moderate uncertainty |
 | Hard | `enterprise_migration_crisis` | Long-horizon planning under interacting disruptions |
+| Medium | `mobile_app_launch` | Criticality vs priority, competing stakeholders |
 
 Expected policy ordering is:
 
@@ -282,6 +283,84 @@ Agents must plan several steps ahead rather than maximize immediate reward.
 | Idle (never acts) | 0.184 |
 | Heuristic baseline | 0.425 |
 | Strong agent (target, not measured) | 0.55–0.70 |
+
+## Mobile App Launch — `mobile_app_launch` (medium)
+
+### Objective
+
+Take a consumer mobile app from design to the app stores by a launch date marketing has already announced.
+
+### Why This Task Exists
+
+Priority is not the same as criticality, and the people paying for the project want different things:
+
+- the store submission (critical) waits on the store listing, a *low*-priority design task, so a priority-first plan leaves the release blocked;
+- both frontend people are needed on the core screens, and an app store privacy review adds a frontend task with a deadline in the middle of that work;
+- three stakeholders (product, marketing, engineering) weight different tasks, so delivering the critical path while skipping the listing or the notifications still costs satisfaction.
+
+### Configuration
+
+| Property | Value |
+| --- | --- |
+| Employees | 4 |
+| Tasks | 10 (+1 added on day 7) |
+| Deadline | 18 days |
+| Budget | 88,000 (burn 4,000/day) |
+| Max Episode Length | 18 steps |
+| Random Seed | 2024 |
+| Contractor skills | frontend, qa, devops |
+| Grader | base grader |
+
+### Team
+
+| Employee | Skills |
+| --- | --- |
+| Maya | ui_design, frontend |
+| Theo | frontend, api |
+| Nina | backend, api, database |
+| Omar | testing, qa, devops |
+
+### Task List
+
+| Task ID | Description | Skill | Effort | Depends On | Priority | Critical path |
+| --- | --- | --- | --- | --- | --- | --- |
+| task_1 | App UX Design | ui_design | 2 | None | High | Yes |
+| task_2 | Mobile Backend API | api | 3 | None | Critical | Yes |
+| task_3 | User Accounts | backend | 2 | task_2 | High | Yes |
+| task_4 | Core App Screens | frontend | 3.5 | task_1 | Critical | Yes |
+| task_5 | Push Notifications | backend | 2 | task_3 | Medium | No |
+| task_6 | Offline Sync | frontend | 1.5 | task_2, task_4 | Medium | No |
+| task_7 | Release Pipeline | devops | 2 | None | High | No |
+| task_8 | Beta Testing | qa | 2 | task_3, task_4, task_7 | Critical | Yes |
+| task_9 | App Store Listing | ui_design | 1 | task_1 | Low | No |
+| task_10 | Store Submission | devops | 1 | task_8, task_9 | Critical | Yes |
+
+### Scheduled Events
+
+| Day | Event |
+| --- | --- |
+| 4 | Maya (the only designer) is unavailable for 2 days |
+| 7 | App store privacy review: `task_11` Privacy Consent Flow (frontend, 2, critical, due day 11) is added |
+| 10 | Beta testers find crashes on older devices: Beta Testing +2 effort |
+
+### Stakeholders
+
+| Stakeholder | Influence | Cares about |
+| --- | --- | --- |
+| Head of Product | 1.0 | Core App Screens (3), Push Notifications (2), Offline Sync (2) |
+| Marketing Lead | 1.0 | App Store Listing (3), Store Submission (3) |
+| Engineering Manager | 0.5 | Release Pipeline (1), Beta Testing (2), Privacy Consent Flow (2) |
+
+### Baseline Performance
+
+| Policy | Score |
+| --- | --- |
+| Random (seeds 0–9) | 0.189 ± 0.032 |
+| Idle (never acts) | 0.269 |
+| Heuristic baseline | 0.551 |
+| Strong agent (target, not measured) | 0.80+ |
+
+The heuristic finishes everything except the store submission: it ranks the low-priority listing last and only gets to it on day 17, so the critical submission can't be finished by the deadline, and it earns no deadline credit.
 
 ---
 

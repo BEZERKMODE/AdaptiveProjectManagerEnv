@@ -5,9 +5,10 @@ import pytest
 from apm_env.client import AdaptiveProjectManagerClient
 from apm_env.models import Assignment, ProjectAction
 from apm_env.server.environment import AdaptiveProjectManagerEnv
+from apm_env.tasks import SHIPPED_SCENARIOS
 from inference import get_heuristic_action
 
-TASK_IDS = ("easy", "medium", "hard")
+TASK_IDS = SHIPPED_SCENARIOS
 
 
 def _task(env, task_id):

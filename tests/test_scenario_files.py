@@ -10,7 +10,7 @@ import yaml
 from pydantic import BaseModel
 
 from apm_env.models import EmployeeState, RiskState, TaskState
-from apm_env.tasks import TASK_REGISTRY, is_seeded
+from apm_env.tasks import SHIPPED_SCENARIOS, TASK_REGISTRY, is_seeded
 from apm_env.tasks.loader import (
     SCENARIO_DIR,
     build_scenario,
@@ -19,7 +19,7 @@ from apm_env.tasks.loader import (
     scenario_path,
 )
 
-SHIPPED = ("easy", "medium", "hard")
+SHIPPED = SHIPPED_SCENARIOS
 
 # sha256 of each loaded scenario in canonical form (see _canonical). Recorded
 # when the scenarios moved from Python modules (tasks/easy.py, ...) to YAML
@@ -30,6 +30,8 @@ FINGERPRINTS = {
     "easy": "8eaad4f2232000655d2554f0821b0b84cb8280695345faf2e7dc10b44be8cb7a",
     "medium": "b1e7b72a8672240619a1f358c98ba95432583fc2fe1a2c588795533e64081931",
     "hard": "4444dda153a5de9578bd5fdf043e36e87a0e3b0c161d04c248e009578b275471",
+    # Scenarios added later (plan #108-#111), recorded when they were added
+    "mobile_app_launch": "c66a95536bde4e5e903f27412ca7e3a5b7232a4e29f6a5178ac9864ff8072d1f",
 }
 
 
@@ -86,6 +88,8 @@ def test_every_scenario_file_is_registered():
         ("startup_mvp_crunch", "medium"),
         ("hard", "hard"),
         ("enterprise_migration_crisis", "hard"),
+        ("mobile_app_launch", "mobile_app_launch"),
+        ("mobile", "mobile_app_launch"),
     ],
 )
 def test_registry_loads_the_scenario_files(alias, name):
@@ -97,6 +101,8 @@ def test_registry_loads_the_scenario_files(alias, name):
         "startup_mvp_crunch",
         "hard",
         "enterprise_migration_crisis",
+        "mobile_app_launch",
+        "mobile",
     }
     assert TASK_REGISTRY[alias]() == load_scenario(name)
 

@@ -15,8 +15,9 @@ from apm_env.policies import (
 )
 from apm_env.policies.heuristic import REST_BURNOUT
 from apm_env.server.environment import AdaptiveProjectManagerEnv
+from apm_env.tasks import SHIPPED_SCENARIOS
 
-TASK_IDS = ("easy", "medium", "hard")
+TASK_IDS = SHIPPED_SCENARIOS
 
 
 def _play(policy: Policy, task_id: str, seed=None):
@@ -79,7 +80,7 @@ def test_make_policy_rejects_unknown_names():
 
 def test_heuristic_scores_are_pinned():
     # Same numbers as the golden trajectories (tests/golden/), recorded from this policy.
-    scores = {t: _play(HeuristicPolicy(), t)[1].final_score for t in TASK_IDS}
+    scores = {t: _play(HeuristicPolicy(), t)[1].final_score for t in ("easy", "medium", "hard")}
     assert scores == pytest.approx({"easy": 0.8934, "medium": 0.6277, "hard": 0.4250}, abs=1e-4)
 
 
