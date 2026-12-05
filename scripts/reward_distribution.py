@@ -1,8 +1,8 @@
 """
 Measure the distribution of raw (unscaled) step rewards across rollouts.
 
-Runs the heuristic policy from inference.py, a seeded random policy and an
-idle policy (never assigns anyone, which maximizes overdue penalties) over
+Runs the heuristic policy, a seeded random policy and an idle policy (never
+assigns anyone, which maximizes overdue penalties) from apm_env.policies over
 every scenario, collects each step's raw reward (observation.raw_reward) and
 prints its percentiles, plus how each candidate scaling would treat it: the
 share of steps a hard clip would saturate, and the scaled value of the
@@ -15,79 +15,25 @@ Usage (from the repository root):
 
 import argparse
 import math
-import random
 import sys
 from pathlib import Path
-from typing import Callable, Dict, List
+from typing import Dict, List
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from apm_env.models import Assignment, ProjectAction, ProjectObservation  # noqa: E402
+from apm_env.policies import HeuristicPolicy, IdlePolicy, Policy, RandomPolicy  # noqa: E402
 from apm_env.server.environment import AdaptiveProjectManagerEnv  # noqa: E402
-from inference import get_heuristic_action  # noqa: E402
 
 SCENARIOS = ("easy", "medium", "hard")
-CONTINGENCIES = (
-    "none",
-    "request_overtime",
-    "hire_contractor",
-    "defer_low_priority_work",
-    "request_emergency_funding",
-)
 
 
-def heuristic_policy(obs: ProjectObservation) -> ProjectAction:
-    return get_heuristic_action(
-        tasks=obs.tasks,
-        employees=obs.employees,
-        day=obs.day,
-        days_remaining=obs.days_remaining,
-        average_burnout=obs.average_burnout,
-    )
-
-
-def idle_policy(obs: ProjectObservation) -> ProjectAction:
-    return ProjectAction()
-
-
-def make_random_policy(rng: random.Random) -> Callable[[ProjectObservation], ProjectAction]:
-    """
-    Random policy over valid-shaped actions.
-
-    Each available employee is assigned to a random workable task with
-    probability 0.7 (otherwise left alone); the contingency is "none" 80% of
-    the time; occasionally a random task is escalated.
-    """
-
-    def policy(obs: ProjectObservation) -> ProjectAction:
-        done = {t.id for t in obs.tasks if t.status == "done"}
-        workable = [
-            t.id
-            for t in obs.tasks
-            if t.status in ("todo", "in_progress") and all(d in done for d in t.dependencies)
-        ]
-        assignments = []
-        for emp in obs.employees:
-            if emp.available and workable and rng.random() < 0.7:
-                assignments.append(Assignment(employee_id=emp.id, task_id=rng.choice(workable)))
-        contingency = "none" if rng.random() < 0.8 else rng.choice(CONTINGENCIES[1:])
-        reprioritized = [rng.choice(obs.tasks).id] if rng.random() < 0.1 else []
-        return ProjectAction(
-            assignments=assignments,
-            reprioritized_tasks=reprioritized,
-            contingency_action=contingency,
-        )
-
-    return policy
-
-
-def rollout(task_id: str, policy: Callable[[ProjectObservation], ProjectAction]) -> List[float]:
+def rollout(task_id: str, policy: Policy) -> List[float]:
     env = AdaptiveProjectManagerEnv()
     obs = env.reset(task_id=task_id)
     raws = []
     while not obs.done:
-        obs = env.step(policy(obs))
+        obs = env.step(policy.act(obs))
         raws.append(obs.raw_reward)
     return raws
 
@@ -130,17 +76,17 @@ def main() -> int:
 
     per_policy: Dict[str, List[float]] = {"heuristic": [], "idle": [], "random": []}
     for task_id in SCENARIOS:
-        heuristic = rollout(task_id, heuristic_policy)
+        heuristic = rollout(task_id, HeuristicPolicy())
         per_policy["heuristic"].extend(heuristic)
         summarize(f"{task_id} / heuristic", heuristic)
 
-        idle = rollout(task_id, idle_policy)
+        idle = rollout(task_id, IdlePolicy())
         per_policy["idle"].extend(idle)
         summarize(f"{task_id} / idle", idle)
 
         random_raws: List[float] = []
         for seed in range(args.episodes):
-            random_raws.extend(rollout(task_id, make_random_policy(random.Random(seed))))
+            random_raws.extend(rollout(task_id, RandomPolicy(seed)))
         per_policy["random"].extend(random_raws)
         summarize(f"{task_id} / random x{args.episodes}", random_raws)
 

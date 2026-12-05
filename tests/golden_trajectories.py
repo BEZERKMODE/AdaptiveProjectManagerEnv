@@ -19,6 +19,7 @@ from typing import Any, Dict, List
 
 from apm_env.graders import SCORING_VERSION
 from apm_env.models import ProjectAction, ProjectObservation
+from apm_env.policies import HeuristicPolicy
 from apm_env.server.environment import AdaptiveProjectManagerEnv
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
@@ -37,19 +38,13 @@ def golden_path(task_id: str) -> Path:
 
 def record_heuristic_actions(task_id: str) -> List[Dict[str, Any]]:
     """Run the heuristic policy once and return the actions it took, as dicts."""
-    from inference import get_heuristic_action
-
+    policy = HeuristicPolicy()
     env = AdaptiveProjectManagerEnv()
     obs = env.reset(task_id=task_id)
+    policy.reset()
     actions = []
     while not obs.done:
-        action = get_heuristic_action(
-            tasks=obs.tasks,
-            employees=obs.employees,
-            day=obs.day,
-            days_remaining=obs.days_remaining,
-            average_burnout=obs.average_burnout,
-        )
+        action = policy.act(obs)
         actions.append(action.model_dump(exclude={"metadata"}))
         obs = env.step(action)
     return actions

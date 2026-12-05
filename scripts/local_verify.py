@@ -100,23 +100,20 @@ def test_task_validation() -> bool:
 
 def generate_heuristic_log() -> str:
     """Run every scenario in-process with the heuristic policy and capture the log."""
+    from apm_env.policies import HeuristicPolicy
     from apm_env.server.environment import AdaptiveProjectManagerEnv
-    from inference import TASKS, get_heuristic_action, log_end, log_start, log_step
+    from inference import TASKS, log_end, log_start, log_step
 
+    policy = HeuristicPolicy()
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
         for task_id in TASKS:
             env = AdaptiveProjectManagerEnv()
             obs = env.reset(task_id=task_id)
+            policy.reset()
             log_start(task=task_id)
             while not obs.done:
-                action = get_heuristic_action(
-                    tasks=obs.tasks,
-                    employees=obs.employees,
-                    day=obs.day,
-                    days_remaining=obs.days_remaining,
-                    average_burnout=obs.average_burnout,
-                )
+                action = policy.act(obs)
                 obs = env.step(action)
                 log_step(
                     day=obs.day,

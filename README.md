@@ -568,6 +568,10 @@ One-time maintainer setup:
 │   │   ├── sim_config.py            # SimConfig: tuning constants, overridable per scenario
 │   │   ├── skills.py                # Skill matching and related skills
 │   │   └── validation.py            # Scenario validation
+│   ├── policies/                    # Rule-based policies: Policy interface (reset/act)
+│   │   ├── heuristic.py             #   HeuristicPolicy, the baseline (inference.py's fallback)
+│   │   ├── random_policy.py         #   RandomPolicy (seeded)
+│   │   └── idle.py                  #   IdlePolicy (never acts)
 │   └── graders/
 │       ├── base_grader.py           # Shared multi-dimensional scoring
 │       ├── easy_grader.py           # Easy task grader
