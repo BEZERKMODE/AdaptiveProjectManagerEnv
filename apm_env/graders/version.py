@@ -48,6 +48,11 @@ Version history:
            early-finish bonus, so failing early can't lock in a better score
            (found by the exploit suite: permanent overtime on hard collapsed
            the team sooner and outscored the heuristic)
+         - the final step's reward also pays a terminal reward of
+           800 x final score in raw units (reward_breakdown
+           "terminal_score"), i.e. 20 x final score after scaling, scaled
+           but not clipped, so the episode return follows the final score
+           (final scores unchanged)
 """
 
 SCORING_VERSION = "2"

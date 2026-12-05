@@ -54,16 +54,16 @@ If the step reward encourages one behavior but the final grader rewards somethin
 
 The environment produces two signals:
 
-- every `step()` returns a **step reward** $R_t \in [-1, 1]$ (the observation's `reward`), with its unscaled value $R^{\text{raw}}_t$ (`raw_reward`) and a per-component breakdown (`reward_breakdown`);
+- every `step()` returns a **step reward** $R_t$ (the observation's `reward`), with its unscaled value $R^{\text{raw}}_t$ (`raw_reward`) and a per-component breakdown (`reward_breakdown`);
 - the final observation also carries the **final score** $F \in [0, 1]$ (`final_score`).
 
-The environment never adds $F$ to the step rewards: the last step's reward is an ordinary step reward. How to combine them is up to the trainer. A common choice is
+The final step's reward also pays a **terminal reward** of $20F$ (see [Terminal Reward](#terminal-reward)), so the undiscounted return $\sum_t R_t$ already combines the dense shaping with the outcome:
 
 $$
-R_{\text{total}} = \sum_{t=0}^{T-1} \gamma^t R_t + \lambda F
+\sum_{t=0}^{T-1} R_t = \sum_{t=0}^{T-1} D_t + 20F
 $$
 
-where $T$ is the episode length and $\lambda$ weights the outcome. Choose $\lambda$ for your setup. For reference, the heuristic policy in `inference.py` collects an undiscounted step return $\sum_t R_t$ of 0.86 / 1.38 / 1.48 and a final score of 0.91 / 0.43 / 0.24 on easy / medium / hard (the golden trajectories in `tests/golden/`).
+where $D_t$ is the dense (clipped) part of each step's reward and $T$ is the episode length. For reference, the heuristic policy collects a dense return $\sum_t D_t$ of 0.89 / 1.70 / 2.31 and a final score of 0.89 / 0.63 / 0.42 on easy / medium / hard (the golden trajectories in `tests/golden/`), so its return is 18.8 / 14.3 / 10.8.
 
 Dense rewards help the agent learn which daily decisions are good; the final score decides whether the overall project outcome is actually good. Using both avoids two common failures:
 
@@ -79,11 +79,11 @@ Dense rewards help the agent learn which daily decisions are good; the final sco
 Each step simulates one working day. The reward is computed after the day's work, burnout and budget updates:
 
 $$
-R^{\text{raw}}_t = R_{\text{progress}} + R_{\text{efficiency}} - P_{\text{delay}} - P_{\text{burnout}} - P_{\text{reassign}}
+R^{\text{raw}}_t = \underbrace{R_{\text{progress}} + R_{\text{efficiency}} - P_{\text{delay}} - P_{\text{burnout}} - P_{\text{reassign}}}_{D^{\text{raw}}_t} + R^{\text{term}}_t
 $$
 
 $$
-R_t = \operatorname{clip}\left(\frac{R^{\text{raw}}_t}{40}, -1, 1\right)
+R_t = \underbrace{\operatorname{clip}\left(\frac{D^{\text{raw}}_t}{40}, -1, 1\right)}_{D_t} + \frac{R^{\text{term}}_t}{40}, \qquad R^{\text{term}}_t = \begin{cases} 800\,F & \text{on the final step} \\ 0 & \text{otherwise} \end{cases}
 $$
 
 where:
@@ -94,11 +94,27 @@ where:
 - $P_{\text{burnout}}$ penalizes unhealthy team behavior.
 - $P_{\text{reassign}}$ penalizes pulling people off unfinished work.
 
-`reward_breakdown` reports eight components that sum to $R^{\text{raw}}_t$ (penalties negative): `completion`, `unblock` and `critical_path_bonus` make up $R_{\text{progress}}$; `skill_match` is $R_{\text{efficiency}}$; `time_cost` and `overdue` are $P_{\text{delay}}$; `burnout` and `reassignment` are the last two penalties.
+`reward_breakdown` reports nine components that sum to $R^{\text{raw}}_t$ (penalties negative): `completion`, `unblock` and `critical_path_bonus` make up $R_{\text{progress}}$; `skill_match` is $R_{\text{efficiency}}$; `time_cost` and `overdue` are $P_{\text{delay}}$; `burnout` and `reassignment` are the last two penalties; `terminal_score` is $R^{\text{term}}_t$. Every step's reward is in $[-1, 1]$ except the final one, which is in $[-1, 21]$.
 
 ### Scaling
 
 The divisor of 40 comes from measuring $R^{\text{raw}}$ over heuristic, idle and random rollouts of every scenario (`python scripts/reward_distribution.py`, 6,810 steps). It ranged from -6.5 to +35.6. The earlier divisor of 10 saturated 5% of all steps and 15% of the heuristic's, exactly the large completions that unblock the most work, so they all looked alike. With 40, no measured step reaches the clip. The scaling is linear, so the return stays proportional to the sum of raw rewards (a squashing function such as tanh would make splitting completions across days pay); the clip only bounds states no measured rollout reached.
+
+### Terminal Reward
+
+The dense components are shaping: they pay for things that usually lead to a good project, but they don't add up to the grader's verdict. The exploit suite (`tests/test_exploit_policies.py`) found policies that collect more dense reward while scoring lower. On hard, the heuristic plus escalating every task earned a dense return of 1.61 against the heuristic's 1.43 while scoring 0.12 against 0.24 (it finished blockers earlier, which pays more `critical_path_bonus`, and let the production hotfix lapse, which costs the grader 0.08 but the dense reward only -3 a day). With the burnout-aware heuristic, overtime every day and emergency funding every day still earned more dense return than it while scoring 0.02 lower. An RL agent maximizing the return would learn those exploits.
+
+So the final step pays $R^{\text{term}} = 800F$ in raw units (`SimConfig.reward_terminal_score`), $20F$ after scaling. The weight was chosen from measurements (every pair of episodes over the heuristic, the exploit policies and 150 random-policy episodes per scenario that differ in score by at least 0.005, 31,908 pairs):
+
+| Scaled weight $W$ | Pairs where the lower-scoring episode has the higher return | Largest score gap inverted |
+| ---- | ---- | ---- |
+| 0 (dense only) | 15.8% | 0.231 |
+| 5 | 7.0% | 0.197 |
+| 10 | 2.8% | 0.183 |
+| 20 | 1.4% | 0.078 |
+| 40 | 0.5% | 0.038 |
+
+The exploits need $W > 6$; $W = 20$ beats them by more than 3x and makes any score gap above 0.08 decide the return, while the dense part (a return of about -1 to +2.5) still matters within a few hundredths of score, which is what shaping is for. The terminal part is scaled by the same 40 but not clipped: clipping it would flatten exactly the differences it exists to show. `tests/test_reward_scale.py` checks that across the heuristic, idle and 30 random-policy episodes per scenario, an episode scoring 0.1 more always earns a higher return.
 
 ### Notation Summary
 
@@ -106,7 +122,7 @@ The divisor of 40 comes from measuring $R^{\text{raw}}$ over heuristic, idle and
 - $i$: employee index.
 - $T$: episode length in days (at most the scenario's `total_days`).
 - $\gamma$: discount factor (training choice).
-- $\lambda$: final-score weight (training choice).
+- $F$: final score; $20F$ is paid with the final step's reward.
 
 All coefficients are class constants on `AdaptiveProjectManagerEnv`, whose defaults come from `SimConfig` (`apm_env/tasks/sim_config.py`). The shipped scenarios all use the defaults; a scenario may override them with a `sim_config` mapping.
 
@@ -515,7 +531,7 @@ With this discount factor, the agent can learn that:
 Each step returns
 
 $$
-R_t = \operatorname{clip}\left(\frac{R_{\text{progress}} + R_{\text{efficiency}} - P_{\text{delay}} - P_{\text{burnout}} - P_{\text{reassign}}}{40}, -1, 1\right)
+R_t = \operatorname{clip}\left(\frac{R_{\text{progress}} + R_{\text{efficiency}} - P_{\text{delay}} - P_{\text{burnout}} - P_{\text{reassign}}}{40}, -1, 1\right) \; \left(+\, 20F \text{ on the final step}\right)
 $$
 
 and the episode ends with
@@ -524,6 +540,6 @@ $$
 F = \operatorname{clip}\left(0.35C + 0.25T + 0.15B + 0.15H + 0.10S + \text{scenario adjustments}, 0, 1\right)
 $$
 
-Trainers that want a single return can use $\sum_t \gamma^t R_t + \lambda F$ with their own $\gamma$ and $\lambda$.
+The return $\sum_t \gamma^t R_t$ already includes the outcome through the terminal reward; trainers choose $\gamma$.
 
 This design rewards the agent not only for finishing the project, but for finishing it the way a strong human project manager would: critical work first, the right people on the right tasks, a sustainable pace, and a budget that holds.

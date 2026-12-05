@@ -16,6 +16,7 @@ COMPONENTS = (
     "overdue",
     "burnout",
     "reassignment",
+    "terminal_score",
 )
 
 
@@ -49,6 +50,7 @@ def test_breakdown_of_a_completion_that_unblocks_work(easy_env):
         "overdue": 0.0,
         "burnout": 0.0,
         "reassignment": 0.0,
+        "terminal_score": 0.0,  # not the final step
     }
     assert obs.raw_reward == pytest.approx(9.25)
     assert obs.metadata["reward_breakdown"] == obs.reward_breakdown
@@ -98,3 +100,26 @@ def test_breakdown_survives_http_serialization(easy_env):
     parsed = client._parse_result(serialize_observation(obs)).observation
 
     assert parsed.reward_breakdown == obs.reward_breakdown
+
+
+@pytest.mark.parametrize("task_id", ("easy", "medium", "hard"))
+def test_only_the_final_step_pays_the_terminal_reward(task_id):
+    env = AdaptiveProjectManagerEnv()
+    obs = env.reset(task_id=task_id)
+    while not obs.done:
+        obs = env.step(
+            get_heuristic_action(
+                tasks=obs.tasks,
+                employees=obs.employees,
+                day=obs.day,
+                days_remaining=obs.days_remaining,
+                average_burnout=obs.average_burnout,
+            )
+        )
+        if not obs.done:
+            assert obs.reward_breakdown["terminal_score"] == 0.0
+    assert obs.reward_breakdown["terminal_score"] == pytest.approx(
+        env.REWARD_TERMINAL_SCORE * obs.final_score
+    )
+    # Stepping a finished episode pays nothing more
+    assert env.step(ProjectAction()).reward_breakdown["terminal_score"] == 0.0

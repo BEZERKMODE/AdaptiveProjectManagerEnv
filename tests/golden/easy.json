@@ -113,7 +113,8 @@
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
-        "reassignment": 0.0
+        "reassignment": 0.0,
+        "terminal_score": 0.0
       },
       "done": false
     },
@@ -129,7 +130,8 @@
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
-        "reassignment": 0.0
+        "reassignment": 0.0,
+        "terminal_score": 0.0
       },
       "done": false
     },
@@ -145,7 +147,8 @@
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
-        "reassignment": 0.0
+        "reassignment": 0.0,
+        "terminal_score": 0.0
       },
       "done": false
     },
@@ -161,7 +164,8 @@
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
-        "reassignment": 0.0
+        "reassignment": 0.0,
+        "terminal_score": 0.0
       },
       "done": false
     },
@@ -177,7 +181,8 @@
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
-        "reassignment": 0.0
+        "reassignment": 0.0,
+        "terminal_score": 0.0
       },
       "done": false
     },
@@ -193,7 +198,8 @@
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
-        "reassignment": 0.0
+        "reassignment": 0.0,
+        "terminal_score": 0.0
       },
       "done": false
     },
@@ -209,7 +215,8 @@
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
-        "reassignment": 0.0
+        "reassignment": 0.0,
+        "terminal_score": 0.0
       },
       "done": false
     },
@@ -225,7 +232,8 @@
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
-        "reassignment": 0.0
+        "reassignment": 0.0,
+        "terminal_score": 0.0
       },
       "done": false
     },
@@ -241,7 +249,8 @@
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
-        "reassignment": 0.0
+        "reassignment": 0.0,
+        "terminal_score": 0.0
       },
       "done": false
     },
@@ -257,14 +266,15 @@
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
-        "reassignment": 0.0
+        "reassignment": 0.0,
+        "terminal_score": 0.0
       },
       "done": false
     },
     {
       "day": 11,
-      "reward": 0.11875,
-      "raw_reward": 4.75,
+      "reward": 17.985916666666665,
+      "raw_reward": 719.4366666666666,
       "reward_breakdown": {
         "completion": 5.0,
         "unblock": 0.0,
@@ -273,7 +283,8 @@
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
-        "reassignment": 0.0
+        "reassignment": 0.0,
+        "terminal_score": 714.6866666666666
       },
       "done": true
     }

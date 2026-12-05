@@ -87,8 +87,16 @@ def test_rewards_and_final_score_stay_in_bounds(case):
     env, observations = _run(task_id, actions)
 
     for obs in observations[1:]:
-        assert -1.0 <= obs.reward <= 1.0
-        assert obs.reward == pytest.approx(env._scale_reward(obs.raw_reward))
+        terminal = obs.reward_breakdown["terminal_score"]
+        if obs.done:
+            # The final step adds the unclipped terminal reward
+            assert terminal == pytest.approx(env.REWARD_TERMINAL_SCORE * obs.final_score)
+            dense = obs.reward - terminal / env.REWARD_NORMALIZE_FACTOR
+            assert -1.0 - 1e-9 <= dense <= 1.0 + 1e-9
+        else:
+            assert terminal == 0.0
+            assert -1.0 <= obs.reward <= 1.0
+        assert obs.reward == pytest.approx(env._scale_reward(obs.raw_reward, terminal=terminal))
         assert sum(obs.reward_breakdown.values()) == pytest.approx(obs.raw_reward, abs=1e-9)
         assert 0.0 <= obs.project_completion <= 1.0
         assert 0.0 <= obs.average_burnout <= 1.0

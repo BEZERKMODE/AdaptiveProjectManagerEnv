@@ -216,11 +216,15 @@ The reward has two components: **dense step rewards** that shape daily behavior,
 ### Step Reward
 
 ```
-R_raw = 5·Ccrit + 2·Cnorm + 1·Unblocked + 1.5·Downstream + 0.5·Umatch − 0.25 − 3·Overdue − Pburnout − 0.5·Reassign
-R     = clip(R_raw / 40, −1, 1)
+D_raw = 5·Ccrit + 2·Cnorm + 1·Unblocked + 1.5·Downstream + 0.5·Umatch − 0.25 − 3·Overdue − Pburnout − 0.5·Reassign
+T_raw = 800 · final_score on the final step, else 0
+R_raw = D_raw + T_raw
+R     = clip(D_raw / 40, −1, 1) + T_raw / 40
 ```
 
-The agent receives `R`; the unscaled `R_raw` is reported too, as the observation's `raw_reward` field (and `metadata["raw_reward"]`). The divisor comes from measuring `R_raw` over heuristic, idle and random rollouts of every scenario (`python scripts/reward_distribution.py`): it ranged from −6.5 to +35.6, so the old divisor of 10 saturated 5% of all steps, and 15% of the heuristic's steps, exactly the large completions that unblock the most work. With 40 no measured step reaches the clip, and the scaling stays linear, so the return is proportional to the sum of raw rewards.
+The final step pays a terminal reward of 20 × the final score on top of its dense reward, unclipped, so the return ranks episodes like the grader: the dense terms alone let policies that score lower collect more reward (escalating everything on hard earned more than the heuristic while scoring half as much). See Reward_Design.md, "Terminal Reward", for how the weight was chosen. Every step's `R` is in [−1, 1] except the final one's, which is in [−1, 21].
+
+The agent receives `R`; the unscaled `R_raw` is reported too, as the observation's `raw_reward` field (and `metadata["raw_reward"]`). The divisor comes from measuring the dense `D_raw` over heuristic, idle and random rollouts of every scenario (`python scripts/reward_distribution.py`): it ranged from −6.5 to +35.6, so the old divisor of 10 saturated 5% of all steps, and 15% of the heuristic's steps, exactly the large completions that unblock the most work. With 40 no measured step reaches the clip, and the scaling stays linear, so the return is proportional to the sum of raw rewards.
 
 | Component | Value | Purpose |
 |-----------|-------|---------|
@@ -233,8 +237,9 @@ The agent receives `R`; the unscaled `R_raw` is reported too, as the observation
 | Overdue critical-path task | −3.0 each, every day it is unresolved after its `deadline_day` (the project deadline if it has none) | Penalize missed deadlines |
 | Burnout penalty | −(avg − 0.6) × 2 when average burnout > 0.6 | Protect team sustainability |
 | Reassignment away from an unfinished task | −0.5 per employee moved by an accepted assignment (rejected and repeated assignments aren't penalized) | Discourage thrashing |
+| Terminal score (final step only) | +800 × final score (raw; +20 × final score scaled, not clipped) | Make the return follow the final score |
 
-Every observation reports the components separately in `reward_breakdown` (also in `metadata["reward_breakdown"]`), keyed `completion`, `unblock`, `critical_path_bonus`, `skill_match`, `time_cost`, `overdue`, `burnout` and `reassignment`. Penalties are negative and the components sum to `raw_reward`.
+Every observation reports the components separately in `reward_breakdown` (also in `metadata["reward_breakdown"]`), keyed `completion`, `unblock`, `critical_path_bonus`, `skill_match`, `time_cost`, `overdue`, `burnout`, `reassignment` and `terminal_score` (0 except on the final step). Penalties are negative and the components sum to `raw_reward`.
 
 The values above are the tuning defaults in `apm_env/tasks/sim_config.py`, exposed as class constants on `AdaptiveProjectManagerEnv` in `apm_env/server/environment.py` (the reward itself is computed in `apm_env/server/engine/rewards.py`). Known loopholes in the current shaping are listed under [Limitations](#limitations).
 
@@ -296,7 +301,7 @@ class ProjectObservation(BaseModel):
     risks: List[RiskState]  # Active risks
     message: str  # Recent events
     done: bool  # Episode complete
-    reward: float  # Step reward: clip(raw_reward / 40, -1, 1)
+    reward: float  # Step reward: clip(dense raw / 40, -1, 1), + 20 x final_score on the final step
     raw_reward: float  # Unscaled step reward (0 right after reset)
     reward_breakdown: Dict[str, float]  # raw_reward per component; sums to raw_reward
     final_score: Optional[float]  # Grader score, set on the final observation

@@ -84,10 +84,12 @@ def test_cancelled_critical_task_does_not_cost_satisfaction_or_reward(easy_env):
 
     # Critical path fully resolved: satisfaction recovers instead of dropping
     assert state.stakeholder_satisfaction == pytest.approx(0.52)
-    # Only the daily time cost; no overdue-critical penalty for the cancelled task
-    assert obs.reward == pytest.approx(
-        -easy_env.PENALTY_TIME_COST / easy_env.REWARD_NORMALIZE_FACTOR
+    # Only the daily time cost (plus the final step's terminal reward); no
+    # overdue-critical penalty for the cancelled task
+    assert obs.raw_reward - obs.reward_breakdown["terminal_score"] == pytest.approx(
+        -easy_env.PENALTY_TIME_COST
     )
+    assert obs.reward_breakdown["overdue"] == 0.0
 
 
 # --- #21: cancelled tasks don't hide a deadlock ------------------------------

@@ -65,6 +65,8 @@ class RewardsMixin(EngineState):
             overdue             = -3 * overdue critical-path tasks (see _is_overdue)
             burnout             = -(avg_burnout - 0.6) * 2 when avg_burnout > 0.6
             reassignment        = -0.5 * accepted moves off an in-progress task
+            terminal_score      = 0 here; step() sets it on the final step
+                                  (_terminal_reward)
 
         Returns:
             (raw_reward, breakdown), where breakdown maps every name in
@@ -140,12 +142,28 @@ class RewardsMixin(EngineState):
         breakdown = {name: value + 0.0 for name, value in breakdown.items()}
         return sum(breakdown.values()), breakdown
 
-    def _scale_reward(self, raw_reward: float) -> float:
+    def _terminal_reward(self) -> float:
         """
-        Map a raw step reward to the bounded reward the agent receives.
+        The final step's terminal reward: REWARD_TERMINAL_SCORE x final score (raw).
 
-        reward = clip(raw_reward / REWARD_NORMALIZE_FACTOR, -1, 1). The raw
-        value is also reported (observation.raw_reward) so nothing is lost
-        even if the clip ever fires.
+        The dense components shape behaviour day by day but don't add up to
+        the grader's verdict (a policy can collect more of them while scoring
+        lower). Paying the final score at the end makes the episode return
+        follow it.
         """
-        return max(-1.0, min(1.0, raw_reward / self.REWARD_NORMALIZE_FACTOR))
+        return self.REWARD_TERMINAL_SCORE * self._grade()
+
+    def _scale_reward(self, raw_reward: float, terminal: float = 0.0) -> float:
+        """
+        Map a raw step reward to the reward the agent receives.
+
+        reward = clip((raw_reward - terminal) / F, -1, 1) + terminal / F, with
+        F = REWARD_NORMALIZE_FACTOR: the dense part is scaled and clipped, the
+        terminal part (only on the final step) is scaled but not clipped, so
+        the clip never flattens differences in the final score. Every step's
+        reward is in [-1, 1] except the final one, which can reach
+        1 + REWARD_TERMINAL_SCORE / F. The raw value is also reported
+        (observation.raw_reward) so nothing is lost even if the clip fires.
+        """
+        factor = self.REWARD_NORMALIZE_FACTOR
+        return max(-1.0, min(1.0, (raw_reward - terminal) / factor)) + terminal / factor

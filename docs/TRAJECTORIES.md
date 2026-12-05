@@ -8,8 +8,8 @@ version 1.
 | Record | Fields |
 | --- | --- |
 | `start` (first line) | `schema_version` (1), `task_id`, `policy` (e.g. `heuristic`, `random`, `llm:<model>`), `seed` (the policy's seed, or `null`), `scoring_version`, `observation` (the reset observation) |
-| `step` (one per day) | `step` (1, 2, ...), `observation` (the one the action was chosen from), `action`, `reward` (scaled, what the agent receives), `raw_reward`, `reward_breakdown` (component -> raw value; sums to `raw_reward`), `done`, optional `info` |
-| `end` (last line) | `steps`, `episode_return` (sum of `reward`), `final_score` (the grader's score), `observation` (the final one) |
+| `step` (one per day) | `step` (1, 2, ...), `observation` (the one the action was chosen from), `action`, `reward` (scaled, what the agent receives; the final step's includes the terminal reward), `raw_reward`, `reward_breakdown` (component -> raw value; sums to `raw_reward`), `done`, optional `info` |
+| `end` (last line) | `steps`, `episode_return` (sum of `reward`, terminal reward included), `final_score` (the grader's score), `observation` (the final one) |
 
 Every record also has `type`: `start`, `step` or `end`.
 

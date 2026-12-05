@@ -94,6 +94,12 @@ class SimConfig(BaseModel):
     reward_normalize_factor: float = Field(
         40.0, gt=0, description="Divisor that scales the raw step reward"
     )
+    # Terminal reward: the final step also pays reward_terminal_score x the
+    # final score (raw units), scaled by reward_normalize_factor but not
+    # clipped, so the episode return follows the grader (Reward_Design.md).
+    reward_terminal_score: float = Field(
+        800.0, ge=0, description="Raw reward per unit of final score, paid on the final step"
+    )
 
     # Technical debt mechanics (medium/hard only)
     tech_debt_quality_threshold: float = Field(
