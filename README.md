@@ -143,7 +143,7 @@ This creates a fundamental tradeoff: pushing the team harder today risks lower o
 
 ### Skill Matching and Coordination
 
-Each task requires a specific skill. Assigning an exact-match employee yields 1.0 productivity. Partial match yields 0.5. No match yields 0.0.
+Each task requires a specific skill. Assigning an exact-match employee yields 1.0 productivity. An employee with a related skill (a partial match, e.g. `testing` for a `qa` task; the pairs are listed in `tasks/skills.py`) yields 0.5. No match yields 0.0.
 
 Multiple employees can work on the same task, but coordination overhead applies:
 

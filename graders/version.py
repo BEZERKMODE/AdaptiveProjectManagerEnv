@@ -31,6 +31,11 @@ Version history:
          - the skill-match bonus only counts accepted assignments that change
            an employee's task (or give an idle employee work); restating a
            standing assignment earns nothing (final scores unchanged)
+         - partial skill credit (0.5 productivity, and enough quality to
+           avoid technical debt) comes from an explicit related-skills table
+           (tasks/skills.py) instead of a substring check, which never fired
+           for the shipped skills; e.g. frontend now half-covers ui_design
+           and backend half-covers api
 """
 
 SCORING_VERSION = "2"

@@ -6,8 +6,10 @@ from .base import EngineState
 
 try:
     from ...models import EmployeeState, TaskState
+    from ...tasks.skills import skill_match
 except ImportError:
     from models import EmployeeState, TaskState
+    from tasks.skills import skill_match
 
 
 class WorkMixin(EngineState):
@@ -34,7 +36,7 @@ class WorkMixin(EngineState):
         if len(task.assigned_employees) >= 2:
             return
 
-        # Calculate quality based on skill match
+        # Calculate quality based on skill match (tasks/skills.py)
         if employees_by_id is None:
             employees_by_id = self._employees_by_id()
         skill_scores = []
@@ -42,12 +44,7 @@ class WorkMixin(EngineState):
             emp = employees_by_id.get(emp_id)
             if not emp:
                 continue
-            if task.required_skill in emp.skills:
-                skill_scores.append(1.0)
-            elif any(s in task.required_skill or task.required_skill in s for s in emp.skills):
-                skill_scores.append(0.5)
-            else:
-                skill_scores.append(0.0)
+            skill_scores.append(skill_match(task.required_skill, emp.skills))
 
         avg_skill = sum(skill_scores) / len(skill_scores) if skill_scores else 0.0
 
@@ -188,13 +185,8 @@ class WorkMixin(EngineState):
             if emp is None or not emp.available:
                 continue
 
-            # Calculate skill match
-            if task.required_skill in emp.skills:
-                skill_score = 1.0  # Exact match
-            elif any(s in task.required_skill or task.required_skill in s for s in emp.skills):
-                skill_score = 0.5  # Partial match
-            else:
-                skill_score = 0.0  # No match (still can contribute minimally)
+            # Skill match: 1 exact, 0.5 related skill, 0 otherwise (tasks/skills.py)
+            skill_score = skill_match(task.required_skill, emp.skills)
 
             # Apply productivity modifier (burnout effects, etc.)
             skill_score *= emp.productivity_modifier
