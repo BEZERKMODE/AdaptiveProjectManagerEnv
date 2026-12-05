@@ -1,7 +1,14 @@
 # Examples
 
-Training scripts that use the environment as an RL environment. They are not
-part of the installed package and need optional extras.
+A tutorial notebook and training scripts that use the environment as an RL
+environment. They are not part of the installed package; the training scripts
+need optional extras.
+
+## `first_policy.ipynb`: write your first policy
+
+Start here. Builds a small rule-based `Policy`, plays it and compares its score
+with the built-in baselines; needs no extras (Jupyter to open it). The code
+cells are run by `tests/test_first_policy_notebook.py`.
 
 ## `train_ppo.py`: MaskablePPO on the Gymnasium wrapper
 
