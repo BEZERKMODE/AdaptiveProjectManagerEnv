@@ -13,6 +13,7 @@ Each scenario is defined as data in `apm_env/tasks/scenarios/<name>.yaml` (forma
 | Hard | `enterprise_migration_crisis` | Long-horizon planning under interacting disruptions |
 | Medium | `mobile_app_launch` | Criticality vs priority, competing stakeholders |
 | Hard | `data_platform_migration` | Buy vs build, scarce skills at uneven proficiency, hiring ahead of need |
+| Medium | `security_incident_response` | Ordering work by deadlines under a short horizon |
 
 Expected policy ordering is:
 
@@ -439,6 +440,88 @@ It combines a buy-vs-build decision, scarce skills with uneven proficiency, and 
 | Strong agent (target, not measured) | 0.70+ |
 
 The heuristic buys the warehouse and gets the pipelines done, but never hires the contractor (it only does so for teams under five), so the backfill, grown to 6 days of migration work, falls to a burned-out Priya; reconciliation and decommissioning never start.
+
+## Security Incident Response — `security_incident_response` (medium)
+
+### Objective
+
+A breach of a customer-facing service has just been detected: contain it, clean up, restore service, and meet the regulator's notification deadline.
+
+### Why This Task Exists
+
+It is the first scenario run by deadlines rather than one end date:
+
+- isolating the affected hosts is due on day 3, the regulator's notification on day 4 and the second backdoor (found on day 3) on day 6, and the step reward charges every day a critical task is overdue, so work has to be ordered by due date, not just by priority;
+- security work is the bottleneck (Sana at full strength, Ravi at 0.7), so the backdoor competes with forensics and eradication for the same two people;
+- an incident invites overtime, which the day-8 burnout check (threshold 0.5) punishes by halving security and devops work.
+
+### Configuration
+
+| Property | Value |
+| --- | --- |
+| Employees | 5 (one with a skill level below 1) |
+| Tasks | 12 (+1 added on day 3) |
+| Deadline | 14 days |
+| Budget | 100,000 (burn 6,000/day) |
+| Max Episode Length | 14 steps |
+| Random Seed | 4040 |
+| Contractor skills | security, devops, testing |
+| Grader | base grader |
+
+### Team
+
+| Employee | Skills |
+| --- | --- |
+| Sana | security, compliance |
+| Marco | devops, infrastructure |
+| Lena | backend, api, database |
+| Ravi | security (0.7), testing |
+| Joy | compliance, documentation |
+
+### Task List
+
+| Task ID | Description | Skill | Effort | Depends On | Priority | Due | Critical path |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| task_1 | Triage and Scoping | security | 1 | None | Critical | | Yes |
+| task_2 | Isolate Affected Hosts | infrastructure | 1.5 | task_1 | Critical | day 3 | Yes |
+| task_3 | Forensic Image Capture | security | 2 | task_1 | High | | Yes |
+| task_4 | Patch Exploited Endpoint | backend | 2 | task_1 | Critical | | Yes |
+| task_5 | Rotate Secrets and Keys | devops | 2 | task_2 | High | | Yes |
+| task_6 | Malware Eradication | security | 2.5 | task_2, task_3 | Critical | | Yes |
+| task_7 | Log Pipeline Hardening | devops | 2 | task_5 | Medium | | No |
+| task_8 | Regulator Notification | compliance | 1 | task_1 | Critical | day 4 | Yes |
+| task_9 | Customer Communication | documentation | 1.5 | task_8 | High | | No |
+| task_10 | Restore from Clean Backups | database | 1.5 | task_4, task_6 | Critical | | Yes |
+| task_11 | Security Regression Tests | testing | 1.5 | task_10 | High | | Yes |
+| task_12 | Post-Incident Review | documentation | 1 | task_11 | Low | | No |
+
+### Scheduled Events
+
+| Day | Event |
+| --- | --- |
+| 3 | Forensics find a second backdoor: `task_13` Remove Second Backdoor (security, 2, critical, due day 6) |
+| 5 | Lena's laptop is quarantined: she is unavailable for 2 days |
+| 6 | Some backups are corrupted: Restore from Clean Backups +1 effort |
+| 8 | Burnout check: if average burnout is above 0.5, security and devops work halves for 2 days |
+
+### Stakeholders
+
+| Stakeholder | Influence | Cares about |
+| --- | --- | --- |
+| CISO | 1.0 | Isolate (2), Rotate Secrets (2), Eradication (3), Second Backdoor (3) |
+| General Counsel | 1.0 | Regulator Notification (3), Customer Communication (2) |
+| Head of Support | 0.5 | Customer Communication (2), Restore (3) |
+
+### Baseline Performance
+
+| Policy | Score |
+| --- | --- |
+| Random (seeds 0–9) | 0.229 ± 0.039 |
+| Idle (never acts) | 0.288 |
+| Heuristic baseline | 0.609 |
+| Strong agent (target, not measured) | 0.80+ |
+
+The heuristic misses two of the three early deadlines: isolation and the backdoor are finished on days 5 and 7 (due days 3 and 6), partly because it sends its security lead to help with the notification first. Eradication starts only on day 8, service is restored on the last day, and the regression tests (critical path) are never finished.
 
 ---
 

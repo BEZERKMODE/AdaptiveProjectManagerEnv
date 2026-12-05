@@ -1,0 +1,224 @@
+# Security Incident Response (difficulty: medium)
+#
+# A breach of a customer-facing service has just been detected. The team
+# has to contain it, clean up, restore service, and meet the regulator's
+# notification deadline, in under three working weeks.
+# - 5 employees
+# - 12 tasks (+ a second backdoor found on day 3)
+# - 14 working days (short and front-loaded: three tasks have deadlines)
+# - Day 3: forensics find a second backdoor (critical, due day 6)
+# - Day 5: the backend developer's laptop is quarantined for 2 days
+# - Day 6: some backups are corrupted: Restore from Clean Backups +1 effort
+# - Day 8: if the responders are exhausted, security and devops work halves
+#   for 2 days
+# - Three stakeholders: the CISO (containment and eradication), legal
+#   (notification, customer communication) and support (communication,
+#   service restored)
+#
+# What it tests: deadlines rather than one end date. Isolation (day 3),
+# the regulator's notification (day 4) and the backdoor (day 6) are due long
+# before the project ends, and the step reward charges every day a critical
+# task is overdue; work has to be ordered by due date, not just by priority.
+# Security work is the bottleneck (Sana at full strength, Ravi at 0.7), so
+# the backdoor competes with forensics and eradication for the same people;
+# the compliance-only legal lead (Joy) idles unless the notification is
+# unblocked early; and an incident invites overtime, which the day-8
+# burnout check punishes.
+#
+# Scenario definition, loaded by tasks/loader.py and checked by
+# tasks/validation.py. Employees, tasks and risks use the fields of
+# EmployeeState, TaskState and RiskState (models.py); a task added by an
+# add_task event is a TaskState too. Fields left out take the model defaults.
+
+task_id: security_incident_response
+name: Security Incident Response
+seed: 4040
+total_days: 14
+budget_total: 100000.0
+daily_burn_rate: 6000.0  # Incident rates: everyone on call
+# The incident-response retainer: a security firm's responder.
+contractor_skills: [security, devops, testing]
+employees:
+  - id: emp_1
+    name: Sana
+    skills: [security, compliance]
+  - id: emp_2
+    name: Marco
+    skills: [devops, infrastructure]
+  - id: emp_3
+    name: Lena
+    skills: [backend, api, database]
+  - id: emp_4
+    name: Ravi
+    skills: [security, testing]
+    skill_levels: {security: 0.7}  # Two years on the security team
+  - id: emp_5
+    name: Joy
+    skills: [compliance, documentation]
+tasks:
+  - id: task_1
+    name: Triage and Scoping
+    priority: critical
+    required_skill: security
+    original_effort: 1.0
+    remaining_effort: 1.0
+    dependencies: []
+    is_critical_path: true
+  - id: task_2
+    name: Isolate Affected Hosts
+    priority: critical
+    required_skill: infrastructure
+    original_effort: 1.5
+    remaining_effort: 1.5
+    dependencies: [task_1]
+    is_critical_path: true
+    deadline_day: 3
+  - id: task_3
+    name: Forensic Image Capture
+    priority: high
+    required_skill: security
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: [task_1]
+    is_critical_path: true
+  - id: task_4
+    name: Patch Exploited Endpoint
+    priority: critical
+    required_skill: backend
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: [task_1]
+    is_critical_path: true
+  - id: task_5
+    name: Rotate Secrets and Keys
+    # High, not critical: with one more critical task in this short episode,
+    # the completion rewards let a random team that burns out early out-earn
+    # an idle one with a better score (tests/test_reward_scale.py)
+    priority: high
+    required_skill: devops
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: [task_2]
+    is_critical_path: true
+  - id: task_6
+    name: Malware Eradication
+    priority: critical
+    required_skill: security
+    original_effort: 2.5
+    remaining_effort: 2.5
+    dependencies: [task_2, task_3]
+    is_critical_path: true
+  - id: task_7
+    name: Log Pipeline Hardening
+    priority: medium
+    required_skill: devops
+    original_effort: 2.0
+    remaining_effort: 2.0
+    dependencies: [task_5]
+    is_critical_path: false
+  - id: task_8
+    name: Regulator Notification
+    priority: critical
+    required_skill: compliance
+    original_effort: 1.0
+    remaining_effort: 1.0
+    dependencies: [task_1]
+    is_critical_path: true
+    deadline_day: 4  # The regulator's 72-hour window
+  - id: task_9
+    name: Customer Communication
+    priority: high
+    required_skill: documentation
+    original_effort: 1.5
+    remaining_effort: 1.5
+    dependencies: [task_8]
+    is_critical_path: false
+  - id: task_10
+    name: Restore from Clean Backups
+    priority: critical
+    required_skill: database
+    original_effort: 1.5
+    remaining_effort: 1.5
+    dependencies: [task_4, task_6]
+    is_critical_path: true
+  - id: task_11
+    name: Security Regression Tests
+    priority: high
+    required_skill: testing
+    original_effort: 1.5
+    remaining_effort: 1.5
+    dependencies: [task_10]
+    is_critical_path: true
+  - id: task_12
+    name: Post-Incident Review
+    priority: low
+    required_skill: documentation
+    original_effort: 1.0
+    remaining_effort: 1.0
+    dependencies: [task_11]
+    is_critical_path: false
+risks:
+  - id: risk_1
+    name: Attacker persistence
+    probability: 1.0
+    impact: A second backdoor must be removed within 3 days
+    trigger_day: 3
+  - id: risk_2
+    name: Compromised workstation
+    probability: 1.0
+    impact: The backend developer is quarantined for 2 days
+    trigger_day: 5
+  - id: risk_3
+    name: Corrupted backups
+    probability: 1.0
+    impact: Restore from Clean Backups +1 effort
+    trigger_day: 6
+  - id: risk_4
+    name: Responder exhaustion
+    probability: 1.0
+    impact: If average burnout is high, security and devops work halves for 2 days
+    trigger_day: 8
+scheduled_events:
+  - day: 3
+    type: add_task
+    task:
+      id: task_13
+      name: Remove Second Backdoor
+      priority: critical
+      required_skill: security
+      original_effort: 2.0
+      remaining_effort: 2.0
+      dependencies: []
+      is_critical_path: true
+      deadline_day: 6
+    message: 'Forensics found a second backdoor: remove it by day 6'
+  - day: 5
+    type: employee_unavailable
+    employee_id: emp_3
+    duration: 2
+    message: Lena's laptop shows signs of compromise; she is quarantined for 2 days
+  - day: 6
+    type: task_effort_increase
+    task_id: task_10
+    effort_increase: 1.0
+    message: Some backups are corrupted (+1 effort for Restore from Clean Backups)
+  - day: 8
+    type: burnout_check
+    threshold: 0.5
+    affected_skills: [security, devops]
+    productivity_penalty: 0.5
+    duration: 2
+    message: Exhausted responders are making slow progress
+stakeholders:
+  - id: ciso
+    name: CISO
+    influence: 1.0
+    tasks: {task_2: 2.0, task_5: 2.0, task_6: 3.0, task_13: 3.0}
+  - id: legal
+    name: General Counsel
+    influence: 1.0
+    tasks: {task_8: 3.0, task_9: 2.0}
+  - id: support
+    name: Head of Support
+    influence: 0.5
+    tasks: {task_9: 2.0, task_10: 3.0}
