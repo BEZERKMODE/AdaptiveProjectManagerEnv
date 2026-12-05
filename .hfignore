@@ -1,5 +1,6 @@
-# Ignore lock files and cache during HF upload
-uv.lock
+# Left out of the Hugging Face Space upload. uv.lock is uploaded on purpose:
+# the Space builds the Dockerfile, which installs dependencies from it
+# (uv sync --frozen), so the Space runs the same versions as the image CI tests.
 .venv/
 __pycache__/
 *.pyc

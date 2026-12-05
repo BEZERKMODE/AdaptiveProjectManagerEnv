@@ -143,7 +143,15 @@ def test_files_to_upload_honours_hfignore(tmp_path):
         "README.md",
         "apm_env/server/static/index.html",
         "apm_env/tasks/scenarios/easy.yaml",
+        "uv.lock",
     ]
+
+
+def test_space_upload_includes_the_lock_file():
+    """The Space builds the Dockerfile, which installs from uv.lock with --frozen;
+    without it the build would resolve dependencies afresh."""
+    patterns = deploy_space.ignore_patterns(REPO_ROOT / ".hfignore")
+    assert "uv.lock" in deploy_space.files_to_upload(REPO_ROOT, patterns)
 
 
 @pytest.mark.parametrize("version", ["1.2.0", "0.2.0rc1", "10.0.3b2"])
