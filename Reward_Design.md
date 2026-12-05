@@ -2,13 +2,15 @@
 
 This document defines the reward function used in `AdaptiveProjectManagerEnv`, explains why each term exists, and shows how the design reduces reward hacking.
 
+The code is the source of truth: the step reward is `_calculate_reward` and `_scale_reward` in `server/environment.py`, and the final score is `graders/`. Every formula and constant below is taken from there. Results are only comparable within one `SCORING_VERSION` (`graders/version.py`, reported in every observation).
+
 ## At a Glance
 
 - **Design goal:** reward strong project-management behavior, not just task completion.
-- **Structure:** dense daily reward + weighted terminal outcome.
+- **Structure:** a dense, bounded step reward every day, plus a final score in $[0,1]$ when the episode ends. The environment reports them separately.
 - **Core tension modeled:** speed, budget, team health, and delivery quality.
-- **Primary safeguard:** penalties for exploitative behavior (switching loops, idle capacity, burnout abuse).
-- **Long-horizon focus:** discounting plus terminal score encourages strategic planning.
+- **Primary safeguards:** completion rewards follow the scenario's own priorities, assignment bonuses count once, reassignment and burnout cost reward, and the final score checks the outcomes that step rewards can't.
+- **Long-horizon focus:** delayed effects (burnout, technical debt, scheduled events) plus the terminal score reward planning ahead.
 
 ## Why Reward Design Matters
 
@@ -46,43 +48,24 @@ These goals are intentionally aligned with the final grader.
 
 If the step reward encourages one behavior but the final grader rewards something else, the agent may learn the wrong strategy.
 
-This alignment is critical for stable learning and meaningful evaluation.
-
 ---
 
 ## Overall Reward Structure
 
-The reward has two components:
+The environment produces two signals:
+
+- every `step()` returns a **step reward** $R_t \in [-1, 1]$ (the observation's `reward`), with its unscaled value $R^{\text{raw}}_t$ (`raw_reward`) and a per-component breakdown (`reward_breakdown`);
+- the final observation also carries the **final score** $F \in [0, 1]$ (`final_score`).
+
+The environment never adds $F$ to the step rewards: the last step's reward is an ordinary step reward. How to combine them is up to the trainer. A common choice is
 
 $$
-R_{\text{total}} = R_{\text{dense}} + R_{\text{final}}
+R_{\text{total}} = \sum_{t=0}^{T-1} \gamma^t R_t + \lambda F
 $$
 
-with:
+where $T$ is the episode length and $\lambda$ weights the outcome. Choose $\lambda$ for your setup. For reference, the heuristic policy in `inference.py` collects an undiscounted step return $\sum_t R_t$ of 0.86 / 1.38 / 1.48 and a final score of 0.91 / 0.43 / 0.24 on easy / medium / hard (the golden trajectories in `tests/golden/`).
 
-$$
-R_{\text{dense}} = \sum_{t=0}^{T-1} \gamma^t R_t
-$$
-
-$$
-R_{\text{final}} = \lambda F
-$$
-
-where $T$ is the episode length and $\lambda$ is the scaling factor for terminal outcome.
-
-In short: daily rewards shape behavior; the final score determines whether the overall project outcome is actually good.
-
-The dense reward provides guidance during the project.
-The final reward evaluates the overall project outcome.
-
-We target the following signal balance:
-
-- 35% from intermediate step rewards
-- 65% from the final project outcome
-
-> Note: this is a design target. The realized ratio can vary slightly across episodes depending on trajectory length and outcome magnitude.
-
-This balance helps the environment avoid two common failures:
+Dense rewards help the agent learn which daily decisions are good; the final score decides whether the overall project outcome is actually good. Using both avoids two common failures:
 
 | Failure        | Cause                                                                  |
 | -------------- | ---------------------------------------------------------------------- |
@@ -93,29 +76,39 @@ This balance helps the environment avoid two common failures:
 
 ## Step Reward Formula
 
-At each simulated day $t$, the environment computes:
+Each step simulates one working day. The reward is computed after the day's work, burnout and budget updates:
 
 $$
-R_t = R_{\text{progress}} + R_{\text{efficiency}} - P_{\text{delay}} - P_{\text{burnout}} - P_{\text{waste}}
+R^{\text{raw}}_t = R_{\text{progress}} + R_{\text{efficiency}} - P_{\text{delay}} - P_{\text{burnout}} - P_{\text{reassign}}
+$$
+
+$$
+R_t = \operatorname{clip}\left(\frac{R^{\text{raw}}_t}{40}, -1, 1\right)
 $$
 
 where:
 
 - $R_{\text{progress}}$ rewards meaningful project progress.
 - $R_{\text{efficiency}}$ rewards good resource allocation.
-- $P_{\text{delay}}$ penalizes schedule failures.
+- $P_{\text{delay}}$ penalizes the passing of time and missed deadlines.
 - $P_{\text{burnout}}$ penalizes unhealthy team behavior.
-- $P_{\text{waste}}$ penalizes poor or exploitative actions.
+- $P_{\text{reassign}}$ penalizes pulling people off unfinished work.
+
+`reward_breakdown` reports eight components that sum to $R^{\text{raw}}_t$ (penalties negative): `completion`, `unblock` and `critical_path_bonus` make up $R_{\text{progress}}$; `skill_match` is $R_{\text{efficiency}}$; `time_cost` and `overdue` are $P_{\text{delay}}$; `burnout` and `reassignment` are the last two penalties.
+
+### Scaling
+
+The divisor of 40 comes from measuring $R^{\text{raw}}$ over heuristic, idle and random rollouts of every scenario (`python scripts/reward_distribution.py`, 6,810 steps). It ranged from -6.5 to +35.6. The earlier divisor of 10 saturated 5% of all steps and 15% of the heuristic's, exactly the large completions that unblock the most work, so they all looked alike. With 40, no measured step reaches the clip. The scaling is linear, so the return stays proportional to the sum of raw rewards (a squashing function such as tanh would make splitting completions across days pay); the clip only bounds states no measured rollout reached.
 
 ### Notation Summary
 
 - $t$: current day index.
 - $i$: employee index.
-- $T$: episode length in days.
-- $\gamma$: discount factor.
-- $\lambda$: final-reward scaling constant.
+- $T$: episode length in days (at most the scenario's `total_days`).
+- $\gamma$: discount factor (training choice).
+- $\lambda$: final-score weight (training choice).
 
-All scalar coefficients are tunable hyperparameters and can be re-calibrated per difficulty level.
+All coefficients are class constants on `AdaptiveProjectManagerEnv` and are the same for every scenario.
 
 ---
 
@@ -130,28 +123,32 @@ Tasks on the critical path receive larger rewards because they determine whether
 We define:
 
 $$
-R_{\text{progress}} = 5C_{\text{critical}} + 2C_{\text{normal}} + U
+R_{\text{progress}} = 5C_{\text{critical}} + 2C_{\text{normal}} + U + 1.5\sum_{k \in \text{completed}} D_k
 $$
 
 where:
 
-- $C_{\text{critical}}$ = number of newly completed critical-path tasks.
-- $C_{\text{normal}}$ = number of newly completed non-critical tasks.
-- $U$ = number of newly unblocked tasks.
+- $C_{\text{critical}}$ = number of tasks completed today that the scenario put on the critical path or gave `critical` priority (`original_is_critical_path` or `original_priority`). Escalating a task doesn't make it worth more.
+- $C_{\text{normal}}$ = number of other tasks completed today (including bugs spawned by technical debt).
+- $U$ = number of tasks that went from `blocked` to `todo` today because their last dependency finished (or a cancelled buy-vs-build alternative was removed from their dependencies).
+- $D_k$ = the critical-path bonus count for completed task $k$: the unresolved tasks that depend on it, directly or transitively.
 
-Reward events:
+Reward events (raw):
 
-| Event                       | Reward |
-| --------------------------- | ------ |
-| Complete critical-path task | +5     |
-| Complete ordinary task      | +2     |
-| Unblock another task        | +1     |
+| Event                                  | Reward             |
+| -------------------------------------- | ------------------ |
+| Complete critical-path/critical task   | +5                 |
+| Complete ordinary task                 | +2                 |
+| Unblock another task                   | +1 per task        |
+| Critical-path bonus                    | +1.5 per downstream task |
+
+A direct dependent that becomes workable earns both its +1 unblock and its +1.5 share of the bonus.
 
 Why these weights?
 
 - Critical-path tasks matter more because delaying them delays the entire project.
 - Ordinary tasks still matter, but should not dominate the reward.
-- Unblocking work is valuable because it creates future options.
+- Unblocking work, especially deep blockers, is valuable because it creates future options. On the hard scenario, finishing `task_1` (12 downstream tasks) is worth 5 + 2 + 18 = 25 raw, before the skill bonus and time cost.
 
 ---
 
@@ -159,67 +156,46 @@ Why these weights?
 
 The environment should reward assigning the right people to the right work.
 
-We define a skill-match score:
-
 $$
-M_i =
-\begin{cases}
-1.0 & \text{if employee skill matches task exactly} \\
-0.5 & \text{if employee can partially contribute} \\
-0.0 & \text{if employee is poorly suited}
-\end{cases}
+R_{\text{efficiency}} = 0.5\, M
 $$
 
-The efficiency reward is:
+where $M$ is the number of employees whose **accepted** assignment today is to a task whose `required_skill` is one of their skills (an exact match).
 
-$$
-R_{\text{efficiency}} = 0.5 \sum_i M_i
-$$
+| Assignment Type                             | Reward |
+| ------------------------------------------- | ------ |
+| Accepted, exact skill match                 | +0.5   |
+| Accepted, partial or no match               | 0      |
+| Rejected (unknown, unavailable, blocked, finished task, ...) | 0 |
 
-Assignment reward contribution:
+Each employee counts at most once per step: listing the same assignment several times adds nothing, and if an employee is listed on several tasks only the last accepted one takes effect and counts. Skill match also drives productivity (exact 1.0, partial 0.5, none 0.0), which is where partial matches pay off.
 
-| Assignment Type | Reward |
-| --------------- | ------ |
-| Perfect match   | +0.5   |
-| Partial match   | +0.25  |
-| Poor match      | 0      |
-
-This encourages the agent to use specialists effectively.
-
-However, the reward is intentionally small.
-
-If this reward were too large, the agent might exploit it by repeatedly reassigning employees to farm assignment points.
+The reward is intentionally small. If it were large, the agent could farm it instead of delivering work (see [Known Gaps](#known-gaps)).
 
 ---
 
 ## Delay Penalty
 
-The environment should strongly discourage missed deadlines and idle time.
-
-We define:
+The environment should discourage stalling and missed deadlines.
 
 $$
-P_{\text{delay}} = 0.25D + 3O
+P_{\text{delay}} = 0.25 + 3O
 $$
 
 where:
 
-- $D$ = number of days elapsed.
-- $O$ = number of overdue critical-path tasks: unresolved after their `deadline_day` (or after `total_days` if they have none). The same rule drives the observation's `overdue_tasks`.
+- 0.25 is a flat cost for every step (every day that passes).
+- $O$ = number of critical-path tasks that are overdue: unresolved after their `deadline_day` (`day > deadline_day`). A critical-path task without a `deadline_day` uses the project deadline (`total_days`), which no episode runs past, so in practice only explicit deadlines trigger it; in the shipped scenarios that is the hard scenario's production hotfix (`task_16`, due day 10). The same rule drives the observation's `overdue_tasks`. The check uses the task's current critical flag, so a task the agent escalated can be penalized too (escalation can cost reward, never earn it).
 
-Delay penalty contribution:
-
-| Event                         | Penalty |
-| ----------------------------- | ------- |
-| One additional day passes     | -0.25   |
-| Critical task becomes overdue | -3      |
+| Event                                     | Raw penalty |
+| ----------------------------------------- | ----------- |
+| One day passes                            | -0.25       |
+| Each overdue critical-path task, each day | -3          |
 
 Why?
 
 - The small per-day penalty encourages the agent to finish efficiently.
-- The larger overdue penalty ensures the agent cannot ignore important tasks.
-
-Without this term, an agent could delay forever while still accumulating reward from small actions.
+- The larger overdue penalty ensures the agent cannot ignore urgent work.
 
 ---
 
@@ -227,41 +203,21 @@ Without this term, an agent could delay forever while still accumulating reward 
 
 One of the most important tradeoffs in project management is speed versus sustainability.
 
-The environment models burnout explicitly.
+Each employee has a burnout value $b_i \in [0,1]$ (0 = healthy, 1 = severely burned out). Working adds 0.15 per day (plus 0.10 on overtime days), idling or being away recovers 0.05 per day. Above 0.8 an employee works at half productivity, and the episode ends if every available employee reaches 0.9.
 
-Each employee has a burnout value:
-
-$$
-b_i \in [0,1]
-$$
-
-where:
-
-- 0 = healthy
-- 1 = severely burned out
-
-The burnout penalty is:
+The step penalty uses the team average $\bar b$ over all employees (including the contractor and absent employees):
 
 $$
-P_{\text{burnout}} = 4 \sum_i \max(0, b_i - 0.7)
+P_{\text{burnout}} = 2 \max(0, \bar b - 0.6)
 $$
 
-This means:
+| Average burnout | Raw penalty |
+| --------------- | ----------- |
+| 0.5             | 0           |
+| 0.8             | -0.4        |
+| 1.0             | -0.8        |
 
-- Burnout below 0.7 is tolerated.
-- Burnout above 0.7 becomes increasingly costly.
-
-Penalty examples:
-
-| Burnout | Penalty |
-| ------- | ------- |
-| 0.5     | 0       |
-| 0.8     | -0.4    |
-| 1.0     | -1.2    |
-
-This prevents the agent from using overtime constantly.
-
-Without a burnout penalty, the optimal policy would often be:
+It applies every day the average is above 0.6, so sustained overwork keeps costing. Without it, the optimal policy would often be:
 
 ```text
 Always maximize workload.
@@ -271,59 +227,35 @@ That is unrealistic and would produce poor long-term behavior.
 
 ---
 
-## Waste / Exploit Penalty
-
-The environment must explicitly penalize exploitative behavior.
-
-We define:
+## Reassignment Penalty
 
 $$
-P_{\text{waste}} = 1.5S + 2I + 2R
+P_{\text{reassign}} = 0.5\, S
 $$
 
-where:
+where $S$ is the number of employees whose accepted assignment today moved them off the task they were on at the start of the step, while that task is still `in_progress` after today's work. Rejected assignments and repeats aren't penalized, and moving someone off a task that finished today is free.
 
-- $S$ = unnecessary task-switching events.
-- $I$ = idle employees when useful work exists.
-- $R$ = repeated assignment loops.
-
-Waste penalty contribution:
-
-| Behavior                       | Penalty |
-| ------------------------------ | ------- |
-| Switch employee unnecessarily  | -1.5    |
-| Leave employee idle            | -2      |
-| Repeat same useless assignment | -2      |
-
-These penalties are specifically designed to prevent reward hacking.
+Switching also has a real cost in the simulation: an employee's first day on a new task runs at half productivity (ramp-up).
 
 ---
 
-## Final Episode Reward
+## Final Score
 
-At the end of the project, the environment computes a final score.
-
-The final score is not binary.
-
-Instead, it is based on several dimensions of project success.
-
-We define:
+At the end of the project, the grader computes a final score. The score is not binary; it combines several dimensions of project success:
 
 $$
-F = 0.35C + 0.25T + 0.15B + 0.15H + 0.10S
+F_{\text{base}} = 0.35C + 0.25T + 0.15B + 0.15H + 0.10S
 $$
 
 where:
 
 - $C$ = project completion score.
-- $T$ = deadline adherence score.
+- $T$ = deadline score.
 - $B$ = budget score.
 - $H$ = team health score.
-- $S$ = stakeholder satisfaction score.
+- $S$ = stakeholder satisfaction.
 
-Each term is normalized to the range $[0,1]$.
-
-This keeps all components comparable and prevents any single metric from dominating purely due to scale.
+Each term is in $[0,1]$, which keeps them comparable. $F_{\text{base}}$ is clamped to $[0,1]$; the medium and hard scenarios then apply the adjustments below, and the result is clamped to $[0,1]$ again.
 
 ---
 
@@ -331,15 +263,13 @@ This keeps all components comparable and prevents any single metric from dominat
 
 ### Completion Score
 
-$$
-C = \frac{\text{completed task effort}}{\text{total task effort}}
-$$
-
-A project that completes all work receives:
+Completion is weighted by each task's priority as the scenario defined it (`original_priority`), so escalation doesn't change it:
 
 $$
-C = 1
+C = \frac{\sum_{k \text{ done}} w_k}{\sum_{k \text{ in scope}} w_k}, \qquad w = \begin{cases} 4 & \text{critical} \\ 3 & \text{high} \\ 2 & \text{medium} \\ 1 & \text{low} \end{cases}
 $$
+
+In scope means every task except a cancelled buy-vs-build alternative. Deferred tasks stay in scope and count as undelivered, so deferring trades completion credit for focus. Tasks added during the episode (scheduled `add_task` events, and technical-debt bugs at `high` priority) count like any other.
 
 ---
 
@@ -347,12 +277,12 @@ $$
 
 $$
 T = \begin{cases}
-0 & \text{if any critical-path task is unfinished} \\
+0 & \text{if any in-scope task on the scenario's critical path is unfinished} \\
 0.8 + \min\left(\frac{\text{total days} - \text{day}}{\text{total days}}, 0.2\right) & \text{otherwise}
 \end{cases}
 $$
 
-The environment ends every episode by `total_days`, so there is no "late" case: a project that misses its deadline ends with critical-path work unfinished and scores 0. Cancelled tasks (the buy-vs-build alternative not taken) are ignored.
+The critical path is the scenario's own (`original_is_critical_path`): tasks the agent escalated don't join it. The environment ends every episode by `total_days`, so there is no "late" case: a project that misses its deadline ends with critical-path work unfinished and scores 0.
 
 Example (22-day project, critical path delivered):
 
@@ -366,43 +296,52 @@ Example (22-day project, critical path delivered):
 
 ### Budget Score
 
+Measured against the scenario's original budget $B_0$ (`budget_original`), not `budget_total`, so emergency funding never raises it. With spending $s$:
+
 $$
-B = \max\left(0, 1 - \frac{\text{overspend}}{\text{budget limit}}\right)
+B = \begin{cases}
+0.7 + \min\left(0.3\, \frac{B_0 - s}{B_0}, 0.3\right) & \text{if } s \le B_0 \\
+\max\left(0, 0.7 - \frac{s - B_0}{B_0}\right) & \text{if } s > B_0
+\end{cases}
 $$
+
+Finishing on budget scores 0.7, savings add up to 0.3, and overspending (even if emergency funding covered it) costs one point per 100% over.
 
 ---
 
 ### Team Health Score
 
 $$
-H = 1 - \frac{1}{N} \sum_i b_i
+H = \max\left(0, 1 - \frac{1}{N} \sum_i b_i\right)
 $$
 
-where $N$ is the number of employees.
+where $N$ is the number of employees at the end, including a hired contractor and anyone away.
 
 ---
 
 ### Stakeholder Satisfaction
 
-Stakeholder satisfaction increases if:
+$S$ starts at 1.0 and changes in two ways:
 
-- important features are completed,
-- milestones are met,
-- the final deadline is respected.
+- **Every day**, it compares delivered progress with the share of the timeline used, $\text{day} / \text{total days}$. Progress is the effort-weighted share of the scenario's critical path that is done (each done task counts its `original_effort`; in-scope tasks only; a scenario without critical-path tasks is judged on all its tasks). On or ahead of schedule, $S$ rises by 0.02 (up to 1.0); behind it, $S$ falls by $0.1 \times$ the gap.
+- **Emergency funding** (granted once per episode) costs 0.15 immediately.
 
-It decreases if:
-
-- high-priority features are dropped,
-- important tasks are late,
-- the project misses the release date.
-
-We normalize it to:
-
-$$
-S \in [0,1]
-$$
+$S$ stays in $[0,1]$. It changes no step reward; it only enters the final score.
 
 ---
+
+### Scenario Adjustments
+
+The easy grader is $F_{\text{base}}$. The other two add event-aware terms, each applied in order and clamped to $[0,1]$:
+
+| Scenario | Condition | Adjustment |
+| -------- | --------- | ---------- |
+| Medium | Payment integration (`task_6`) done | +0.05 |
+| Hard | Compliance audit (`task_17`, added day 9) done | +0.03 |
+| Hard | Vendor integration (`task_9`) done | +0.02 |
+| Hard | Production hotfix (`task_16`, added day 7) done | +0.03 |
+| Hard | Production hotfix present but not done | -0.08 |
+| Hard | Average end burnout $\bar b > 0.6$ | $-0.25(\bar b - 0.6)$ |
 
 ### Hard Scenario: Extra Burnout Penalty
 
@@ -438,9 +377,7 @@ Similarly, stakeholder satisfaction matters, but should not dominate core delive
 
 ## Reward Hacking Risks and Defenses
 
-The reward function was specifically designed to defend against common forms of reward hacking.
-
-Each defense combines local shaping (step terms) with global accountability (terminal score).
+Each defense combines local shaping (step terms) with global accountability (final score).
 
 ### Risk 1: Complete Only Easy Tasks
 
@@ -448,8 +385,9 @@ An agent may try to maximize reward by finishing many small tasks.
 
 Defense:
 
-- critical-path tasks have larger reward,
-- overdue critical tasks are penalized.
+- critical tasks earn +5 instead of +2, and clearing blockers earns the unblock and critical-path bonuses,
+- the completion score is priority-weighted,
+- the deadline score is 0 unless the whole critical path is delivered.
 
 ---
 
@@ -459,8 +397,11 @@ An agent may repeatedly move employees between tasks to farm assignment rewards.
 
 Defense:
 
-- assignment reward is small,
-- unnecessary switching is penalized.
+- the skill-match bonus is small and counts each employee once per step; duplicate and rejected assignments earn nothing,
+- moving an employee off an unfinished task costs 0.5, which cancels the skill bonus the move could earn,
+- the new task's first day runs at half productivity (ramp-up).
+
+See [Known Gaps](#known-gaps) for a remaining loophole.
 
 ---
 
@@ -470,19 +411,21 @@ An agent may delay forever while accumulating small positive rewards.
 
 Defense:
 
-- every day incurs a time penalty,
-- final score decreases with missed deadlines.
+- the episode ends after at most `total_days` steps,
+- every day costs 0.25,
+- the deadline score rewards finishing early and is 0 if the critical path isn't delivered.
 
 ---
 
 ### Risk 4: Exploit Burnout
 
-An agent may force employees to work at maximum effort.
+An agent may force employees to work at maximum effort, or use overtime every day.
 
 Defense:
 
-- burnout penalty grows rapidly,
-- final team-health score decreases.
+- the step penalty applies every day the team average is above 0.6,
+- burned-out employees (above 0.8) work at half speed, and a fully burned-out team ends the episode,
+- the team-health component, plus the hard grader's extra penalty above 0.6.
 
 ---
 
@@ -492,8 +435,9 @@ An agent may sacrifice critical work to maximize short-term reward.
 
 Defense:
 
-- critical tasks have larger reward,
-- stakeholder satisfaction depends on important features.
+- critical tasks have larger rewards, and overdue critical tasks cost 3 per day,
+- stakeholder satisfaction tracks the effort delivered on the critical path,
+- in the hard scenario, leaving the production hotfix undone costs 0.08 of the final score.
 
 ---
 
@@ -503,14 +447,46 @@ An agent may try to assign everyone to the same task to finish it instantly, avo
 
 Defense:
 
-- **Coordination Tax**: Assigning 2+ people to a task causes diminishing returns (productivity per dev drops to 80% or 60%).
-- **Counter-play**: If an agent accepts this tax and uses *Pair Programming*, the environment guarantees zero bugs are spawned from Technical Debt, offering a brilliant strategic tradeoff.
+- **Coordination tax**: a task's daily progress is the sum of its workers' contributions times $1 / (1 + 0.15(n - 1))$ for $n$ workers, so each worker contributes about 87% with two and 77% with three.
+- **Counter-play**: if an agent accepts this tax and uses *pair programming* (2+ workers), the completed task never spawns a technical-debt bug, a deliberate strategic tradeoff.
+
+---
+
+### Risk 7: Escalate Everything to Critical
+
+An agent may mark every task critical to raise its completion rewards and weights.
+
+Defense:
+
+- at most 3 tasks can be escalated per episode,
+- completion rewards and every part of the final score use the scenario's original priority and critical flag, so escalation earns nothing; it can only add overdue penalties.
+
+---
+
+### Risk 8: Buy Budget With Emergency Funding
+
+An agent may request funding repeatedly to look under budget.
+
+Defense:
+
+- funding is granted once per episode and costs 0.15 stakeholder satisfaction,
+- the budget score is measured against the original budget, so funding never raises it.
+
+---
+
+## Known Gaps
+
+These are known weaknesses of the current shaping, documented rather than hidden:
+
+- **Restating a standing assignment earns the skill bonus again.** An assignment that keeps an employee on the task they are already working on is accepted, so it earns +0.5 every day for an exact match. A policy that re-sends its current assignments each day (as LLM agents often do) collects up to $0.5 \times$ team size more raw reward per day than one that sends only changes, for an identical project trajectory. The final score is unaffected.
+- **No idle-capacity penalty.** Leaving employees idle while workable tasks exist costs nothing directly; it only shows up as slower progress (and as burnout recovery).
+- **Overdue penalty without explicit deadlines.** Critical-path tasks without a `deadline_day` can't become overdue before the episode ends, so the -3 penalty only applies to tasks with explicit deadlines.
 
 ---
 
 ## Discount Factor
 
-The environment is designed for long-horizon reasoning.
+The environment is designed for long-horizon reasoning, but it doesn't discount anything itself; $\gamma$ is a training choice.
 
 We recommend:
 
@@ -520,42 +496,33 @@ $$
 
 Why?
 
-- $\gamma < 0.9$ makes the agent too short-sighted.
-- $\gamma > 0.99$ makes learning unstable and slow.
-- $\gamma = 0.97$ provides a good balance between immediate and future consequences.
+- $\gamma < 0.9$ makes the agent too short-sighted for consequences that arrive days later.
+- $\gamma > 0.99$ makes learning slower and noisier.
+- Episodes last at most 22 steps, so $\gamma = 0.97$ still weighs the last day at about half the first.
 
-With this discount factor, the agent learns that:
+With this discount factor, the agent can learn that:
 
 - using overtime today may create burnout later,
+- rushing a task with a poor skill match may spawn a bug two to four days later,
 - delaying a dependency now may cause future delay,
 - investing in the right task early may create larger downstream reward.
 
-This improves long-term credit assignment while keeping optimization stable.
-
 ---
 
-## Final Reward Equation
+## Summary
 
-Putting everything together:
-
-$$
-R_{\text{total}} = \sum_{t=0}^{T-1} \gamma^t R_t + \lambda F
-$$
-
-where:
+Each step returns
 
 $$
-R_t = R_{\text{progress}} + R_{\text{efficiency}} - P_{\text{delay}} - P_{\text{burnout}} - P_{\text{waste}}
+R_t = \operatorname{clip}\left(\frac{R_{\text{progress}} + R_{\text{efficiency}} - P_{\text{delay}} - P_{\text{burnout}} - P_{\text{reassign}}}{40}, -1, 1\right)
 $$
 
-and:
+and the episode ends with
 
 $$
-F = 0.35C + 0.25T + 0.15B + 0.15H + 0.10S
+F = \operatorname{clip}\left(0.35C + 0.25T + 0.15B + 0.15H + 0.10S + \text{scenario adjustments}, 0, 1\right)
 $$
 
-For this environment, we use $\lambda = 50$.
+Trainers that want a single return can use $\sum_t \gamma^t R_t + \lambda F$ with their own $\gamma$ and $\lambda$.
 
-Implementation note: if you retune step-term coefficients, retune $\lambda$ as well to preserve the intended dense-vs-terminal balance.
-
-This design ensures that the agent is rewarded not only for finishing the project, but for finishing it in the way that a strong human project manager would.
+This design rewards the agent not only for finishing the project, but for finishing it the way a strong human project manager would: critical work first, the right people on the right tasks, a sustainable pace, and a budget that holds.

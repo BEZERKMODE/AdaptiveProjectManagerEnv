@@ -500,6 +500,7 @@ The environment is designed to support questions such as:
 - **Fixed scenarios.** Three hand-authored scenarios with fixed seeds; the `seed` argument to `reset` is currently ignored (passing one emits a `UserWarning`), so generalization to unseen projects is not yet measured.
 - **Deterministic disruptions.** Risks carry a probability field but always fire on their scheduled day.
 - **Scoring changes.** Reward and grader fixes change scores, so results are only comparable within one `scoring_version` (see [Scoring Version](#scoring-version)); scores published before versioning used the implicit version 1.
+- **Reward shaping gaps.** Known loopholes in the step reward, such as re-sending a standing assignment to collect the skill-match bonus again every day, are listed under [Known Gaps](Reward_Design.md#known-gaps) in Reward_Design.md. None of them affects the final score.
 - **Baselines.** The LLM baseline uses a single model and prompt; heuristic and random ranges are approximate.
 
 ---
