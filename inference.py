@@ -28,6 +28,7 @@ fallbacks > 0 is partly the heuristic's, not the model's.
 
 import argparse
 import asyncio
+import inspect
 import json
 import os
 import sys
@@ -39,6 +40,7 @@ from typing import Dict, List, Optional
 from openai import OpenAI
 
 from apm_env.client import AdaptiveProjectManagerClient
+from apm_env.graders import GRADER_REGISTRY
 from apm_env.models import Assignment, EmployeeState, ProjectAction, TaskState
 from apm_env.names import DEFAULT_IMAGE
 
@@ -153,6 +155,36 @@ def log_stats(task: str, stats: EpisodeStats) -> None:
 
 class LLMActionError(RuntimeError):
     """The LLM gave no usable action and falling back to the heuristic is disabled."""
+
+
+class UngradableEpisodeError(RuntimeError):
+    """The episode hit the step limit and its final state can't be fetched to grade it."""
+
+
+async def grade_unfinished_episode(env, task_id: str) -> float:
+    """
+    Score an episode stopped by the step limit with the scenario's real grader.
+
+    The grader needs the full ProjectState (budget spent, stakeholder
+    satisfaction, ...), which observations don't carry. An in-process
+    environment exposes it through get_project_state(); the Docker/HTTP client
+    can't fetch it (the server's /state holds only the episode id and step
+    count), so there the episode can't be scored and UngradableEpisodeError is
+    raised. Every scenario ends by its own deadline (at most 22 days today),
+    well inside the default step limit.
+    """
+    get_project_state = getattr(env, "get_project_state", None)
+    if get_project_state is None:
+        raise UngradableEpisodeError(
+            f"task {task_id} did not finish within the step limit, and this environment "
+            "client can't fetch the final project state to grade it; raise the step limit"
+        )
+    state = get_project_state()
+    if inspect.isawaitable(state):
+        state = await state
+    # The environment picks the grader the same way (engine/observation.py).
+    grader = GRADER_REGISTRY.get(state.task_id, GRADER_REGISTRY["easy"])
+    return grader(state)
 
 
 def build_user_prompt(
@@ -454,12 +486,22 @@ def get_model_action(
     )
 
 
-async def run_task(client: OpenAI, env, task_id: str, allow_fallback: bool = True) -> float:
-    """Run a single task and return the final score."""
+async def run_task(
+    client: OpenAI,
+    env,
+    task_id: str,
+    allow_fallback: bool = True,
+    max_steps: int = MAX_STEPS,
+) -> float:
+    """
+    Run a single task and return the final score.
+
+    An episode still running after max_steps is scored by the scenario's
+    grader on its last state (see grade_unfinished_episode).
+    """
 
     log_start(task=task_id)
 
-    rewards: List[float] = []
     final_score = 0.0
     stats = EpisodeStats()
 
@@ -467,7 +509,7 @@ async def run_task(client: OpenAI, env, task_id: str, allow_fallback: bool = Tru
         result = await env.reset(task_id=task_id)
         obs = result.observation
 
-        for step in range(1, MAX_STEPS + 1):
+        for step in range(1, max_steps + 1):
             if result.done:
                 break
 
@@ -492,8 +534,6 @@ async def run_task(client: OpenAI, env, task_id: str, allow_fallback: bool = Tru
             obs = result.observation
             reward = result.reward or 0.0
 
-            rewards.append(reward)
-
             # Log step
             action_dict = {
                 "assignments": [{"e": a.employee_id, "t": a.task_id} for a in action.assignments],
@@ -510,9 +550,13 @@ async def run_task(client: OpenAI, env, task_id: str, allow_fallback: bool = Tru
                 )
                 break
 
-        # If we reached max steps without done, compute score from rewards
         if not result.done:
-            final_score = max(0.0, min(1.0, sum(rewards) / len(rewards) + 0.5)) if rewards else 0.0
+            final_score = await grade_unfinished_episode(env, task_id)
+            print(
+                f"[WARN] task={task_id} stopped after {max_steps} steps without finishing; "
+                f"scored the day-{obs.day} state with the {task_id} grader",
+                flush=True,
+            )
 
     except Exception as e:
         print(f"[ERROR] {e}", flush=True)
