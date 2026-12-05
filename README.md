@@ -415,8 +415,9 @@ while not obs.done:
 ### Run the Server Locally
 
 ```bash
-uv run server                                     # console script -> apm_env.server.app:main
-uv run uvicorn apm_env.server.app:app --port 8000 # same app, run by uvicorn directly
+uv run server                                     # console script -> apm_env.server.app:main (0.0.0.0:8000)
+uv run server --host 127.0.0.1 --port 8001        # --host / --port; `uv run server --help`
+uv run uvicorn apm_env.server.app:app --port 8000 # same app, run by uvicorn directly (e.g. --workers)
 ```
 
 **Concurrent sessions.** Each WebSocket session (one per `AdaptiveProjectManagerClient`) gets its own environment instance, and instances share no state. The server accepts one session at a time by default; set `APM_MAX_CONCURRENT_ENVS` to allow more (a whole number, at least 1; anything else stops the server at startup). A connection beyond the limit gets a `CAPACITY_REACHED` error.
