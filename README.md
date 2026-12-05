@@ -226,7 +226,7 @@ R     = clip(R_raw / 10, −1, 1)
 | Time cost per day | −0.25 | Discourage stalling |
 | Overdue critical-path task | −3.0 each, every day it is unresolved after its `deadline_day` (the project deadline if it has none) | Penalize missed deadlines |
 | Burnout penalty | −(avg − 0.6) × 2 when average burnout > 0.6 | Protect team sustainability |
-| Reassignment away from an unfinished task | −0.5 | Discourage thrashing |
+| Reassignment away from an unfinished task | −0.5 per employee moved by an accepted assignment (rejected and repeated assignments aren't penalized) | Discourage thrashing |
 
 The values above are the constants in `server/environment.py`. Known loopholes in the current shaping are listed under [Limitations](#limitations).
 
