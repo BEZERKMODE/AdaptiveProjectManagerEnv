@@ -2,7 +2,7 @@
 Property-based tests (plan #46).
 
 Random sequences of valid-shaped actions (assignments among the scenario's
-employee and task IDs, random contingencies and escalations) across every
+employee and task IDs, random contingencies, escalations and days off) across every
 scenario must keep the reward and the final score in bounds, keep the reward
 breakdown consistent, and be fully deterministic.
 """
@@ -58,6 +58,7 @@ def _actions(task_id: str):
         assignments=st.lists(assignment, max_size=len(employees) + 1),
         reprioritized_tasks=st.lists(st.sampled_from(tasks), max_size=2),
         contingency_action=st.sampled_from(CONTINGENCIES),
+        rest=st.lists(st.sampled_from(employees), max_size=2),
     )
     return st.lists(action, max_size=total_days)
 

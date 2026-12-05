@@ -11,7 +11,7 @@ import asyncio
 import logging
 import random
 import warnings
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 from uuid import uuid4
 
 from openenv.core.env_server.interfaces import Environment
@@ -116,6 +116,7 @@ class AdaptiveProjectManagerEnv(
     BURNOUT_PRODUCTIVITY_THRESHOLD = _DEFAULTS.burnout_productivity_threshold
     BURNOUT_PRODUCTIVITY_PENALTY = _DEFAULTS.burnout_productivity_penalty
     BURNOUT_COLLAPSE_THRESHOLD = _DEFAULTS.burnout_collapse_threshold
+    REST_RECOVERY_RATE = _DEFAULTS.rest_recovery_rate
 
     # Productivity mechanics
     COORDINATION_OVERHEAD = _DEFAULTS.coordination_overhead
@@ -209,6 +210,8 @@ class AdaptiveProjectManagerEnv(
         self._pending_bugs: List[Dict[str, Any]] = []  # Scheduled bug tasks from tech debt
         # Temporary productivity penalties: {"employee_id", "factor", "until_day"}
         self._productivity_penalties: List[Dict[str, Any]] = []
+        # Employees given today off with ProjectAction.rest
+        self._resting: Set[str] = set()
         # Constants the current scenario's sim_config set on this instance
         self._sim_config_overrides: Dict[str, Any] = {}
 
@@ -301,6 +304,7 @@ class AdaptiveProjectManagerEnv(
         self._pending_bugs = []
         self._productivity_penalties = []
         self._risk_outcomes = {}
+        self._resting = set()
 
         # Create project state from task config
         # Day 0: nothing has been worked yet; the first step works day 1.
@@ -393,6 +397,7 @@ class AdaptiveProjectManagerEnv(
 
         self._state.step_count += 1
         self._messages = []
+        self._resting = set()
 
         # Store previous assignments for reassignment penalty
         prev_assignments = {e.id: e.assigned_task_id for e in self._project_state.employees}
@@ -409,6 +414,9 @@ class AdaptiveProjectManagerEnv(
 
         # 1. Process scheduled events for this day
         self._process_scheduled_events()
+
+        # 1.5 Days off: rested employees don't work today
+        self._process_rest(action.rest)
 
         # 2. Apply contingency actions. Overtime only lasts for the day it is
         # requested, so clear yesterday's before today's contingency runs.

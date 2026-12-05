@@ -223,6 +223,7 @@ class Action(BaseModel):
         "defer_low_priority_work",
         "request_emergency_funding",
     ]
+    rest: list[str]  # employees to give today off; default []
     mitigate_risks: list[str]  # optional risk_mitigation mechanic; default []
 ```
 
@@ -245,6 +246,17 @@ Important constraints and side effects:
 - idle employees are penalized when useful work exists,
 - unnecessary switching is penalized,
 - sustained overload increases burnout.
+
+### Rest Actions
+
+Assignments persist until a task is done, so leaving an employee "unassigned" is not a way to take them off a task. `rest` lists employees to give today off:
+
+- they do no work today, and assignments for them today are rejected (`employee resting today`),
+- they keep their current task and its ramp-up progress, and are back tomorrow,
+- they are still paid (a day off is not an absence),
+- they recover `rest_recovery_rate` burnout (default 0.15, one day of work) instead of the idle rate (0.05).
+
+A day off earns no reward; its cost is the lost day of work. Unknown and already unavailable employees are rejected. Rest is always available: the default empty list changes nothing.
 
 ### Reprioritization Actions
 

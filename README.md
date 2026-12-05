@@ -151,6 +151,8 @@ if burnout > 0.8: productivity × 0.5
 
 This creates a fundamental tradeoff: pushing the team harder today risks lower output tomorrow. Overtime on day 3 can cause a productivity collapse on day 10. The agent must learn to manage team health across the full episode, not just maximize immediate throughput.
 
+**Days off.** Assignments persist, so an employee on a task keeps working (and burning out) until it is done. The action's `rest` list gives employees the day off: a rested employee does no work that day (assignments for them are rejected), keeps their task (no ramp-up when they return the next day), is still paid, and recovers 0.15 burnout (`rest_recovery_rate`) instead of an idle day's 0.05. A day off earns no reward; its cost is the lost day of work. Rest is always available and changes nothing unless used (an empty list is the default), so it needs no option.
+
 ### Skill Matching and Coordination
 
 Each task requires a specific skill. Assigning an exact-match employee yields 1.0 productivity. An employee with a related skill (a partial match, e.g. `testing` for a `qa` task; the pairs are listed in `apm_env/tasks/skills.py`) yields 0.5. No match yields 0.0.
@@ -306,6 +308,7 @@ class ProjectAction(BaseModel):
         "defer_low_priority_work",
         "request_emergency_funding",
     ]
+    rest: List[str] = []  # Employees to give today off (see Team Burnout)
     mitigate_risks: List[str] = []  # Risks to mitigate (optional risk_mitigation mechanic)
 
 

@@ -255,7 +255,8 @@ def build_system_prompt(
         {{
             "assignments": [{{"employee_id": "emp_X", "task_id": "task_Y"}}, ...],
             "reprioritized_tasks": [],
-            "contingency_action": "none"
+            "contingency_action": "none",
+            "rest": []
         }}
         Assignments persist: an employee keeps working on a task until it is done or you assign them elsewhere, so you only need to list changes. Assignments to unavailable employees, or to blocked, done, cancelled or deferred tasks, are rejected.
 
@@ -274,7 +275,7 @@ def build_system_prompt(
         4. COORDINATION TAX: with n people on one task, each works at 1 / (1 + {_num(e.COORDINATION_OVERHEAD)} x (n - 1)) of their speed: {coord_lines}.
         5. EFFORT UNCERTAINTY: a task's true effort is revealed when it starts, between {_num(e.EFFORT_UNCERTAINTY_MIN)}x and {_num(e.EFFORT_UNCERTAINTY_MAX)}x the estimate.
         6. TECHNICAL DEBT (medium and hard scenarios): a task finished by a single employee whose skill match (x {_num(e.TECH_DEBT_OVERTIME_PENALTY)} on an overtime day) is below {_num(e.TECH_DEBT_QUALITY_THRESHOLD)} spawns a high-priority bug task with {_pct(e.TECH_DEBT_BUG_EFFORT_RATIO)} of its effort {e.TECH_DEBT_MIN_DELAY}-{e.TECH_DEBT_MAX_DELAY} days later. Tasks finished with 2+ people assigned (pair programming) never do.
-        7. BURNOUT: an employee gains {_num(e.BURNOUT_WORK_RATE)} burnout per day of work (plus {_num(e.BURNOUT_OVERTIME_RATE)} on overtime days) and recovers {_num(e.BURNOUT_RECOVERY_RATE)} per day idle or away. Above {_num(e.BURNOUT_PRODUCTIVITY_THRESHOLD)} they work at {_pct(e.BURNOUT_PRODUCTIVITY_PENALTY)}. Average team burnout above {_num(e.PENALTY_BURNOUT_THRESHOLD)} costs reward every day. Scheduled burnout checks can slow employees down for several days when team burnout is high.
+        7. BURNOUT: an employee gains {_num(e.BURNOUT_WORK_RATE)} burnout per day of work (plus {_num(e.BURNOUT_OVERTIME_RATE)} on overtime days) and recovers {_num(e.BURNOUT_RECOVERY_RATE)} per day idle or away. "rest" gives the listed employees today off: they do no work today (they keep their task and are still paid) and recover {_num(e.REST_RECOVERY_RATE)} instead. Above {_num(e.BURNOUT_PRODUCTIVITY_THRESHOLD)} they work at {_pct(e.BURNOUT_PRODUCTIVITY_PENALTY)}. Average team burnout above {_num(e.PENALTY_BURNOUT_THRESHOLD)} costs reward every day. Scheduled burnout checks can slow employees down for several days when team burnout is high.
         8. FAILURE: the project fails early if the budget runs out, every available employee reaches {_num(e.BURNOUT_COLLAPSE_THRESHOLD)} burnout, every remaining task is blocked, or nobody can work. The days left to the deadline are then charged with no progress (running costs, falling stakeholder satisfaction), so failing early never helps.
         9. CONTINGENCY ACTIONS (one per day):
            - "request_overtime": today only. Productivity x{_num(e.OVERTIME_PRODUCTIVITY_BOOST)} (capped at x{_num(e.OVERTIME_PRODUCTIVITY_CAP)}), +{_num(e.BURNOUT_OVERTIME_RATE)} burnout for every assigned employee, +{_pct(OVERTIME_COST_PREMIUM)} staff cost and lower work quality.

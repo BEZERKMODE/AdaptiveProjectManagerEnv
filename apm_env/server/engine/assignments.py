@@ -95,7 +95,10 @@ class AssignmentsMixin(EngineState):
 
             # Check if employee is available
             if not emp.available:
-                reject(emp_id, task_id, "employee unavailable")
+                reason = (
+                    "employee resting today" if emp_id in self._resting else "employee unavailable"
+                )
+                reject(emp_id, task_id, reason)
                 continue
 
             # Find task

@@ -10,7 +10,7 @@ import pytest
 
 import inference
 from apm_env.graders import base_grader, compute_final_score
-from apm_env.models import ProjectAction, TaskState
+from apm_env.models import Assignment, ProjectAction, TaskState
 from apm_env.policies import HeuristicPolicy
 from apm_env.server.environment import AdaptiveProjectManagerEnv
 
@@ -230,3 +230,18 @@ def test_the_user_prompt_lists_risks_only_when_asked(medium_env):
         "  risk_1: Backend developer illness | day 6 | probability=1 | "
         "impact: Backend employee unavailable for 2 days | pending"
     ) in prompt
+
+
+def test_rest_is_always_described(easy_env):
+    # Always available, so always in the prompt and the action schema
+    e = AdaptiveProjectManagerEnv
+    assert '"rest": []' in PROMPT
+    assert f"recover {e.REST_RECOVERY_RATE:g} instead" in PROMPT
+    assert "rest" in inference.action_json_schema()["required"]
+    # ... and the stated rate is the engine's
+    easy_env.step(ProjectAction(assignments=[Assignment(employee_id="emp_2", task_id="task_2")]))
+    easy_env.step(ProjectAction(assignments=[Assignment(employee_id="emp_2", task_id="task_2")]))
+    before = easy_env._employees_by_id()["emp_2"].burnout
+    easy_env.step(ProjectAction(rest=["emp_2"]))
+    after = easy_env._employees_by_id()["emp_2"].burnout
+    assert before - after == pytest.approx(e.REST_RECOVERY_RATE)
