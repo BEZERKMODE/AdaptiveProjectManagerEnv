@@ -1,0 +1,9 @@
+timesteps,policy,episodes,mean_score
+-1,heuristic,10,0.7736
+-1,random,10,0.3962
+0,maskable_ppo,10,0.4775
+5000,maskable_ppo,10,0.6015
+10000,maskable_ppo,10,0.5948
+15000,maskable_ppo,10,0.6862
+20000,maskable_ppo,10,0.6816
+20480,maskable_ppo,10,0.6769
