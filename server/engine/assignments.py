@@ -33,8 +33,9 @@ class AssignmentsMixin(EngineState):
             if entry not in rejections:
                 rejections.append(entry)
 
+        tasks_by_id = self._tasks_by_id()
         for task_id in task_ids:
-            task = next((t for t in ps.tasks if t.id == task_id), None)
+            task = tasks_by_id.get(task_id)
             if task is None:
                 reject(task_id, "unknown task")
                 continue
@@ -82,12 +83,16 @@ class AssignmentsMixin(EngineState):
             if entry not in rejections:
                 rejections.append(entry)
 
+        # Assignments neither add nor remove tasks or employees
+        tasks_by_id = self._tasks_by_id()
+        employees_by_id = self._employees_by_id()
+
         for assignment in assignments:
             emp_id = assignment.employee_id
             task_id = assignment.task_id
 
             # Find employee
-            emp = next((e for e in ps.employees if e.id == emp_id), None)
+            emp = employees_by_id.get(emp_id)
             if emp is None:
                 reject(emp_id, task_id, "unknown employee")
                 continue
@@ -98,7 +103,7 @@ class AssignmentsMixin(EngineState):
                 continue
 
             # Find task
-            task = next((t for t in ps.tasks if t.id == task_id), None)
+            task = tasks_by_id.get(task_id)
             if task is None:
                 reject(emp_id, task_id, "unknown task")
                 continue
@@ -110,14 +115,14 @@ class AssignmentsMixin(EngineState):
                 continue
 
             # Check dependencies - can't work on blocked tasks
-            if self._has_unmet_dependencies(task):
+            if self._has_unmet_dependencies(task, tasks_by_id):
                 task.status = "blocked"
                 reject(emp_id, task_id, "task has unfinished dependencies")
                 continue
 
             # Remove from previous assignment if any
             if emp.assigned_task_id and emp.assigned_task_id != task_id:
-                prev_task = next((t for t in ps.tasks if t.id == emp.assigned_task_id), None)
+                prev_task = tasks_by_id.get(emp.assigned_task_id)
                 if prev_task:
                     prev_task.assigned_employees = [
                         e for e in prev_task.assigned_employees if e != emp_id

@@ -1,8 +1,14 @@
 """The shaped step reward."""
 
+from collections import deque
 from typing import Dict, List, Optional, Tuple
 
 from .base import EngineState
+
+try:
+    from ...models import TaskState
+except ImportError:
+    from models import TaskState
 
 
 class RewardsMixin(EngineState):
@@ -18,20 +24,24 @@ class RewardsMixin(EngineState):
         This drives the critical path bonus: clearing a deep blocker is worth
         more than completing a leaf task.
         """
-        ps = self._project_state
+        # Reverse dependency edges: task id -> tasks that depend on it
+        dependents: Dict[str, List[TaskState]] = {}
+        for task in self._project_state.tasks:
+            for dep_id in task.dependencies:
+                dependents.setdefault(dep_id, []).append(task)
+
         count = 0
-        queue = [completed_task_id]
+        queue = deque([completed_task_id])
         visited = {completed_task_id}
 
         while queue:
-            current_id = queue.pop(0)
-            for task in ps.tasks:
-                if task.id in visited:
+            current_id = queue.popleft()
+            for task in dependents.get(current_id, ()):
+                if task.id in visited or task.is_resolved:
                     continue
-                if current_id in task.dependencies and not task.is_resolved:
-                    count += 1
-                    visited.add(task.id)
-                    queue.append(task.id)
+                count += 1
+                visited.add(task.id)
+                queue.append(task.id)
 
         return count
 
@@ -66,11 +76,13 @@ class RewardsMixin(EngineState):
         """
         ps = self._project_state
         breakdown = dict.fromkeys(self.REWARD_COMPONENTS, 0.0)
+        tasks_by_id = self._tasks_by_id()
+        employees_by_id = self._employees_by_id()
 
         # Reward for completed tasks, by the scenario's own priority and
         # critical flag (escalating a task doesn't make it worth more)
         for task_id in newly_completed:
-            task = next((t for t in ps.tasks if t.id == task_id), None)
+            task = tasks_by_id.get(task_id)
             if task:
                 if task.original_is_critical_path or task.original_priority == "critical":
                     breakdown["completion"] += self.REWARD_CRITICAL_TASK
@@ -93,8 +105,8 @@ class RewardsMixin(EngineState):
         for emp_id, task_id in accepted_assignments.items():
             if prev_assignments.get(emp_id) == task_id:
                 continue
-            emp = next((e for e in ps.employees if e.id == emp_id), None)
-            task = next((t for t in ps.tasks if t.id == task_id), None)
+            emp = employees_by_id.get(emp_id)
+            task = tasks_by_id.get(task_id)
             if emp and task and task.required_skill in emp.skills:
                 skill_match_count += 1
         breakdown["skill_match"] = self.REWARD_SKILL_MATCH * skill_match_count
@@ -123,7 +135,7 @@ class RewardsMixin(EngineState):
             prev_task = prev_assignments.get(emp_id)
             if prev_task and prev_task != task_id:
                 # Check if previous task is still in progress
-                prev_task_obj = next((t for t in ps.tasks if t.id == prev_task), None)
+                prev_task_obj = tasks_by_id.get(prev_task)
                 if prev_task_obj and prev_task_obj.status == "in_progress":
                     reassignment_count += 1
         breakdown["reassignment"] = -self.PENALTY_REASSIGNMENT * reassignment_count

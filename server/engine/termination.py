@@ -52,10 +52,12 @@ class TerminationMixin(EngineState):
         # every one of them is blocked. Resolved tasks (done, cancelled, deferred)
         # don't count.
         remaining_tasks = [t for t in ps.tasks if not t.is_resolved]
+        tasks_by_id = self._tasks_by_id()
         workable_tasks = [
             t
             for t in ps.tasks
-            if t.status in ("todo", "in_progress") and not self._has_unmet_dependencies(t)
+            if t.status in ("todo", "in_progress")
+            and not self._has_unmet_dependencies(t, tasks_by_id)
         ]
         available_workers = [e for e in ps.employees if e.available]
 
