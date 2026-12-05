@@ -1,5 +1,9 @@
 """Tests for AdaptiveProjectManagerEnv reset/step behaviour."""
 
+import warnings
+
+import pytest
+
 from models import Assignment, ProjectAction, ProjectObservation
 from server.environment import AdaptiveProjectManagerEnv
 
@@ -152,3 +156,17 @@ def test_contractor_skills_default_when_scenario_omits_them():
     obs = env.step(ProjectAction(contingency_action="hire_contractor"))
     contractor = next(e for e in obs.employees if e.id == "contractor_1")
     assert contractor.skills == list(AdaptiveProjectManagerEnv.CONTRACTOR_SKILLS)
+
+
+def test_reset_warns_that_seed_is_ignored():
+    env = AdaptiveProjectManagerEnv()
+    with pytest.warns(UserWarning, match=r"reset\(seed=7\) is ignored"):
+        seeded = env.reset(seed=7, task_id="medium")
+    unseeded = AdaptiveProjectManagerEnv().reset(task_id="medium")
+    assert seeded.tasks == unseeded.tasks
+
+
+def test_reset_without_seed_does_not_warn():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        AdaptiveProjectManagerEnv().reset(task_id="easy")
