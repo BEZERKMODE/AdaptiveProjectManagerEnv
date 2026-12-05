@@ -1,0 +1,37 @@
+name: Scenario proposal
+description: Propose a new project scenario or a variation of an existing one
+labels: ["scenario"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Scenario name and idea
+      description: One line, e.g. "a hiring freeze mid-project".
+    validations:
+      required: true
+  - type: textarea
+    id: skill
+    attributes:
+      label: What should it test?
+      description: Which management skill or trade-off an agent has to show that the current scenarios don't.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Setup
+      description: Team (skills, burnout), tasks and dependencies, budget, deadline, scheduled events, optional mechanics turned on. Rough numbers are fine; see apm_env/tasks/scenarios/*.yaml for the format.
+    validations:
+      required: true
+  - type: textarea
+    id: solvable
+    attributes:
+      label: Is it solvable?
+      description: Roughly what a good plan looks like, and what a bad one gets wrong. Scenarios need a best known score (scripts/solve.py).
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Checks
+      options:
+        - label: I checked it is not already covered by `easy`, `medium`, `hard` or the generator.
+        - label: I am willing to help implement it.
