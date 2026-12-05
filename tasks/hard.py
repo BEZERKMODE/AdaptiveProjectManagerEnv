@@ -9,7 +9,7 @@ Seed: 9001
 - Day 7: production incident — urgent hotfix task injected
 - Day 9: new compliance task added
 - Day 12: vendor delay +3 effort
-- Day 15: if burnout high, QA productivity halves
+- Day 15: if burnout high, QA productivity halves for 4 days
 - Day 18: key person (Eve) unavailable 2 days
 """
 
@@ -295,7 +295,7 @@ def get_risks() -> List[RiskState]:
             id="risk_4",
             name="Team burnout impact",
             probability=1.0,
-            impact="If average burnout > 0.6, QA productivity halves",
+            impact="If average burnout > 0.6, QA productivity halves for 4 days",
             triggered=False,
             trigger_day=15,
         ),
@@ -375,6 +375,7 @@ def get_scheduled_events() -> List[Dict[str, Any]]:
             "threshold": 0.6,
             "affected_skills": ["qa", "testing"],
             "productivity_penalty": 0.5,
+            "duration": 4,  # days the penalty lasts, starting on day 15
             "message": "High team burnout is affecting QA productivity",
         },
         {

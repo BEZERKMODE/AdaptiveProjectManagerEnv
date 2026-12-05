@@ -78,7 +78,7 @@ def test_overtime_boost_does_not_compound(easy_env):
 
 
 def test_overtime_boost_does_not_compound_with_penalties():
-    """A persistent productivity penalty is boosted once per overtime day, then restored."""
+    """An event productivity penalty is boosted once per overtime day, then restored."""
     env = AdaptiveProjectManagerEnv()
     env.reset(task_id="hard")
     env._task_config["scheduled_events"] = [
@@ -88,6 +88,7 @@ def test_overtime_boost_does_not_compound_with_penalties():
             "threshold": -1.0,  # always fires
             "affected_skills": ["qa"],
             "productivity_penalty": 0.5,
+            "duration": 10,  # outlasts the test
             "message": "QA productivity halves",
         }
     ]

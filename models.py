@@ -89,13 +89,16 @@ class EmployeeState(BaseModel):
         default=1.0,
         description=(
             "Productivity without today's overtime boost (1.0 for staff, 0.8 for contractors; "
-            "lowered permanently by productivity-penalty events). Defaults to "
+            "timed event penalties are applied on top, not here). Defaults to "
             "productivity_modifier when only that is given."
         ),
     )
     productivity_modifier: float = Field(
         default=1.0,
-        description="Effective productivity multiplier today (base_productivity x overtime boost)",
+        description=(
+            "Effective productivity multiplier today "
+            "(base_productivity x active event penalties x overtime boost)"
+        ),
     )
     unavailable_until: Optional[int] = Field(
         default=None, description="Day when employee becomes available again"

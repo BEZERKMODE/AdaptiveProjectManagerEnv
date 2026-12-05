@@ -247,7 +247,7 @@ The `contractor` is initially unavailable and must be hired via contingency acti
 | Day 5 | `senior_backend` unavailable for 3 days |
 | Day 9 | Compliance review adds a new mandatory task |
 | Day 12 | Vendor integration delayed by +3 days |
-| Day 15 | If average burnout > 0.75, `qa_lead` productivity drops by 50% |
+| Day 15 | If average burnout > 0.6, QA/testing staff productivity drops by 50% for 4 days (days 15-18) |
 
 ### Strategic Decisions Required
 
