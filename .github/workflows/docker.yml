@@ -1,0 +1,68 @@
+name: docker
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: adaptive-project-manager:ci
+  CONTAINER: apm-smoke
+
+jobs:
+  image:
+    name: build and smoke-test the image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # Plain `docker build` (BuildKit is the runner's default builder); the
+      # image is only used here and never pushed.
+      - name: Build the image
+        run: docker build --tag "$IMAGE" .
+
+      - name: Start a container
+        run: docker run --detach --name "$CONTAINER" --publish 8000:8000 "$IMAGE"
+
+      # The smoke test talks to the container through the project's own
+      # client (WebSocket session), so it needs the dependencies on the runner.
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.1
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      # /health, /tasks, /version, /dashboard, POST /reset, the 409 for
+      # POST /step without a session, and one full episode over /ws.
+      - name: Smoke test
+        run: uv run --no-sync python scripts/server_smoke.py http://localhost:8000 --wait 180
+
+      - name: Runs as uid 1000 (as on Hugging Face Spaces)
+        run: |
+          uid="$(docker exec "$CONTAINER" id -u)"
+          echo "uid=$uid"
+          test "$uid" = 1000
+
+      # The HEALTHCHECK runs every 30 s; wait for Docker to report it.
+      - name: HEALTHCHECK reports healthy
+        run: |
+          for _ in $(seq 1 30); do
+            health="$(docker inspect --format '{{.State.Health.Status}}' "$CONTAINER")"
+            echo "health=$health"
+            if [ "$health" = healthy ]; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+
+      - name: Container logs
+        if: always()
+        run: docker logs "$CONTAINER" || true

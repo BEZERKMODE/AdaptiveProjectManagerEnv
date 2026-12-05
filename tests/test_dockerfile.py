@@ -1,4 +1,7 @@
-"""Static checks on the Dockerfile and .dockerignore; they don't need Docker (plan #67-#71)."""
+"""Static checks on the Dockerfile and .dockerignore; they don't need Docker (plan #67-#71).
+
+CI builds and runs the image itself (.github/workflows/docker.yml).
+"""
 
 import json
 import re
