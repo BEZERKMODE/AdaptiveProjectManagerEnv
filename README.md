@@ -674,6 +674,7 @@ The scenario list has all seven shipped scenarios and the generated presets (`ge
 
 - **Task timeline.** A Gantt chart of the days played so far: one bar per task and day, showing progress, completion, waiting on dependencies or no work (each state has its own fill pattern and label, not just a colour), with deadline markers. Observations carry no history, so the dashboard records a per-day snapshot of every task in its session history.
 - **Replay viewer.** Open the *Replay viewer* section, upload a trajectory written by `evaluate.py --trajectories` or `inference.py --trajectories` (schema: [docs/TRAJECTORIES.md](docs/TRAJECTORIES.md)) or pick one the server finds under `outputs/` (set `APM_TRAJECTORY_DIR` to look elsewhere), and move the step slider: each step shows the text rendering of the observation, the action taken and its reward breakdown; the last frame is the final state. A file that is not a trajectory is reported as an error instead of crashing the page.
+- **Dependency graph.** Tasks laid out left to right by dependency depth, with arrows from a task to the tasks that need it. The critical path (the chain with the most estimated effort, a thick amber line and `CRITICAL` in the node labels) is computed from the observation; the node labels also carry the status as a word. It needs no extra dependency (plotly is already used by the dashboard).
 
 ### Docker
 

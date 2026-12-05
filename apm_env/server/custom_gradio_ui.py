@@ -16,6 +16,7 @@ from .ui_core import (
     LocalManager,
     ReplayError,
     default_observation,
+    dependency_figure,
     gantt_figure,
     is_generated,
     list_trajectory_files,
@@ -414,7 +415,13 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
         gr.HTML('<div class="panel-title">TASK TIMELINE</div>')
         gantt_plot = gr.Plot(label="Task progress by day (Gantt chart)")
 
-        # 6. REPLAY VIEWER for JSONL trajectories (evaluate.py / inference.py --trajectories)
+        # 6. DEPENDENCY GRAPH (critical path highlighted)
+        with gr.Accordion("DEPENDENCY GRAPH (critical path highlighted)", open=False):
+            dependency_plot = gr.Plot(
+                label="Task dependencies; the critical path is the thick line"
+            )
+
+        # 7. REPLAY VIEWER for JSONL trajectories (evaluate.py / inference.py --trajectories)
         replay_state = gr.State(None)
         with gr.Accordion("REPLAY VIEWER (JSONL trajectories)", open=False):
             with gr.Row():
@@ -462,6 +469,7 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
             tot_rew_box,
             event_log_html,
             gantt_plot,
+            dependency_plot,
         ]
 
         def update_ui_components(obs_dict, history):
@@ -521,6 +529,7 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
                 tot_rew_html,
                 log_html,
                 gantt_figure(history, obs_dict.get("day", 0) + obs_dict.get("days_remaining", 0)),
+                dependency_figure(obs_dict),
             ]
 
         def _normalize_observation(serialized: Dict[str, Any]) -> Dict[str, Any]:

@@ -372,3 +372,192 @@ def replay_frame(replay: Dict[str, Any], index: Any) -> Dict[str, Any]:
         "reward": frame["reward"],
         "info": frame["info"],
     }
+
+
+# ---------------------------------------------------------------------------
+# Dependency graph with the critical path highlighted (plan #122)
+# ---------------------------------------------------------------------------
+
+
+def _in_scope(tasks: Sequence[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    return {str(t["id"]): t for t in tasks if t.get("status") != "cancelled"}
+
+
+def critical_path(tasks: Sequence[Dict[str, Any]]) -> List[str]:
+    """
+    The dependency chain with the most estimated effort, in dependency order.
+
+    Effort is each task's ``original_effort``; cancelled tasks and dependencies
+    on unknown tasks are ignored. Ties go to the task listed first.
+    """
+    by_id = _in_scope(tasks)
+    best: Dict[str, Tuple[float, List[str]]] = {}
+
+    def chain(task_id: str, visiting: Tuple[str, ...] = ()) -> Tuple[float, List[str]]:
+        if task_id in best:
+            return best[task_id]
+        effort = float(by_id[task_id].get("original_effort") or 0.0)
+        top: Tuple[float, List[str]] = (0.0, [])
+        for dep in by_id[task_id].get("dependencies", []):
+            if dep in by_id and dep not in visiting:  # a cycle can't happen in a valid scenario
+                candidate = chain(dep, (*visiting, task_id))
+                if candidate[0] > top[0]:
+                    top = candidate
+        best[task_id] = (top[0] + effort, [*top[1], task_id])
+        return best[task_id]
+
+    result: Tuple[float, List[str]] = (0.0, [])
+    for task_id in by_id:
+        candidate = chain(task_id)
+        if candidate[0] > result[0]:
+            result = candidate
+    return result[1]
+
+
+def graph_layout(tasks: Sequence[Dict[str, Any]]) -> Dict[str, Tuple[float, float]]:
+    """Task id -> (x, y): x is the longest dependency chain before the task, y spreads a column."""
+    by_id = _in_scope(tasks)
+    depth: Dict[str, int] = {}
+
+    def level(task_id: str, visiting: Tuple[str, ...] = ()) -> int:
+        if task_id not in depth:
+            deps = [
+                d
+                for d in by_id[task_id].get("dependencies", [])
+                if d in by_id and d not in visiting
+            ]
+            depth[task_id] = 1 + max((level(d, (*visiting, task_id)) for d in deps), default=-1)
+        return depth[task_id]
+
+    columns: Dict[int, List[str]] = {}
+    for task_id in by_id:
+        columns.setdefault(level(task_id), []).append(task_id)
+    layout: Dict[str, Tuple[float, float]] = {}
+    for x, ids in columns.items():
+        for i, task_id in enumerate(ids):
+            layout[task_id] = (float(x), (len(ids) - 1) / 2 - i)
+    return layout
+
+
+# Status -> (marker symbol, short word). The word is in the node's label, so
+# status never depends on the marker's colour.
+_STATUS_MARKERS = {
+    "done": ("square", "done"),
+    "in_progress": ("circle", "active"),
+    "blocked": ("x", "blocked"),
+    "todo": ("circle-open", "todo"),
+    "deferred": ("triangle-down", "deferred"),
+    "dropped": ("triangle-down", "dropped"),
+}
+
+
+def dependency_figure(obs: Optional[Dict[str, Any]]) -> go.Figure:
+    """Dependency graph of an observation's tasks; the critical path is thick and labelled."""
+    fig = go.Figure()
+    tasks = list((obs or {}).get("tasks", []))
+    layout = dict(
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        margin=dict(l=10, r=10, t=30, b=10),
+        xaxis=dict(visible=False),
+        yaxis=dict(visible=False),
+        showlegend=True,
+        legend=dict(orientation="h", y=-0.05),
+    )
+    pos = graph_layout(tasks)
+    if not pos:
+        fig.update_layout(
+            **layout, height=260, annotations=[dict(text="No tasks yet.", showarrow=False)]
+        )
+        return fig
+    by_id = _in_scope(tasks)
+    path = critical_path(tasks)
+    path_edges = set(zip(path, path[1:]))
+    edges = [
+        (dep, tid) for tid, t in by_id.items() for dep in t.get("dependencies", []) if dep in pos
+    ]
+    for critical in (False, True):
+        group = [e for e in edges if (e in path_edges) == critical]
+        if not group:
+            continue
+        xs: List[Optional[float]] = []
+        ys: List[Optional[float]] = []
+        for src, dst in group:
+            xs += [pos[src][0], pos[dst][0], None]
+            ys += [pos[src][1], pos[dst][1], None]
+        fig.add_trace(
+            go.Scatter(
+                x=xs,
+                y=ys,
+                mode="lines",
+                name="Critical path (most effort)" if critical else "Dependency",
+                line=dict(
+                    color="#FFB84D" if critical else "#8B93B0",
+                    width=5 if critical else 1.5,
+                    dash="solid" if critical else "dot",
+                ),
+                hoverinfo="skip",
+            )
+        )
+    # Arrow heads, so the direction (dependency -> dependent task) is visible
+    fig.update_layout(
+        annotations=[
+            dict(
+                x=pos[dst][0],
+                y=pos[dst][1],
+                ax=pos[src][0],
+                ay=pos[src][1],
+                xref="x",
+                yref="y",
+                axref="x",
+                ayref="y",
+                showarrow=True,
+                arrowhead=2,
+                arrowsize=1.2,
+                arrowwidth=1,
+                arrowcolor="#FFB84D" if (src, dst) in path_edges else "#8B93B0",
+                standoff=14,
+            )
+            for src, dst in edges
+        ]
+    )
+    ids = list(pos)
+    symbols, labels, hovers = [], [], []
+    for task_id in ids:
+        t = by_id[task_id]
+        symbol, word = _STATUS_MARKERS.get(t.get("status", "todo"), ("circle-open", "todo"))
+        on_path = task_id in path
+        symbols.append(symbol)
+        labels.append(f"{task_id}<br>{word}{' | CRITICAL' if on_path else ''}")
+        hovers.append(
+            f"{t.get('name') or task_id} ({t.get('priority', '')})<br>status: {t.get('status')}"
+            f"<br>effort left: {t.get('remaining_effort')} of {t.get('original_effort')} days"
+            f"<br>needs: {', '.join(t.get('dependencies', [])) or 'nothing'}"
+            f"{'<br>on the critical path' if on_path else ''}"
+            f"{'<br>flagged critical by the scenario' if t.get('is_critical_path') else ''}"
+        )
+    fig.add_trace(
+        go.Scatter(
+            x=[pos[i][0] for i in ids],
+            y=[pos[i][1] for i in ids],
+            mode="markers+text",
+            name="Task",
+            text=labels,
+            textposition="bottom center",
+            hovertext=hovers,
+            hoverinfo="text",
+            marker=dict(
+                symbol=symbols,
+                size=22,
+                color="#00D9FF",
+                line=dict(width=[4 if i in path else 1 for i in ids], color="#FFB84D"),
+            ),
+        )
+    )
+    columns = max(x for x, _ in pos.values()) + 1
+    rows = max(1, max(abs(y) for _, y in pos.values()) * 2 + 1)
+    fig.update_layout(**layout, height=int(max(300, 90 * rows + 80)), width=None)
+    fig.update_xaxes(range=[-0.6, columns - 0.4])
+    fig.update_yaxes(range=[-rows / 2 - 0.5, rows / 2 + 0.5])
+    return fig
