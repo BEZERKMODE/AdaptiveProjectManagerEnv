@@ -1,0 +1,24 @@
+name: sync labels
+
+# Manual only: creates and updates the repository's labels from
+# .github/labels.yml. Run it from the Actions tab ("Run workflow") after
+# editing that file. It never deletes labels that are not in the file.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: micnncim/action-label-syncer@v1
+        with:
+          manifest: .github/labels.yml
+          prune: false
+          token: ${{ secrets.GITHUB_TOKEN }}
