@@ -486,7 +486,7 @@ Besides OpenEnv's standard routes (`POST /reset`, `POST /step`, `GET /state`, `G
 |----------|---------|
 | `GET /tasks` | Every scenario once: canonical `task_id` and its `aliases`, `name`, `team_size`, `task_count` (including tasks added by events; `initial_task_count` without them), `total_days`, number of scheduled `events`, starting `budget` |
 | `GET /version` | Distribution `name`, `env_name`, package `version` and `scoring_version` (quote both versions next to any published score) |
-| `GET /dashboard` | Static Mission Control dashboard page |
+| `GET /dashboard` | Redirect (307) to the Mission Control dashboard, the Gradio UI at `/web/` (its "Custom" tab) |
 
 An unknown `task_id` in `POST /reset` is a `422` whose body names the valid ids (`{"detail": "Unknown task_id 'nope'. Available: easy, small_web_launch, ...", "task_id": "nope", "available": [...]}`); over the WebSocket it is an `error` message with the same text, and the session stays open.
 
@@ -666,6 +666,12 @@ ts=2026-12-03T10:15:02.114+00:00 level=INFO logger=apm_env.server.environment ev
 ts=2026-12-03T10:15:02.120+00:00 level=INFO logger=apm_env.server.environment event=step request_id=4bec555e8d744326abfa88ecba75af0e episode_id=da4466d3-d9d6-4ea9-8aeb-1626e881ab1d step=1 day=1 reward=-0.00625 done=False final_score=-
 ```
 
+### Dashboard (Mission Control)
+
+With the server running, open `http://localhost:8000/web/` and pick the **Custom** tab. There is one dashboard, the Gradio UI in `apm_env/server/custom_gradio_ui.py` (`GET /dashboard` redirects to it). It plays real multi-step episodes: OpenEnv's web interface keeps one environment for the page, so reset and step share an episode, which plain HTTP `POST /step` cannot do. (An earlier static page at `/dashboard` was removed: it called `/reset` and `/step` over HTTP, where every request builds a fresh environment, so it could not play a whole episode.)
+
+The scenario list has all seven shipped scenarios and the generated presets (`generated_easy` ... `generated_expert`); a seed field appears for the generated ones. Before a reset the panels show the scenario's real first observation.
+
 ### Docker
 
 ```bash
@@ -703,7 +709,7 @@ uv venv /tmp/apm-wheel --python 3.12 && uv pip install --python /tmp/apm-wheel/b
 (cd /tmp && /tmp/apm-wheel/bin/python -I "$OLDPWD/scripts/wheel_smoke.py")
 ```
 
-The Docker image is checked the same way (CI: `.github/workflows/docker.yml`): build it, start a container and run `scripts/server_smoke.py` against it (`/health`, `/tasks`, `/version`, `/dashboard`, `POST /reset`, the `409` for a session-less `POST /step`, and one full episode over the WebSocket), then check that the container runs as uid 1000 and its `HEALTHCHECK` turns healthy. The script works against any running server, `uv run server` included:
+The Docker image is checked the same way (CI: `.github/workflows/docker.yml`): build it, start a container and run `scripts/server_smoke.py` against it (`/health`, `/tasks`, `/version`, `/dashboard`'s redirect, `POST /reset`, the `409` for a session-less `POST /step`, and one full episode over the WebSocket), then check that the container runs as uid 1000 and its `HEALTHCHECK` turns healthy. The script works against any running server, `uv run server` included:
 
 ```bash
 docker build -t adaptive-project-manager:latest . && docker run -d -p 8000:8000 adaptive-project-manager:latest
@@ -784,8 +790,8 @@ One-time maintainer setup:
 │   │   │   ├── stakeholders.py      #   Stakeholder satisfaction
 │   │   │   ├── termination.py       #   End-of-episode checks
 │   │   │   └── observation.py       #   Observation building
-│   │   ├── custom_gradio_ui.py      # Interactive dashboard
-│   │   └── static/index.html        # Static dashboard served at /dashboard
+│   │   ├── custom_gradio_ui.py      # Mission Control dashboard (Gradio, the one UI)
+│   │   └── ui_core.py               # Dashboard logic without Gradio (scenarios, session manager)
 │   ├── tasks/
 │   │   ├── scenarios/               # Scenario definitions as YAML data
 │   │   │   ├── easy.yaml            #   Web Launch scenario (seed 42)

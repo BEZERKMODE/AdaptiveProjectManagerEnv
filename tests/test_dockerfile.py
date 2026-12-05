@@ -212,7 +212,6 @@ def test_dockerignore_keeps_what_the_image_needs():
         *_tracked_runtime_files(),
     ]
     assert "apm_env/tasks/scenarios/easy.yaml" in needed
-    assert "apm_env/server/static/index.html" in needed
     assert [path for path in needed if _docker_ignores(path)] == []
 
 

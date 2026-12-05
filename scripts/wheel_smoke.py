@@ -13,7 +13,7 @@ so nothing is imported from the source tree:
 It checks that the package imports from site-packages (not the checkout),
 that every shipped scenario file is packaged and plays through reset and step
 to the end of an episode, and that the server app imports and serves
-/health and the /dashboard page (packaged as static data).
+/health and that /dashboard redirects to the Gradio UI.
 
 CI runs it in .github/workflows/package.yml. Exits non-zero on any failure.
 """
@@ -77,10 +77,10 @@ def main() -> None:
 
     client = TestClient(app)
     check(client.get("/health").status_code == 200, "server app: GET /health")
-    dashboard = client.get("/dashboard")
+    dashboard = client.get("/dashboard", follow_redirects=False)
     check(
-        dashboard.status_code == 200 and "<html" in dashboard.text.lower(),
-        "server app: GET /dashboard serves the packaged page",
+        dashboard.status_code == 307 and dashboard.headers["location"] == "/web/",
+        "server app: GET /dashboard redirects to the Gradio UI",
     )
     print("[SUCCESS] wheel smoke test passed")
 
