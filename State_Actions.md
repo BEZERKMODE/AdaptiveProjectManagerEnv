@@ -126,7 +126,7 @@ class RiskState(BaseModel):
     impact: str
     triggered: bool
     trigger_day: Optional[int]
-    mitigated: bool  # reserved, not used yet
+    mitigated: bool  # set by the risk_mitigation option
 ```
 
 Typical risk types:
@@ -144,7 +144,7 @@ A risk is a forecast of the scenario's scheduled events linked to it. The events
 
 **`stochastic_risks` (optional, off by default).** A scenario that sets `sim_config: {stochastic_risks: true}` makes risks random: on its `trigger_day` each risk happens with its `probability`, drawn from a dedicated random stream seeded from the scenario's seed, in scenario order. A risk that happens is `triggered`; one that doesn't stays untriggered (so `day >= trigger_day` and not `triggered` means it passed without happening, also reported in the message), and its linked events are skipped. The draws never depend on the agent's actions. `tests/test_stochastic_risks.py` covers it.
 
-**Reserved field.** `mitigated` is part of the schema but nothing sets or reads it yet; mitigation actions are planned (plan #95).
+**`risk_mitigation` (optional, off by default).** The agent can mitigate a risk with the `mitigate_risks` action (see [Risk Mitigation](#risk-mitigation)); `mitigated` then becomes `true` and the risk's linked events happen with reduced impact, or not at all. With the option off nothing sets or reads `mitigated`. `tests/test_risk_mitigation.py` covers it.
 
 ---
 
@@ -223,7 +223,7 @@ class Action(BaseModel):
         "defer_low_priority_work",
         "request_emergency_funding",
     ]
-```
+    mitigate_risks: list[str]  # optional risk_mitigation mechanic; default []
 ```
 
 ### Assignment Actions
@@ -271,6 +271,21 @@ Contingency actions model strategic interventions with delayed consequences.
 | `request_emergency_funding` | Grants +$20,000 instantly (once per episode) but slashes stakeholder satisfaction heavily |
 
 These are high-impact choices and often dominate long-term return.
+
+### Risk Mitigation
+
+`mitigate_risks` lists risk ids to mitigate today. It only works in scenarios that set `sim_config: {risk_mitigation: true}`; otherwise every request is refused at no cost, so existing clients that never send it are unaffected.
+
+A risk can be mitigated once, before its `trigger_day` (that day's events fire before the agent acts), if at least one scheduled event is linked to it and the remaining budget covers `risk_mitigation_cost` (default $5,000, charged at once). Its linked events then keep `risk_mitigation_impact` (default 0.5) of their impact:
+
+| Event type | Mitigated effect |
+| --- | --- |
+| `employee_unavailable` | `duration × impact` days, rounded down; 0 days means no absence |
+| `task_effort_increase` | `effort_increase × impact` |
+| `add_task` | the new task's effort (original and remaining) `× impact` |
+| `burnout_check` | the slowdown `1 − productivity_penalty` is multiplied by `impact` |
+
+An impact of 0 prevents the events. A mitigated event is reported with a default message describing the reduced impact. Mitigation earns no reward and doesn't change whether a stochastic risk happens; rejections (unknown risk, already mitigated, too late, nothing linked, not enough budget) are reported in the message.
 
 ---
 

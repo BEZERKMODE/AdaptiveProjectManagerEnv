@@ -3,9 +3,10 @@ Tests that pin how risks behave by default (plan #62).
 
 With the stochastic_risks sim_config option off (the default, and every
 shipped scenario), RiskState.probability is not read and every risk triggers
-deterministically on its trigger_day; RiskState.mitigated is reserved and
-nothing reads it. These tests document that; tests/test_stochastic_risks.py
-covers the option (plan #94).
+deterministically on its trigger_day; with the risk_mitigation option off
+(also the default), nothing sets or reads RiskState.mitigated. These tests
+document that; tests/test_stochastic_risks.py (plan #94) and
+tests/test_risk_mitigation.py (plan #95) cover the options.
 """
 
 import pytest

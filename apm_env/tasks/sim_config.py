@@ -143,6 +143,25 @@ class SimConfig(BaseModel):
             "happen are skipped"
         ),
     )
+    risk_mitigation: bool = Field(
+        False,
+        description=(
+            "The agent may mitigate a risk before its trigger_day (ProjectAction."
+            "mitigate_risks), paying risk_mitigation_cost, to scale down its linked events"
+        ),
+    )
+    risk_mitigation_cost: float = Field(
+        5000.0, ge=0, description="Budget spent to mitigate one risk (risk_mitigation)"
+    )
+    risk_mitigation_impact: float = Field(
+        0.5,
+        ge=0,
+        le=1,
+        description=(
+            "Share of a mitigated risk's impact that remains (risk_mitigation); "
+            "0 prevents its events entirely"
+        ),
+    )
 
     @model_validator(mode="after")
     def _check_ranges(self) -> "SimConfig":

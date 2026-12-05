@@ -102,6 +102,9 @@ class EngineState:
     MAX_REPRIORITIZATIONS: int
     BURNOUT_CHECK_DEFAULT_DURATION: int
     STOCHASTIC_RISKS: bool
+    RISK_MITIGATION: bool
+    RISK_MITIGATION_COST: float
+    RISK_MITIGATION_IMPACT: float
     # Other constants
     CONTRACTOR_SKILLS: Tuple[str, ...]
     REWARD_COMPONENTS: Tuple[str, ...]

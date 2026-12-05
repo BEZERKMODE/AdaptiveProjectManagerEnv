@@ -111,6 +111,7 @@ from apm_env.models import (
     ProjectAction,
     ProjectObservation,
     ProjectState,
+    RiskState,
     TaskState,
 )
 from apm_env.names import DEFAULT_IMAGE
@@ -202,6 +203,21 @@ def optional_mechanics(
         lines.append(
             "RANDOM RISKS: each project risk happens on its trigger day only with its "
             "probability; when it doesn't happen, the disruption it forecasts is skipped."
+        )
+    if e.RISK_MITIGATION:
+        impact = e.RISK_MITIGATION_IMPACT
+        effect = (
+            "is prevented"
+            if impact <= 0
+            else f"keeps {_pct(impact)} of its impact (absences shortened, rounded down; extra "
+            "effort and new tasks smaller; burnout slowdowns milder), or none if that rounds to "
+            "nothing"
+        )
+        lines.append(
+            f'RISK MITIGATION: "mitigate_risks" lists risk ids to mitigate today, each for '
+            f"${e.RISK_MITIGATION_COST:,.0f} of budget. A risk can be mitigated once, before its "
+            "trigger day, if a disruption is scheduled for it. A mitigated risk's disruption "
+            f"{effect}. Mitigation earns no reward itself and doesn't change whether a risk happens."
         )
     return lines
 
@@ -346,7 +362,17 @@ def is_retryable(exc: BaseException) -> bool:
     return False
 
 
-def action_json_schema() -> Dict[str, Any]:
+# ProjectAction fields that belong to an optional mechanic -> the environment
+# constant that turns it on. The LLM's action schema leaves a field out while
+# its mechanic is off (the environment would refuse it anyway).
+OPTIONAL_ACTION_FIELDS = {"mitigate_risks": "RISK_MITIGATION"}
+
+
+def action_json_schema(
+    env_cls: Union[Type[AdaptiveProjectManagerEnv], AdaptiveProjectManagerEnv] = (
+        AdaptiveProjectManagerEnv
+    ),
+) -> Dict[str, Any]:
     """
     The JSON schema of the reply the LLM must give, derived from ProjectAction.
 
@@ -354,8 +380,13 @@ def action_json_schema() -> Dict[str, Any]:
     with Assignment inlined and in the form OpenAI's strict structured
     outputs require: every object closed (additionalProperties false), every
     property required, no defaults. Generated from the model, so it follows
-    any change to the action.
+    any change to the action. Fields of optional mechanics that are off on
+    ``env_cls`` (OPTIONAL_ACTION_FIELDS) are left out; by default, the
+    shipped scenarios' rules, all of them are.
     """
+    omitted = {"metadata"} | {
+        name for name, flag in OPTIONAL_ACTION_FIELDS.items() if not getattr(env_cls, flag)
+    }
     schema = ProjectAction.model_json_schema()
     defs = schema.pop("$defs", {})
 
@@ -368,7 +399,9 @@ def action_json_schema() -> Dict[str, Any]:
             return clean(defs[node["$ref"].rsplit("/", 1)[-1]])
         out = {k: clean(v) for k, v in node.items() if k not in ("default", "title", "properties")}
         if "properties" in node:
-            props = {name: clean(v) for name, v in node["properties"].items() if name != "metadata"}
+            props = {
+                name: clean(v) for name, v in node["properties"].items() if name not in omitted
+            }
             out["properties"] = props
             out["additionalProperties"] = False
             out["required"] = list(props)
@@ -378,15 +411,21 @@ def action_json_schema() -> Dict[str, Any]:
     return result
 
 
-def response_format_param(kind: str) -> Optional[Dict[str, Any]]:
-    """The request's response_format for --response-format ``kind`` (None for "text")."""
+def response_format_param(
+    kind: str, schema: Optional[Dict[str, Any]] = None
+) -> Optional[Dict[str, Any]]:
+    """
+    The request's response_format for --response-format ``kind`` (None for "text").
+
+    ``schema`` is the action schema to ask for (default: action_json_schema()).
+    """
     if kind == "json_schema":
         return {
             "type": "json_schema",
             "json_schema": {
                 "name": "project_action",
                 "strict": True,
-                "schema": action_json_schema(),
+                "schema": schema if schema is not None else action_json_schema(),
             },
         }
     if kind == "json_object":
@@ -406,6 +445,7 @@ def request_completion(
     config: LLMConfig,
     stats: Optional[EpisodeStats] = None,
     sleep: Callable[[float], None] = time.sleep,
+    schema: Optional[Dict[str, Any]] = None,
 ) -> str:
     """
     The LLM's reply to ``messages``, retrying transient errors with backoff.
@@ -419,11 +459,12 @@ def request_completion(
     was sent, the format is assumed unsupported: config.response_format is
     switched to "text" for this and every later request (reported once on
     stderr as a [WARN] line), and the reply is parsed from plain text.
+    ``schema`` is the action schema to ask for (default: action_json_schema()).
     """
     attempt = 0
     while True:
         kwargs: Dict[str, Any] = {}
-        response_format = response_format_param(config.response_format)
+        response_format = response_format_param(config.response_format, schema)
         if response_format is not None:
             kwargs["response_format"] = response_format
         try:
@@ -551,12 +592,15 @@ def build_user_prompt(
     employees: List[EmployeeState],
     message: str,
     extra_context: str = "",
+    risks: Optional[Sequence[RiskState]] = None,
 ) -> str:
     """
     The user prompt for one day: the project's state and today's events.
 
     extra_context (optional sections from build_prompt_extras) goes after the
-    employees, before the closing instruction.
+    employees, before the closing instruction. risks, when given and not
+    empty, are listed after the employees (run_task does so when an optional
+    risk mechanic is on).
     """
 
     # Format tasks
@@ -606,10 +650,29 @@ def build_user_prompt(
         *emp_lines,
         "",
     ]
+    if risks:
+        lines += ["RISKS:", *(_risk_line(r, day) for r in risks), ""]
     if extra_context:
         lines += [extra_context, ""]
     lines.append("Decide your action for today. Reply with JSON only.")
     return "\n".join(lines)
+
+
+def _risk_line(risk: RiskState, day: int) -> str:
+    """One risk for the user prompt's RISKS section."""
+    if risk.triggered:
+        status = "happened"
+    elif risk.trigger_day is not None and day >= risk.trigger_day:
+        status = "did not happen"
+    else:
+        status = "pending"
+    if risk.mitigated:
+        status += ", mitigated"
+    when = f"day {risk.trigger_day}" if risk.trigger_day is not None else "no set day"
+    return (
+        f"  {risk.id}: {risk.name} | {when} | probability={risk.probability:g} | "
+        f"impact: {risk.impact} | {status}"
+    )
 
 
 # Optional user-prompt sections (plan #89), each behind its own flag so prompt
@@ -870,12 +933,16 @@ def get_model_action(
     config: Optional[LLMConfig] = None,
     extra_context: str = "",
     system_prompt: str = SYSTEM_PROMPT,
+    action_schema: Optional[Dict[str, Any]] = None,
+    risks: Optional[List[RiskState]] = None,
 ) -> ProjectAction:
     """
     Get the day's action from the LLM.
 
     extra_context is added to the user prompt (see build_prompt_extras).
-    system_prompt defaults to SYSTEM_PROMPT (the shipped scenarios' rules).
+    system_prompt and action_schema default to SYSTEM_PROMPT and
+    action_json_schema() (the shipped scenarios' rules); risks, when given,
+    are listed in the user prompt.
 
     Transient request errors are retried (request_completion). When the call
     still fails or the reply is not a valid action, fall back to the
@@ -897,6 +964,7 @@ def get_model_action(
         employees=employees,
         message=message,
         extra_context=extra_context,
+        risks=risks,
     )
 
     messages: List[ChatCompletionMessageParam] = [
@@ -904,7 +972,7 @@ def get_model_action(
         {"role": "user", "content": user_prompt},
     ]
     try:
-        response = request_completion(client, messages, config, stats)
+        response = request_completion(client, messages, config, stats, schema=action_schema)
     except Exception as exc:
         stats.api_errors += 1
         if not allow_fallback:
@@ -993,9 +1061,13 @@ async def run_task(
         obs = result.observation
         # In process, the prompt can follow the scenario's own sim_config
         # (optional mechanics it turns on); over HTTP the shipped rules apply.
-        system_prompt = (
-            build_system_prompt(env.env) if isinstance(env, InProcessEnvClient) else SYSTEM_PROMPT
-        )
+        system_prompt = SYSTEM_PROMPT
+        action_schema: Optional[Dict[str, Any]] = None
+        show_risks = False
+        if isinstance(env, InProcessEnvClient):
+            system_prompt = build_system_prompt(env.env)
+            action_schema = action_json_schema(env.env)
+            show_risks = bool(env.env.STOCHASTIC_RISKS or env.env.RISK_MITIGATION)
         if trajectory is not None:
             trajectory.start(task_id, policy=policy_name, seed=None, observation=obs)
         history.append((obs.day, obs.message))
@@ -1021,6 +1093,8 @@ async def run_task(
                 config=config,
                 extra_context=build_prompt_extras(obs, prompt_options, history),
                 system_prompt=system_prompt,
+                action_schema=action_schema,
+                risks=obs.risks if show_risks else None,
             )
 
             # Execute action
