@@ -13,7 +13,7 @@ from openenv.core.env_server.interfaces import Environment
 from openenv.core.env_server.types import State
 
 try:
-    from ..graders import GRADER_REGISTRY
+    from ..graders import GRADER_REGISTRY, SCORING_VERSION
     from ..models import (
         Assignment,
         EmployeeState,
@@ -25,7 +25,7 @@ try:
     )
     from ..tasks import TASK_REGISTRY, validate_scenario
 except ImportError:
-    from graders import GRADER_REGISTRY
+    from graders import GRADER_REGISTRY, SCORING_VERSION
     from models import (
         Assignment,
         EmployeeState,
@@ -331,8 +331,9 @@ class AdaptiveProjectManagerEnv(Environment):
 
         message = " | ".join(self._messages) if self._messages else "Day progressed normally."
 
-        # Compute final score if done
-        info = {}
+        # Compute final score if done. Every observation names the scoring
+        # rules it was produced under, so results stay comparable.
+        info: Dict[str, Any] = {"scoring_version": SCORING_VERSION}
         computed_final_score = None
         if self._done:
             grader = GRADER_REGISTRY.get(ps.task_id, GRADER_REGISTRY["easy"])

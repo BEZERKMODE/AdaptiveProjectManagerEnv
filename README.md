@@ -242,6 +242,10 @@ Each component is normalized to [0, 1]. The deadline component is 0 unless every
 
 The step reward and terminal grader are intentionally aligned: optimizing step rewards should also optimize the final score. This prevents the common failure where an agent learns to maximize intermediate rewards while producing poor final outcomes.
 
+### Scoring Version
+
+Every observation's `metadata` includes `scoring_version` (defined once as `SCORING_VERSION` in `graders/version.py`). Any change that alters step rewards or final scores bumps it, so results produced under different rules are never compared by mistake: report the version next to any score you publish. The scoring before versioning existed is implicitly version 1. Version 2 is the first versioned release and covers all the score-changing fixes made before it was published; `graders/version.py` lists them.
+
 > Full reward rationale, edge cases, and anti-hacking analysis: [Reward_Design.md](Reward_Design.md)
 
 ---
@@ -420,7 +424,8 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
     ├── base_grader.py               # Shared multi-dimensional scoring
     ├── easy_grader.py               # Easy task grader
     ├── medium_grader.py             # Medium task grader (event-aware)
-    └── hard_grader.py               # Hard task grader (crisis-aware)
+    ├── hard_grader.py               # Hard task grader (crisis-aware)
+    └── version.py                   # SCORING_VERSION and its history
 ├── scripts/
 │   ├── local_verify.py              # Checks scenario configs and inference log format
 │   ├── quick_test.py                # Smoke-tests one episode against the Docker image
@@ -476,7 +481,7 @@ The environment is designed to support questions such as:
 
 - **Fixed scenarios.** Three hand-authored scenarios with fixed seeds; the `seed` argument to `reset` is currently ignored (passing one emits a `UserWarning`), so generalization to unseen projects is not yet measured.
 - **Deterministic disruptions.** Risks carry a probability field but always fire on their scheduled day.
-- **Reward-shaping loopholes.** Duplicate assignments in a single action each earn the skill-match bonus, reprioritization to critical is unbounded, and emergency funding can be requested repeatedly. Fixes will ship as a versioned scoring update so that results remain comparable.
+- **Reward-shaping loopholes.** Duplicate assignments in a single action each earn the skill-match bonus, reprioritization to critical is unbounded, and emergency funding can be requested repeatedly. Fixes ship as versioned scoring updates (see [Scoring Version](#scoring-version)) so that results remain comparable.
 - **Baselines.** The LLM baseline uses a single model and prompt; heuristic and random ranges are approximate.
 
 ---

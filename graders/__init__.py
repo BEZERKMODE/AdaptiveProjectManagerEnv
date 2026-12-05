@@ -4,6 +4,7 @@ from .base_grader import compute_final_score
 from .easy_grader import grade_easy
 from .hard_grader import grade_hard
 from .medium_grader import grade_medium
+from .version import SCORING_VERSION
 
 GRADER_REGISTRY = {
     "easy": grade_easy,
@@ -14,4 +15,11 @@ GRADER_REGISTRY = {
     "enterprise_migration_crisis": grade_hard,
 }
 
-__all__ = ["GRADER_REGISTRY", "compute_final_score", "grade_easy", "grade_medium", "grade_hard"]
+__all__ = [
+    "GRADER_REGISTRY",
+    "SCORING_VERSION",
+    "compute_final_score",
+    "grade_easy",
+    "grade_medium",
+    "grade_hard",
+]
