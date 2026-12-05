@@ -6,8 +6,9 @@ added later by ``add_task`` events are validated together with the initial
 tasks, so a duplicate or dangling ID or a dependency cycle anywhere in the
 scenario is caught at reset time instead of silently corrupting an episode.
 Scheduled events are checked against the event types the environment handles
-(EVENT_TYPES) and their fields, and the optional ``sim_config`` overrides
-against SimConfig (tasks/sim_config.py).
+(EVENT_TYPES) and their fields (including an optional ``risk_id`` linking the
+event to one of the scenario's risks, see tasks/risks.py), and the optional
+``sim_config`` overrides against SimConfig (tasks/sim_config.py).
 """
 
 from collections import Counter
@@ -80,6 +81,8 @@ def _event_field_errors(event: Dict[str, Any]) -> List[str]:
         require("duration", _is_positive_int, "a positive whole number of days", optional=True)
     # Every event may carry its own message; without one the handler reports a default.
     require("message", lambda v: isinstance(v, str), "a string", optional=True)
+    # Every event may name the risk it belongs to (tasks/risks.py).
+    require("risk_id", lambda v: isinstance(v, str), "a risk id", optional=True)
     return problems
 
 
@@ -145,6 +148,7 @@ def validate_scenario(config: Dict[str, Any], contractor_skills: Iterable[str] =
     total_days = config["total_days"]
     events = [_as_dict(e) for e in config.get("scheduled_events", [])]
     employees = [_as_dict(e) for e in config.get("employees", [])]
+    risks = [_as_dict(r) for r in config.get("risks", [])]
 
     tasks = [_as_dict(t) for t in config.get("tasks", [])]
     tasks += [
@@ -175,6 +179,12 @@ def validate_scenario(config: Dict[str, Any], contractor_skills: Iterable[str] =
     for employee_id, count in Counter(e["id"] for e in employees).items():
         if count > 1:
             errors.append(f"employee id '{employee_id}' is used by {count} employees")
+
+    # Unique risk IDs: events link to risks by id
+    for risk_id, count in Counter(r.get("id") for r in risks).items():
+        if count > 1:
+            errors.append(f"risk id '{risk_id}' is used by {count} risks")
+    risks_by_id = {r.get("id"): r for r in risks}
 
     tasks_by_id = {t["id"]: t for t in tasks}
     employee_ids = {e["id"] for e in employees}
@@ -236,6 +246,22 @@ def validate_scenario(config: Dict[str, Any], contractor_skills: Iterable[str] =
 
         if isinstance(event.get("task_id"), str) and event["task_id"] not in tasks_by_id:
             errors.append(f"{label} refers to unknown task '{event['task_id']}'")
+
+        # An explicitly linked risk must exist and be due by the event's day
+        if isinstance(event.get("risk_id"), str):
+            risk = risks_by_id.get(event["risk_id"])
+            trigger_day = risk.get("trigger_day") if risk is not None else None
+            if risk is None:
+                errors.append(f"{label} refers to unknown risk '{event['risk_id']}'")
+            elif trigger_day is None:
+                errors.append(
+                    f"{label} refers to risk '{event['risk_id']}', which has no trigger_day"
+                )
+            elif isinstance(day, int) and day < trigger_day:
+                errors.append(
+                    f"{label} is linked to risk '{event['risk_id']}', "
+                    f"which is not due until day {trigger_day}"
+                )
 
     if errors:
         raise ValueError(f"Invalid scenario '{name}':\n  - " + "\n  - ".join(errors))

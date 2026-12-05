@@ -195,7 +195,7 @@ Medium and hard tasks include deterministic disruptions at specific days:
 | Burnout cascade | If team burnout > 0.6, QA productivity halves for 4 days | Delayed consequence of overwork |
 | Key person risk | DevOps lead poached, unavailable 2 days | Late-project capacity loss |
 
-Events are seeded, so they occur on the same day every run. The agent must learn to anticipate and mitigate them.
+Events are seeded, so they occur on the same day every run. The agent must learn to anticipate and mitigate them. (With the optional `stochastic_risks` mechanic, see [Optional Mechanics](#optional-mechanics), a risk's events happen only with the risk's probability.)
 
 ### Contingency Actions
 
@@ -216,6 +216,23 @@ Deferring is an explicit scope cut. A `deferred` task can't be assigned or resta
 ### Escalating Tasks
 
 `reprioritized_tasks` raises tasks to `critical` priority and puts them on the critical path. Escalation is limited to **3 tasks per episode** (`MAX_REPRIORITIZATIONS`): it is for flagging the few tasks that matter right now, for example to keep a low-priority task from being deferred, not for making everything critical. Only unresolved tasks that aren't critical yet can be escalated; already-critical tasks and repeats don't use up the limit, and rejected escalations are reported in the observation message. An escalated task is treated as critical from then on (it can be overdue against the project deadline and counts toward stakeholder progress), but it is still rewarded and graded by its original priority.
+
+### Optional Mechanics
+
+Some mechanics are off by default, so the three shipped scenarios, their scores and the golden trajectories are unchanged. A scenario turns one on in its `sim_config` (the same mapping that overrides the tuning constants), for example:
+
+```yaml
+sim_config:
+  stochastic_risks: true
+```
+
+| Option | Default | Behaviour when on |
+|--------|---------|-------------------|
+| `stochastic_risks` | `false` | Each risk happens on its `trigger_day` with its `probability`, drawn from its own random stream seeded from the scenario's seed (so a scenario's outcomes are the same every episode, whatever the agent does). A risk that happens is marked `triggered`; one that doesn't is reported in the message ("did not materialize") and the scheduled events linked to it are skipped. Events linked to no risk always happen. |
+
+**How events link to risks.** A scheduled event may name its risk with `risk_id` (the risk must exist, have a `trigger_day`, and the event can't be before it; one risk can have several events, including later follow-ups). An event without `risk_id` belongs to the one risk whose `trigger_day` is the event's day, if there is exactly one; otherwise it belongs to no risk. The shipped scenarios use the implicit link (one risk and one event per day). The rule is `apm_env/tasks/risks.py`.
+
+When the LLM baseline (`inference.py`) runs in process, its system prompt describes the optional mechanics the scenario turns on; the default prompt describes none.
 
 ---
 
@@ -728,7 +745,7 @@ The environment is designed to support questions such as:
 ## Limitations
 
 - **Fixed scenarios.** Three hand-authored scenarios with fixed seeds; the `seed` argument to `reset` is currently ignored (passing one emits a `UserWarning`), so generalization to unseen projects is not yet measured.
-- **Deterministic disruptions.** Risks carry a probability field but always fire on their scheduled day.
+- **Deterministic disruptions.** In the shipped scenarios every risk fires on its scheduled day. The optional `stochastic_risks` mechanic uses each risk's probability, but its draws come from the scenario's fixed seed, so they are the same in every episode until `reset(seed=…)` is supported.
 - **Scoring changes.** Reward and grader fixes change scores, so results are only comparable within one `scoring_version` (see [Scoring Version](#scoring-version)); scores published before versioning used the implicit version 1.
 - **Reward shaping gaps.** Known weaknesses of the step reward, such as the lack of a penalty for idle capacity, are listed under [Known Gaps](Reward_Design.md#known-gaps) in Reward_Design.md. None of them affects the final score.
 - **Baselines.** The built-in policies' scores are reproducible (`scripts/evaluate.py`, `SCORING_VERSION` 2), but no LLM has been benchmarked under the current scoring; the only LLM numbers (Qwen 2.5-72B) predate scoring versions and are historical. The strong-agent targets are targets, not measurements.

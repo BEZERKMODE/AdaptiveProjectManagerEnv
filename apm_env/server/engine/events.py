@@ -1,5 +1,5 @@
 """
-Scheduled scenario events and employee availability.
+Scheduled scenario events, risks and employee availability.
 
 Each scheduled event type has a handler in EVENT_HANDLERS. A handler takes
 the environment and the event dict and applies the event's effect for the
@@ -14,6 +14,7 @@ back to a default message built from the event's fields.
 from typing import Any, Callable, Dict
 
 from ...models import TaskState
+from ...tasks.risks import linked_risk_id
 from .base import EngineState
 
 
@@ -119,11 +120,17 @@ EVENT_HANDLERS: Dict[str, EventHandler] = {
 
 
 class EventsMixin(EngineState):
-    """Scheduled scenario events and employee availability."""
+    """Scheduled scenario events, risks and employee availability."""
 
     def _process_scheduled_events(self) -> None:
         """
         Process any scheduled events for the current day, in scenario order.
+
+        By default every event fires on its day, and the risks due today are
+        marked triggered once an event fires. With STOCHASTIC_RISKS, the
+        risks due today are drawn first (_draw_risks), and an event linked to
+        a risk (tasks/risks.py) fires only if its risk happened; events linked
+        to no risk always fire.
 
         Raises:
             ValueError: If an event has a type with no handler in
@@ -131,6 +138,9 @@ class EventsMixin(EngineState):
         """
         ps = self._project
         events = self._task_config.get("scheduled_events", [])
+        stochastic = self.STOCHASTIC_RISKS
+        if stochastic:
+            self._draw_risks()
 
         for event in events:
             if event["day"] != ps.day:
@@ -143,12 +153,38 @@ class EventsMixin(EngineState):
                     f"Unknown scheduled event type '{event_type}' on day {event['day']}; "
                     f"known types: {', '.join(EVENT_HANDLERS)}"
                 )
+            if stochastic:
+                risk_id = linked_risk_id(event, ps.risks)
+                if risk_id is not None and not self._risk_outcomes.get(risk_id, False):
+                    continue  # Its risk didn't happen
             handler(self, event)
 
-            # Mark associated risk as triggered
-            for risk in ps.risks:
-                if risk.trigger_day == ps.day and not risk.triggered:
-                    risk.triggered = True
+            if not stochastic:
+                # Mark associated risk as triggered
+                for risk in ps.risks:
+                    if risk.trigger_day == ps.day and not risk.triggered:
+                        risk.triggered = True
+
+    def _draw_risks(self) -> None:
+        """
+        Decide whether each risk due today happens (stochastic risks only).
+
+        Every risk is drawn exactly once, on its trigger_day, in scenario
+        order, from the risks random stream: it happens if a uniform draw in
+        [0, 1) is below its probability (so 1.0 always happens and 0.0 never
+        does). The draws don't depend on the agent's actions, so a scenario's
+        outcomes are the same in every episode.
+        """
+        ps = self._project
+        for risk in ps.risks:
+            if risk.trigger_day != ps.day or risk.id in self._risk_outcomes:
+                continue
+            happened = self._risk_rng.random() < risk.probability
+            self._risk_outcomes[risk.id] = happened
+            if happened:
+                risk.triggered = True
+            else:
+                self._messages.append(f"Risk '{risk.name or risk.id}' did not materialize")
 
     def _return_employees(self) -> None:
         """

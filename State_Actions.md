@@ -122,7 +122,7 @@ class TaskState(BaseModel):
 class RiskState(BaseModel):
     id: str
     name: str
-    probability: float  # reserved, not used yet
+    probability: float  # 0-1; used by the stochastic_risks option
     impact: str
     triggered: bool
     trigger_day: Optional[int]
@@ -138,14 +138,13 @@ Typical risk types:
 
 Risk state allows proactive decisions instead of purely reactive ones: the agent sees every risk, its `impact` and its `trigger_day` from day 0.
 
-Current behaviour: a risk is a forecast of one of the scenario's scheduled events. The event itself does the damage; the risk only reports it. `triggered` becomes `true` on `trigger_day`, when that day's scheduled event fires. Every risk fires deterministically on its day.
+A risk is a forecast of the scenario's scheduled events linked to it. The events do the damage; the risk reports it. An event is linked to a risk by an explicit `risk_id`, or else to the one risk whose `trigger_day` is the event's day (`apm_env/tasks/risks.py`; an event with neither belongs to no risk and always happens).
 
-**Reserved fields.** `probability` and `mitigated` are part of the schema but nothing reads them yet:
+**Default (every shipped scenario).** Every risk fires deterministically: `triggered` becomes `true` on `trigger_day`, when that day's scheduled event fires, and `probability` is not read (a risk with `probability: 0.0` still triggers; the shipped scenarios set it to `1.0`). `tests/test_risks.py` pins this.
 
-- `probability` does not make a risk random. A risk with `probability: 0.0` still triggers on its `trigger_day`. The shipped scenarios set it to `1.0`.
-- `mitigated` is never set by the environment and does not prevent a risk.
+**`stochastic_risks` (optional, off by default).** A scenario that sets `sim_config: {stochastic_risks: true}` makes risks random: on its `trigger_day` each risk happens with its `probability`, drawn from a dedicated random stream seeded from the scenario's seed, in scenario order. A risk that happens is `triggered`; one that doesn't stays untriggered (so `day >= trigger_day` and not `triggered` means it passed without happening, also reported in the message), and its linked events are skipped. The draws never depend on the agent's actions. `tests/test_stochastic_risks.py` covers it.
 
-Stochastic risks that use `probability` (plan #94) and mitigation actions that set `mitigated` (plan #95) are planned. `tests/test_risks.py` pins the current behaviour until then.
+**Reserved field.** `mitigated` is part of the schema but nothing sets or reads it yet; mitigation actions are planned (plan #95).
 
 ---
 

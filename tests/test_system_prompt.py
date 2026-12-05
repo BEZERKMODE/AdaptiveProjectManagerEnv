@@ -121,3 +121,68 @@ def test_the_prompt_follows_the_constants_when_they_change():
     assert "at most 7 per episode" in prompt
     assert "$12,345" in prompt
     assert "reaches 0.95 burnout" in prompt
+
+
+# --- Optional mechanics (plan #94 onwards) -----------------------------------
+
+
+def test_the_shipped_prompt_describes_no_optional_mechanic():
+    assert inference.optional_mechanics(AdaptiveProjectManagerEnv) == []
+    assert "11." not in PROMPT
+    assert PROMPT.endswith("Reply ONLY with the JSON action, no other text.")
+
+
+def test_stochastic_risks_are_described_only_when_enabled():
+    class Stochastic(AdaptiveProjectManagerEnv):
+        STOCHASTIC_RISKS = True
+
+    assert "RANDOM RISKS" not in PROMPT
+    prompt = inference.build_system_prompt(Stochastic)
+    assert "11. RANDOM RISKS: each project risk happens on its trigger day only with its" in prompt
+    assert prompt.endswith("Reply ONLY with the JSON action, no other text.")
+
+
+def test_the_prompt_follows_a_scenarios_sim_config(monkeypatch):
+    # An environment after reset carries its scenario's sim_config
+    from apm_env.tasks import TASK_REGISTRY
+
+    make = TASK_REGISTRY["medium"]
+
+    def stochastic():
+        config = make()
+        config["sim_config"] = {"stochastic_risks": True}
+        return config
+
+    monkeypatch.setitem(TASK_REGISTRY, "medium", stochastic)
+    env = AdaptiveProjectManagerEnv()
+    env.reset(task_id="medium")
+    assert "RANDOM RISKS" in inference.build_system_prompt(env)
+
+
+def test_in_process_runs_send_the_scenarios_own_prompt(monkeypatch):
+    import asyncio
+    import json
+    from types import SimpleNamespace
+
+    from apm_env.tasks import TASK_REGISTRY
+
+    make = TASK_REGISTRY["medium"]
+
+    def stochastic():
+        config = make()
+        config["sim_config"] = {"stochastic_risks": True}
+        return config
+
+    calls = []
+
+    def create(**kwargs):
+        calls.append(kwargs)
+        content = json.dumps({"assignments": [], "contingency_action": "none"})
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    monkeypatch.setitem(TASK_REGISTRY, "medium", stochastic)
+    asyncio.run(
+        inference.run_task(client, inference.InProcessEnvClient(), "medium", max_steps=1)  # type: ignore[arg-type]
+    )
+    assert "RANDOM RISKS" in calls[0]["messages"][0]["content"]

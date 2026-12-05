@@ -167,6 +167,9 @@ class AdaptiveProjectManagerEnv(
     # Scheduled-event effects
     BURNOUT_CHECK_DEFAULT_DURATION = _DEFAULTS.burnout_check_default_duration
 
+    # Optional mechanics, off by default (see SimConfig)
+    STOCHASTIC_RISKS = _DEFAULTS.stochastic_risks
+
     # --- Other constants (not tunable per scenario) ---
     # Default contractor skills; a scenario can override them with "contractor_skills"
     CONTRACTOR_SKILLS = DEFAULT_CONTRACTOR_SKILLS
@@ -192,6 +195,9 @@ class AdaptiveProjectManagerEnv(
         # so these placeholders are never drawn from (step() needs a reset()).
         self._effort_rng: random.Random = random.Random()
         self._tech_debt_rng: random.Random = random.Random()
+        self._risk_rng: random.Random = random.Random()
+        # Whether each risk happened, once drawn on its trigger_day (stochastic risks)
+        self._risk_outcomes: Dict[str, bool] = {}
         self._previous_assignments: Dict[str, str] = {}  # employee_id -> task_id
         self._messages: List[str] = []
         self._cumulative_reward: float = 0.0
@@ -280,6 +286,7 @@ class AdaptiveProjectManagerEnv(
         seed = self._task_config["seed"]
         self._effort_rng = stream_rng(seed, "effort")
         self._tech_debt_rng = stream_rng(seed, "tech_debt")
+        self._risk_rng = stream_rng(seed, "risks")
 
         # Reset state
         self._state = State(episode_id=str(uuid4()), step_count=0)
@@ -290,6 +297,7 @@ class AdaptiveProjectManagerEnv(
         self._settlement = None
         self._pending_bugs = []
         self._productivity_penalties = []
+        self._risk_outcomes = {}
 
         # Create project state from task config
         # Day 0: nothing has been worked yet; the first step works day 1.
