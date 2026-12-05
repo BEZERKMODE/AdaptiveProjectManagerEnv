@@ -39,11 +39,12 @@ import os
 from pathlib import Path
 from typing import Mapping, Optional
 
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Request, status
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from ..models import ProjectAction, ProjectObservation
 from ..names import ENV_NAME
+from ..tasks import UnknownTaskError
 from .custom_gradio_ui import build_gradio_ui
 from .environment import AdaptiveProjectManagerEnv
 from .info import TasksResponse, VersionResponse, tasks, version_info
@@ -117,6 +118,10 @@ def build_app(
         max_concurrent_envs=max_concurrent_envs,
         gradio_builder=build_gradio_ui,  # Use custom NASA-inspired dashboard
     )
+    # reset(task_id=<unknown>) is the client's mistake: 422 with the valid ids,
+    # not a 500 with a traceback (covers POST /reset and POST /web/reset; the
+    # WebSocket already answers with an error message carrying the same text).
+    application.add_exception_handler(UnknownTaskError, unknown_task_response)
     application.add_api_route(
         "/tasks", tasks, methods=["GET"], response_model=TasksResponse, tags=["Environment Info"]
     )
@@ -134,6 +139,15 @@ def build_app(
         response_class=HTMLResponse,
     )
     return application
+
+
+async def unknown_task_response(request: Request, exc: Exception) -> JSONResponse:
+    """422 response for UnknownTaskError: the message, the task_id and the valid ids."""
+    assert isinstance(exc, UnknownTaskError)
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": str(exc), "task_id": exc.task_id, "available": exc.available},
+    )
 
 
 def dashboard_route(dashboard_file: Path):

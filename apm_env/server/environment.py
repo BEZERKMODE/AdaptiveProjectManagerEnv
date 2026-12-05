@@ -23,7 +23,7 @@ from ..models import (
     RiskState,
     TaskState,
 )
-from ..tasks import TASK_REGISTRY, validate_scenario
+from ..tasks import TASK_REGISTRY, UnknownTaskError, validate_scenario
 from ..tasks.sim_config import SimConfig
 from ..tasks.skills import DEFAULT_CONTRACTOR_SKILLS
 from .engine import (
@@ -229,7 +229,8 @@ class AdaptiveProjectManagerEnv(
             Initial ProjectObservation
 
         Raises:
-            ValueError: If the task is unknown or its scenario config is invalid.
+            UnknownTaskError: If the task is unknown (a ValueError).
+            ValueError: If the scenario config is invalid.
         """
         if seed is not None:
             warnings.warn(
@@ -238,12 +239,14 @@ class AdaptiveProjectManagerEnv(
                 stacklevel=2,
             )
 
-        # Normalize task_id
+        # Normalize task_id (over HTTP it can be any JSON value, not just a str)
+        if not isinstance(task_id, str):
+            raise UnknownTaskError(task_id)
         task_id_normalized = task_id.lower().strip()
 
         # Get task configuration
         if task_id_normalized not in TASK_REGISTRY:
-            raise ValueError(f"Unknown task: {task_id}. Available: {list(TASK_REGISTRY.keys())}")
+            raise UnknownTaskError(task_id)
 
         self._task_config = TASK_REGISTRY[task_id_normalized]()
         validate_scenario(self._task_config, contractor_skills=self.CONTRACTOR_SKILLS)

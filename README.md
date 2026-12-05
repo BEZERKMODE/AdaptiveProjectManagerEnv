@@ -339,6 +339,8 @@ Besides OpenEnv's standard routes (`POST /reset`, `POST /step`, `GET /state`, `G
 | `GET /version` | Distribution `name`, `env_name`, package `version` and `scoring_version` (quote both versions next to any published score) |
 | `GET /dashboard` | Static Mission Control dashboard page |
 
+An unknown `task_id` in `POST /reset` is a `422` whose body names the valid ids (`{"detail": "Unknown task_id 'nope'. Available: easy, small_web_launch, ...", "task_id": "nope", "available": [...]}`); over the WebSocket it is an `error` message with the same text, and the session stays open.
+
 ```console
 $ curl -s localhost:8000/tasks
 {"tasks": [{"task_id": "easy", "aliases": ["small_web_launch"], "name": "Small Web Launch",
