@@ -61,6 +61,9 @@ Command-line options:
                    Each step's "info" says whether the heuristic fallback
                    chose the action.
 
+    --verbose      Also print the CEO's post-mortem email after each episode,
+                   on stderr.
+
 STDOUT FORMAT:
     [START] task=<task_name>
     [STEP] day=<n> action={...} reward=<0.00>
@@ -69,7 +72,9 @@ STDOUT FORMAT:
     [SUMMARY] average_score=<score> errors=<n>
 
 A failed episode prints [ERROR] task=<task_name> <exception> before its
-[STATS] and [END] lines (score 0).
+[STATS] and [END] lines (score 0). A [WARN] line reports an episode graded
+after being cut short by --max-steps. Nothing else is written to stdout;
+retries, warnings about the endpoint and --verbose output go to stderr.
 
 A fallback is a day the heuristic policy played because the LLM call raised
 (api_errors) or its reply was not a valid action (parse_errors: not JSON, or
@@ -893,6 +898,22 @@ def get_model_action(
     )
 
 
+def ceo_email(obs: ProjectObservation) -> str:
+    """The CEO's post-mortem on an episode's last observation (printed with --verbose)."""
+    burnout = obs.average_burnout
+    budget = obs.budget_remaining
+    completion = obs.project_completion
+    if completion >= 0.99 and burnout < 0.5 and budget > 0:
+        return "Brilliant work. You delivered the project, kept the team sane, and stayed under budget. I'm promoting you."
+    if completion >= 0.99 and burnout >= 0.8:
+        return "The product shipped, but half the engineering team just quit because of 90% burnout. We cannot sustain this management style."
+    if completion < 0.5:
+        return "Utter failure. You barely finished half the project. We are losing the client."
+    if budget < 0:
+        return "You delivered it, but you completely blew past the budget. Finance is furious."
+    return "The project finished with acceptable margins, but there's room for improvement in your resource allocation."
+
+
 async def run_task(
     client: OpenAI,
     env,
@@ -902,6 +923,7 @@ async def run_task(
     trajectory_dir: Optional[Path] = None,
     config: Optional[LLMConfig] = None,
     prompt_options: Optional[PromptOptions] = None,
+    verbose: bool = False,
 ) -> EpisodeResult:
     """
     Run a single task and return its result.
@@ -912,6 +934,8 @@ async def run_task(
     grade_unfinished_episode). With trajectory_dir, the episode is also
     written there as JSONL; a failed episode's file has no "end" record.
     prompt_options picks the optional user-prompt sections (default: none).
+    With verbose, the CEO's post-mortem email is printed on stderr at the
+    end (stdout carries only the structured log lines).
     """
 
     if config is None:
@@ -1013,31 +1037,13 @@ async def run_task(
         if trajectory is not None:
             trajectory.close()
 
-    # Generate CEO Post-Mortem Email
-    if "obs" in locals() and obs is not None:
-        burnout = obs.average_burnout
-        budget = obs.budget_remaining
-        completion = obs.project_completion
-
-        email_body = ""
-        if completion >= 0.99 and burnout < 0.5 and budget > 0:
-            email_body = "Brilliant work. You delivered the project, kept the team sane, and stayed under budget. I'm promoting you."
-        elif completion >= 0.99 and burnout >= 0.8:
-            email_body = "The product shipped, but half the engineering team just quit because of 90% burnout. We cannot sustain this management style."
-        elif completion < 0.5:
-            email_body = (
-                "Utter failure. You barely finished half the project. We are losing the client."
-            )
-        elif budget < 0:
-            email_body = (
-                "You delivered it, but you completely blew past the budget. Finance is furious."
-            )
-        else:
-            email_body = "The project finished with acceptable margins, but there's room for improvement in your resource allocation."
-
-        print("\n=== NEW MESSAGE FROM CEO ===")
-        print(email_body)
-        print("==============================\n", flush=True)
+    # The CEO's post-mortem email: flavour text, on stderr and only on request
+    if verbose and "obs" in locals() and obs is not None:
+        print(
+            f"\n=== NEW MESSAGE FROM CEO ===\n{ceo_email(obs)}\n==============================\n",
+            file=sys.stderr,
+            flush=True,
+        )
 
     log_stats(task=task_id, stats=stats)
     log_end(task=task_id, score=final_score)
@@ -1060,6 +1066,7 @@ async def run_tasks(
     trajectory_dir: Optional[Path] = None,
     config: Optional[LLMConfig] = None,
     prompt_options: Optional[PromptOptions] = None,
+    verbose: bool = False,
 ) -> int:
     """
     Run each task in turn, print a [SUMMARY] line and return the exit status.
@@ -1078,6 +1085,7 @@ async def run_tasks(
             trajectory_dir=trajectory_dir,
             config=config,
             prompt_options=prompt_options,
+            verbose=verbose,
         )
         results.append(result)
         if result.error is not None and not keep_going:
@@ -1187,6 +1195,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         metavar="DIR",
         help="Also write each episode to DIR as JSONL (docs/TRAJECTORIES.md)",
     )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Also print the CEO's post-mortem email after each episode (on stderr)",
+    )
     args = parser.parse_args(argv)
     if args.max_steps < 1:
         parser.error("--max-steps must be at least 1")
@@ -1246,6 +1259,7 @@ async def main(argv: Optional[List[str]] = None) -> int:
             trajectory_dir=args.trajectories,
             config=config,
             prompt_options=PromptOptions.from_features(args.prompt_features),
+            verbose=args.verbose,
         )
     finally:
         try:

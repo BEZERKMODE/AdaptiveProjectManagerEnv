@@ -411,6 +411,8 @@ Replies are structured output: each request asks for JSON matching the action's 
 
 `[STATS]` counts the days the LLM failed (`api_errors`) or replied with something that isn't a valid action (`parse_errors`: not JSON, or JSON that fails the schema); the heuristic policy plays those days, so a score with `fallbacks` above 0 is partly the heuristic's. Pass `--no-fallback` to fail the episode instead.
 
+Standard output carries only these tagged lines (plus `[WARN]` for an episode graded after `--max-steps` and `[ERROR]`), so it can be parsed as is; retries and endpoint warnings go to stderr. `--verbose` also prints the CEO's post-mortem email after each episode, on stderr.
+
 An episode that fails (the environment errors, or the LLM fails under `--no-fallback`) prints `[ERROR] task=...` and scores 0; the script then stops and exits with status 1. Pass `--keep-going` to score failed episodes 0, run the remaining tasks and exit with status 0; `errors=` in `[SUMMARY]` counts them.
 
 ### Evaluate the built-in policies
