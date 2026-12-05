@@ -488,6 +488,26 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 
 ---
 
+## Releasing
+
+The package version comes from git tags (setuptools-scm): the commit tagged `vX.Y.Z` builds version `X.Y.Z`, and any other commit builds a dev version such as `0.2.1.dev3+g1a2b3c4` (`0.1.devN+g...` before the first tag), so `uv build` works without a tag. `GET /version` reports the installed version. A Docker build has no `.git`, so the image gets its version from the `APM_VERSION` build argument (`docker build --build-arg APM_VERSION=1.2.3 .`) and reports `0.0.0+unknown` without it.
+
+To release, push the tag:
+
+```bash
+git tag -a v0.2.0 -m "v0.2.0"
+git push origin v0.2.0
+```
+
+`.github/workflows/publish.yml` then builds the sdist and wheel, checks that they carry exactly the tag's version, smoke-tests the wheel and publishes it to PyPI with [trusted publishing](https://docs.pypi.org/trusted-publishers/) (no API token).
+
+One-time maintainer setup:
+
+- **PyPI trusted publisher.** On PyPI, add a trusted publisher for the project `openenv-adaptive-project-manager` (for the first release, a "pending" publisher under your account's Publishing settings): owner `VirusHacks`, repository `AdaptiveProjectManagerEnv`, workflow `publish.yml`, environment `pypi`.
+- **GitHub environment `pypi`.** Create it under Settings > Environments, ideally with required reviewers and a deployment rule limited to `v*` tags, so a pushed tag waits for approval before anything is uploaded.
+
+---
+
 ## Project Structure
 
 ```

@@ -14,6 +14,7 @@ concurrency:
 env:
   IMAGE: adaptive-project-manager:ci
   CONTAINER: apm-smoke
+  APM_VERSION: 0.0.0+ci
 
 jobs:
   image:
@@ -24,9 +25,10 @@ jobs:
       - uses: actions/checkout@v7
 
       # Plain `docker build` (BuildKit is the runner's default builder); the
-      # image is only used here and never pushed.
+      # image is only used here and never pushed. APM_VERSION is what the
+      # Hugging Face deploy passes; the smoke test checks /version reports it.
       - name: Build the image
-        run: docker build --tag "$IMAGE" .
+        run: docker build --build-arg "APM_VERSION=$APM_VERSION" --tag "$IMAGE" .
 
       - name: Start a container
         run: docker run --detach --name "$CONTAINER" --publish 8000:8000 "$IMAGE"
@@ -44,7 +46,9 @@ jobs:
       # /health, /tasks, /version, /dashboard, POST /reset, the 409 for
       # POST /step without a session, and one full episode over /ws.
       - name: Smoke test
-        run: uv run --no-sync python scripts/server_smoke.py http://localhost:8000 --wait 180
+        run: >-
+          uv run --no-sync python scripts/server_smoke.py http://localhost:8000
+          --wait 180 --expect-version "$APM_VERSION"
 
       - name: Runs as uid 1000 (as on Hugging Face Spaces)
         run: |
