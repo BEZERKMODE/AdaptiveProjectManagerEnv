@@ -3,7 +3,8 @@ Hard Task: Enterprise Migration Crisis
 
 Seed: 9001
 - 5 employees
-- 14 tasks (+ dynamically added compliance task + production hotfix)
+- 15 tasks, including the buy-vs-build pair task_8/task_15
+  (+ dynamically added production hotfix task_16 and compliance audit task_17)
 - 22 day limit (tight)
 - Day 5: backend unavailable 3 days
 - Day 7: production incident — urgent hotfix task injected
@@ -95,7 +96,7 @@ def get_employees() -> List[EmployeeState]:
 
 
 def get_tasks() -> List[TaskState]:
-    """Create 14 tasks for the hard task."""
+    """Create the 15 static tasks for the hard task."""
     return [
         TaskState(
             id="task_1",
