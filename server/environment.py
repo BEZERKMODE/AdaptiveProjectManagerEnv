@@ -727,7 +727,7 @@ class AdaptiveProjectManagerEnv(Environment):
                 bug_task = bug_info["task"]
                 ps.tasks.append(bug_task)
                 self._messages.append(
-                    f"🚨 Technical Debt: Bug discovered in '{bug_task.name}'! Added to backlog."
+                    f"TECH DEBT: Bug discovered in '{bug_task.name}'! Added to backlog."
                 )
             else:
                 still_pending.append(bug_info)
