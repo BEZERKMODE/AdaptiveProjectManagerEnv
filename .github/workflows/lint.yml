@@ -33,3 +33,23 @@ jobs:
 
       - name: Check formatting
         run: uv run --no-sync ruff format --check .
+
+  mypy:
+    name: mypy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.1
+        with:
+          python-version: "3.12"
+
+      # mypy is pinned in the dev extra; its configuration (strict for the
+      # simulation package, lenient for the UI and inference script) is in
+      # pyproject.toml.
+      - name: Install dependencies
+        run: uv sync --locked --extra dev
+
+      - name: Type-check
+        run: uv run --no-sync mypy

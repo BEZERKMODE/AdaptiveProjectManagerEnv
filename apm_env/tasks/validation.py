@@ -11,7 +11,7 @@ against SimConfig (tasks/sim_config.py).
 """
 
 from collections import Counter
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional
 
 from pydantic import BaseModel, ValidationError
 
@@ -52,7 +52,9 @@ def _event_field_errors(event: Dict[str, Any]) -> List[str]:
     event_type = event.get("type")
     problems: List[str] = []
 
-    def require(field: str, ok, expected: str, optional: bool = False) -> None:
+    def require(
+        field: str, ok: Callable[[Any], bool], expected: str, optional: bool = False
+    ) -> None:
         if field not in event:
             if not optional:
                 problems.append(f"is missing '{field}' ({expected})")

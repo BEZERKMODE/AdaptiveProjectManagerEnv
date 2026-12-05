@@ -292,12 +292,12 @@ def get_heuristic_action(
 
         # Find best matching employee
         best_emp = None
-        best_score = -1
+        best_score: float = -1
 
         for emp in all_available:
             if emp.id in assigned_emp_ids:
                 continue
-            score = 0
+            score: float = 0
             if task.required_skill in emp.skills:
                 score = 10  # Exact skill match
             elif any(s in task.required_skill for s in emp.skills):

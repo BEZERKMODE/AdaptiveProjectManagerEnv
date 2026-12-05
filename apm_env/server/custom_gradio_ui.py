@@ -577,14 +577,14 @@ def create_custom_gradio_ui(web_manager=None) -> gr.Blocks:
 
             for emp in available_employees:
                 best_task = None
-                best_score = -10
+                best_score: float = -10
                 emp_skills = set(emp.get("skills", []))
                 for task in ready_tasks:
                     task_id = task.get("id")
                     if not task_id or task_id in used_tasks:
                         continue
                     required = task.get("required_skill", "")
-                    score = 0
+                    score: float = 0
                     if required in emp_skills:
                         score += 10
                     elif any(s in required for s in emp_skills):

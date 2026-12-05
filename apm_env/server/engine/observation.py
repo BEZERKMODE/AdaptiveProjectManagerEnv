@@ -24,7 +24,7 @@ class ObservationMixin(EngineState):
         """
         if reward_breakdown is None:
             reward_breakdown = dict.fromkeys(self.REWARD_COMPONENTS, 0.0)
-        ps = self._project_state
+        ps = self._project
 
         # Calculate derived values. Cancelled tasks (the buy-vs-build alternative
         # not taken) are out of scope and left out of the progress totals.
