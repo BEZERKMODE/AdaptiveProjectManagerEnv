@@ -59,6 +59,30 @@ class TaskState(BaseModel):
         default_factory=list, description="IDs of tasks this depends on"
     )
     deadline_day: Optional[int] = Field(default=None, description="Deadline day (if any)")
+    original_priority: Optional[Literal["low", "medium", "high", "critical"]] = Field(
+        default=None,
+        description=(
+            "Priority the scenario defined, before any escalation by the agent; "
+            "used for scoring. Defaults to priority when the task is created."
+        ),
+    )
+    original_is_critical_path: Optional[bool] = Field(
+        default=None,
+        description=(
+            "Critical-path flag the scenario defined, before any escalation by the "
+            "agent; used for scoring. Defaults to is_critical_path when the task is created."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _default_originals(self) -> "TaskState":
+        # Record the scenario's own priority and critical flag at creation, so
+        # later escalation (reprioritized_tasks) can't change how the task scores.
+        if self.original_priority is None:
+            self.original_priority = self.priority
+        if self.original_is_critical_path is None:
+            self.original_is_critical_path = self.is_critical_path
+        return self
 
     @property
     def is_resolved(self) -> bool:

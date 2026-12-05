@@ -1036,11 +1036,12 @@ class AdaptiveProjectManagerEnv(Environment):
         ps = self._project_state
         reward = 0.0
 
-        # Reward for completed tasks
+        # Reward for completed tasks, by the scenario's own priority and
+        # critical flag (escalating a task doesn't make it worth more)
         for task_id in newly_completed:
             task = next((t for t in ps.tasks if t.id == task_id), None)
             if task:
-                if task.is_critical_path or task.priority == "critical":
+                if task.original_is_critical_path or task.original_priority == "critical":
                     reward += self.REWARD_CRITICAL_TASK
                 else:
                     reward += self.REWARD_NORMAL_TASK

@@ -61,7 +61,12 @@ def compute_final_score(state: "ProjectState") -> float:
 
 
 def _compute_completion_score(state: "ProjectState") -> float:
-    """Compute task completion score weighted by priority."""
+    """
+    Compute task completion score weighted by priority.
+
+    Uses each task's original (scenario-defined) priority, so escalating a
+    task to critical doesn't change its weight.
+    """
     if not state.tasks:
         return 0.0
 
@@ -79,7 +84,7 @@ def _compute_completion_score(state: "ProjectState") -> float:
     for task in state.tasks:
         if not task.in_scope:
             continue
-        weight = priority_weights.get(task.priority, 1.0)
+        weight = priority_weights.get(task.original_priority, 1.0)
         total_weight += weight
         if task.status == "done":
             completed_weight += weight
@@ -94,7 +99,9 @@ def _compute_deadline_score(state: "ProjectState") -> float:
     """
     Compute the deadline score: was the critical path delivered, and how early?
 
-    - 0.0 if any in-scope critical-path task is unfinished at the end.
+    - 0.0 if any in-scope critical-path task is unfinished at the end. The
+      critical path is the scenario's (original_is_critical_path): tasks the
+      agent escalated don't join it.
     - Otherwise 0.8, plus an early-finish bonus of unused_days / total_days
       (capped at 0.2), where unused_days = total_days - day.
 
@@ -104,7 +111,7 @@ def _compute_deadline_score(state: "ProjectState") -> float:
     environment never produces) is scored as finishing on the deadline.
     """
     # All in-scope critical tasks must be done for any deadline score
-    critical_tasks = [t for t in state.tasks if t.is_critical_path and t.in_scope]
+    critical_tasks = [t for t in state.tasks if t.original_is_critical_path and t.in_scope]
     if not all(t.status == "done" for t in critical_tasks):
         return 0.0
 
