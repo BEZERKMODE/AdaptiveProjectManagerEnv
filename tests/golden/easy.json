@@ -17,12 +17,7 @@
       "contingency_action": "none"
     },
     {
-      "assignments": [
-        {
-          "employee_id": "emp_3",
-          "task_id": "task_1"
-        }
-      ],
+      "assignments": [],
       "reprioritized_tasks": [],
       "contingency_action": "none"
     },
@@ -32,11 +27,40 @@
       "contingency_action": "none"
     },
     {
+      "assignments": [],
+      "reprioritized_tasks": [],
+      "contingency_action": "hire_contractor"
+    },
+    {
       "assignments": [
         {
-          "employee_id": "emp_3",
+          "employee_id": "contractor_1",
           "task_id": "task_2"
         },
+        {
+          "employee_id": "emp_3",
+          "task_id": "task_3"
+        }
+      ],
+      "reprioritized_tasks": [],
+      "contingency_action": "none"
+    },
+    {
+      "assignments": [
+        {
+          "employee_id": "contractor_1",
+          "task_id": "task_3"
+        },
+        {
+          "employee_id": "emp_2",
+          "task_id": "task_4"
+        }
+      ],
+      "reprioritized_tasks": [],
+      "contingency_action": "none"
+    },
+    {
+      "assignments": [
         {
           "employee_id": "emp_1",
           "task_id": "task_3"
@@ -53,27 +77,8 @@
     {
       "assignments": [
         {
-          "employee_id": "emp_3",
-          "task_id": "task_3"
-        },
-        {
-          "employee_id": "emp_2",
-          "task_id": "task_4"
-        }
-      ],
-      "reprioritized_tasks": [],
-      "contingency_action": "none"
-    },
-    {
-      "assignments": [],
-      "reprioritized_tasks": [],
-      "contingency_action": "none"
-    },
-    {
-      "assignments": [
-        {
-          "employee_id": "emp_3",
-          "task_id": "task_4"
+          "employee_id": "contractor_1",
+          "task_id": "task_5"
         }
       ],
       "reprioritized_tasks": [],
@@ -86,11 +91,6 @@
           "task_id": "task_5"
         }
       ],
-      "reprioritized_tasks": [],
-      "contingency_action": "none"
-    },
-    {
-      "assignments": [],
       "reprioritized_tasks": [],
       "contingency_action": "none"
     },
@@ -135,12 +135,12 @@
     },
     {
       "day": 3,
-      "reward": 0.21875,
-      "raw_reward": 8.75,
+      "reward": -0.00625,
+      "raw_reward": -0.25,
       "reward_breakdown": {
-        "completion": 5.0,
-        "unblock": 1.0,
-        "critical_path_bonus": 3.0,
+        "completion": 0.0,
+        "unblock": 0.0,
+        "critical_path_bonus": 0.0,
         "skill_match": 0.0,
         "time_cost": -0.25,
         "overdue": 0.0,
@@ -151,13 +151,13 @@
     },
     {
       "day": 4,
-      "reward": 0.00625,
-      "raw_reward": 0.25,
+      "reward": 0.21875,
+      "raw_reward": 8.75,
       "reward_breakdown": {
-        "completion": 0.0,
-        "unblock": 0.0,
-        "critical_path_bonus": 0.0,
-        "skill_match": 0.5,
+        "completion": 5.0,
+        "unblock": 1.0,
+        "critical_path_bonus": 3.0,
+        "skill_match": 0.0,
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
@@ -167,13 +167,13 @@
     },
     {
       "day": 5,
-      "reward": 0.21875,
-      "raw_reward": 8.75,
+      "reward": 0.24375,
+      "raw_reward": 9.75,
       "reward_breakdown": {
         "completion": 5.0,
         "unblock": 1.0,
         "critical_path_bonus": 3.0,
-        "skill_match": 0.0,
+        "skill_match": 1.0,
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
@@ -199,13 +199,13 @@
     },
     {
       "day": 7,
-      "reward": 0.15625,
-      "raw_reward": 6.25,
+      "reward": 0.16875,
+      "raw_reward": 6.75,
       "reward_breakdown": {
         "completion": 5.0,
         "unblock": 0.0,
         "critical_path_bonus": 1.5,
-        "skill_match": 0.0,
+        "skill_match": 0.5,
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
@@ -247,13 +247,13 @@
     },
     {
       "day": 10,
-      "reward": -0.00625,
-      "raw_reward": -0.25,
+      "reward": 0.00625,
+      "raw_reward": 0.25,
       "reward_breakdown": {
         "completion": 0.0,
         "unblock": 0.0,
         "critical_path_bonus": 0.0,
-        "skill_match": 0.0,
+        "skill_match": 0.5,
         "time_cost": -0.25,
         "overdue": 0.0,
         "burnout": 0.0,
@@ -279,13 +279,13 @@
     }
   ],
   "final": {
-    "final_score": 0.8710333333333333,
+    "final_score": 0.8933583333333333,
     "day": 11,
     "budget_total": 50000.0,
-    "budget_spent": 22000.0,
+    "budget_spent": 34000.0,
     "stakeholder_satisfaction": 1.0,
     "project_completion": 1.0,
-    "average_burnout": 0.5333333333333332,
+    "average_burnout": 0.31249999999999994,
     "completed_tasks": [
       "task_1",
       "task_2",
@@ -294,7 +294,7 @@
       "task_5"
     ],
     "overtime_active": false,
-    "contractor_hired": false,
+    "contractor_hired": true,
     "low_priority_deferred": false,
     "emergency_funding_used": false,
     "reprioritizations_used": 0,
@@ -328,7 +328,7 @@
     "employees": {
       "emp_1": {
         "available": true,
-        "burnout": 0.44999999999999996,
+        "burnout": 0.05000000000000002,
         "workload": 0.0
       },
       "emp_2": {
@@ -338,7 +338,12 @@
       },
       "emp_3": {
         "available": true,
-        "burnout": 0.5,
+        "burnout": 0.25000000000000006,
+        "workload": 0.0
+      },
+      "contractor_1": {
+        "available": true,
+        "burnout": 0.3,
         "workload": 0.0
       }
     }

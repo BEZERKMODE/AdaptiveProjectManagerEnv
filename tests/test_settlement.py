@@ -8,7 +8,7 @@ deadlock, stall) must not lock in a better score than running the clock out.
 import pytest
 
 from apm_env.graders import compute_final_score
-from apm_env.models import ProjectAction, ProjectState, TaskState
+from apm_env.models import Assignment, ProjectAction, ProjectState, TaskState
 from apm_env.policies import HeuristicPolicy, RandomPolicy
 from apm_env.server.environment import AdaptiveProjectManagerEnv
 
@@ -38,6 +38,34 @@ def _heuristic(obs):
 
 def _overtime(obs):
     return HeuristicPolicy().act(obs).model_copy(update={"contingency_action": "request_overtime"})
+
+
+def _grind(obs, overtime=False):
+    """Every available employee on a workable task (round-robin), every day."""
+    done = {t.id for t in obs.tasks if t.status == "done"}
+    workable = [
+        t.id
+        for t in obs.tasks
+        if t.status in ("todo", "in_progress") and all(d in done for d in t.dependencies)
+    ]
+    on_duty = [e for e in obs.employees if e.available]
+    assignments = (
+        [
+            Assignment(employee_id=e.id, task_id=workable[i % len(workable)])
+            for i, e in enumerate(on_duty)
+        ]
+        if workable
+        else []
+    )
+    return ProjectAction(
+        assignments=assignments,
+        contingency_action="request_overtime" if overtime else "none",
+    )
+
+
+def _grind_with_overtime(obs):
+    """Drives every scenario's team into a burnout collapse within a few days."""
+    return _grind(obs, overtime=True)
 
 
 def _settled_and_idle(policy, task_id):
@@ -74,7 +102,7 @@ def test_a_failure_never_scores_above_idling_to_the_deadline(task_id, seed):
     """
     policies = [RandomPolicy(seed).act]
     if seed == 0:
-        policies += [_heuristic, _overtime]
+        policies += [_heuristic, _overtime, _grind, _grind_with_overtime]
     for policy in policies:
         outcome = _settled_and_idle(policy, task_id)
         if outcome is None:
@@ -83,7 +111,7 @@ def test_a_failure_never_scores_above_idling_to_the_deadline(task_id, seed):
         assert settled.final_score <= idle.final_score + 1e-12
 
 
-def test_permanent_overtime_no_longer_beats_the_heuristic_on_hard():
+def test_permanent_overtime_does_not_beat_the_heuristic_on_hard():
     def play(policy):
         env = AdaptiveProjectManagerEnv()
         obs = env.reset(task_id="hard")
@@ -91,10 +119,13 @@ def test_permanent_overtime_no_longer_beats_the_heuristic_on_hard():
             obs = env.step(policy(obs))
         return obs
 
-    heuristic, overtime = play(_heuristic), play(_overtime)
-    assert overtime.settlement is not None
-    assert overtime.settlement["reason"] == "burnout_collapse"
-    assert overtime.final_score < heuristic.final_score
+    assert play(_overtime).final_score < play(_heuristic).final_score
+
+
+@pytest.mark.parametrize("task_id", TASK_IDS)
+def test_grinding_collapses_every_team(task_id):
+    _, obs, _ = _collapse(task_id)
+    assert obs.settlement is not None and obs.settlement["reason"] == "burnout_collapse"
 
 
 def _collapse(task_id="hard"):
@@ -103,7 +134,7 @@ def _collapse(task_id="hard"):
     before = None
     while not obs.done:
         before = env.get_project_state().model_copy(deep=True)
-        obs = env.step(_overtime(obs))
+        obs = env.step(_grind_with_overtime(obs))
     return env, obs, before
 
 
@@ -136,7 +167,7 @@ def test_burnout_is_left_as_it_is():
     obs = env.reset(task_id="hard")
     continued.reset(task_id="hard")
     while not obs.done:
-        action = _overtime(obs)
+        action = _grind_with_overtime(obs)
         obs = env.step(action)
         continued.step(action)
     assert obs.settlement is not None

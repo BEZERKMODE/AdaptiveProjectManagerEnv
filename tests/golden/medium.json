@@ -21,12 +21,7 @@
       "contingency_action": "none"
     },
     {
-      "assignments": [
-        {
-          "employee_id": "emp_4",
-          "task_id": "task_1"
-        }
-      ],
+      "assignments": [],
       "reprioritized_tasks": [],
       "contingency_action": "none"
     },
@@ -37,10 +32,6 @@
     },
     {
       "assignments": [
-        {
-          "employee_id": "emp_3",
-          "task_id": "task_2"
-        },
         {
           "employee_id": "emp_4",
           "task_id": "task_5"
@@ -99,22 +90,37 @@
       "contingency_action": "none"
     },
     {
-      "assignments": [
-        {
-          "employee_id": "emp_3",
-          "task_id": "task_6"
-        }
-      ],
+      "assignments": [],
       "reprioritized_tasks": [],
       "contingency_action": "none"
     },
     {
-      "assignments": [
-        {
-          "employee_id": "emp_1",
-          "task_id": "task_6"
-        }
-      ],
+      "assignments": [],
+      "reprioritized_tasks": [],
+      "contingency_action": "none"
+    },
+    {
+      "assignments": [],
+      "reprioritized_tasks": [],
+      "contingency_action": "none"
+    },
+    {
+      "assignments": [],
+      "reprioritized_tasks": [],
+      "contingency_action": "none"
+    },
+    {
+      "assignments": [],
+      "reprioritized_tasks": [],
+      "contingency_action": "none"
+    },
+    {
+      "assignments": [],
+      "reprioritized_tasks": [],
+      "contingency_action": "none"
+    },
+    {
+      "assignments": [],
       "reprioritized_tasks": [],
       "contingency_action": "none"
     },
@@ -122,19 +128,9 @@
       "assignments": [
         {
           "employee_id": "emp_4",
-          "task_id": "task_6"
+          "task_id": "task_8"
         }
       ],
-      "reprioritized_tasks": [],
-      "contingency_action": "none"
-    },
-    {
-      "assignments": [],
-      "reprioritized_tasks": [],
-      "contingency_action": "none"
-    },
-    {
-      "assignments": [],
       "reprioritized_tasks": [],
       "contingency_action": "none"
     },
@@ -323,8 +319,8 @@
     },
     {
       "day": 12,
-      "reward": -0.011875000000000002,
-      "raw_reward": -0.4750000000000001,
+      "reward": -0.00625,
+      "raw_reward": -0.25,
       "reward_breakdown": {
         "completion": 0.0,
         "unblock": 0.0,
@@ -332,15 +328,15 @@
         "skill_match": 0.0,
         "time_cost": -0.25,
         "overdue": 0.0,
-        "burnout": -0.2250000000000001,
+        "burnout": 0.0,
         "reassignment": 0.0
       },
       "done": false
     },
     {
       "day": 13,
-      "reward": -0.017500000000000005,
-      "raw_reward": -0.7000000000000002,
+      "reward": -0.00625,
+      "raw_reward": -0.25,
       "reward_breakdown": {
         "completion": 0.0,
         "unblock": 0.0,
@@ -348,15 +344,15 @@
         "skill_match": 0.0,
         "time_cost": -0.25,
         "overdue": 0.0,
-        "burnout": -0.4500000000000002,
+        "burnout": 0.0,
         "reassignment": 0.0
       },
       "done": false
     },
     {
       "day": 14,
-      "reward": -0.021875000000000006,
-      "raw_reward": -0.8750000000000002,
+      "reward": -0.00625,
+      "raw_reward": -0.25,
       "reward_breakdown": {
         "completion": 0.0,
         "unblock": 0.0,
@@ -364,15 +360,15 @@
         "skill_match": 0.0,
         "time_cost": -0.25,
         "overdue": 0.0,
-        "burnout": -0.6250000000000002,
+        "burnout": 0.0,
         "reassignment": 0.0
       },
       "done": false
     },
     {
       "day": 15,
-      "reward": -0.025000000000000005,
-      "raw_reward": -1.0000000000000002,
+      "reward": -0.00625,
+      "raw_reward": -0.25,
       "reward_breakdown": {
         "completion": 0.0,
         "unblock": 0.0,
@@ -380,26 +376,75 @@
         "skill_match": 0.0,
         "time_cost": -0.25,
         "overdue": 0.0,
-        "burnout": -0.7500000000000002,
+        "burnout": 0.0,
+        "reassignment": 0.0
+      },
+      "done": false
+    },
+    {
+      "day": 16,
+      "reward": 0.28125,
+      "raw_reward": 11.25,
+      "reward_breakdown": {
+        "completion": 5.0,
+        "unblock": 2.0,
+        "critical_path_bonus": 4.5,
+        "skill_match": 0.0,
+        "time_cost": -0.25,
+        "overdue": 0.0,
+        "burnout": 0.0,
+        "reassignment": 0.0
+      },
+      "done": false
+    },
+    {
+      "day": 17,
+      "reward": 0.00625,
+      "raw_reward": 0.25,
+      "reward_breakdown": {
+        "completion": 0.0,
+        "unblock": 0.0,
+        "critical_path_bonus": 0.0,
+        "skill_match": 0.5,
+        "time_cost": -0.25,
+        "overdue": 0.0,
+        "burnout": 0.0,
+        "reassignment": 0.0
+      },
+      "done": false
+    },
+    {
+      "day": 18,
+      "reward": -0.00625,
+      "raw_reward": -0.25,
+      "reward_breakdown": {
+        "completion": 0.0,
+        "unblock": 0.0,
+        "critical_path_bonus": 0.0,
+        "skill_match": 0.0,
+        "time_cost": -0.25,
+        "overdue": 0.0,
+        "burnout": 0.0,
         "reassignment": 0.0
       },
       "done": true
     }
   ],
   "final": {
-    "final_score": 0.4219594907407407,
-    "day": 15,
+    "final_score": 0.6276863425925926,
+    "day": 18,
     "budget_total": 80000.0,
     "budget_spent": 52500.0,
-    "stakeholder_satisfaction": 0.9033333333333333,
-    "project_completion": 0.6086956521739131,
-    "average_burnout": 0.9750000000000001,
+    "stakeholder_satisfaction": 0.9483333333333333,
+    "project_completion": 0.7391304347826086,
+    "average_burnout": 0.31249999999999994,
     "completed_tasks": [
       "task_1",
       "task_3",
       "task_2",
       "task_5",
-      "task_4"
+      "task_4",
+      "task_6"
     ],
     "overtime_active": false,
     "contractor_hired": false,
@@ -433,19 +478,19 @@
         "remaining_effort": 0
       },
       "task_6": {
-        "status": "in_progress",
+        "status": "done",
         "priority": "critical",
-        "remaining_effort": 0.4817999979882537
+        "remaining_effort": 0
       },
       "task_7": {
-        "status": "blocked",
+        "status": "todo",
         "priority": "medium",
         "remaining_effort": 2.0
       },
       "task_8": {
-        "status": "blocked",
+        "status": "in_progress",
         "priority": "critical",
-        "remaining_effort": 3.0
+        "remaining_effort": 1.7592593935405905
       },
       "task_9": {
         "status": "blocked",
@@ -456,22 +501,22 @@
     "employees": {
       "emp_1": {
         "available": true,
-        "burnout": 1.0,
-        "workload": 1.0
+        "burnout": 0.0,
+        "workload": 0.0
       },
       "emp_2": {
         "available": true,
-        "burnout": 1.0,
-        "workload": 1.0
+        "burnout": 0.8499999999999999,
+        "workload": 0.0
       },
       "emp_3": {
         "available": true,
-        "burnout": 1.0,
-        "workload": 1.0
+        "burnout": 0.10000000000000002,
+        "workload": 0.0
       },
       "emp_4": {
         "available": true,
-        "burnout": 0.9000000000000001,
+        "burnout": 0.3,
         "workload": 1.0
       }
     }
