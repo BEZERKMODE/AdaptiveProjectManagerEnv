@@ -3,18 +3,106 @@ Validation for scenario (task) configurations.
 
 A scenario config is the dict returned by a ``get_*_task()`` function. Tasks
 added later by ``add_task`` events are validated together with the initial
-tasks, so a duplicate or dangling ID anywhere in the scenario is caught at
-reset time instead of silently corrupting an episode.
+tasks, so a duplicate or dangling ID or a dependency cycle anywhere in the
+scenario is caught at reset time instead of silently corrupting an episode.
+Scheduled events are checked against the event types the environment handles
+(EVENT_TYPES) and their fields.
 """
 
 from collections import Counter
-from typing import Any, Dict, Iterable, List
+from typing import Any, Dict, Iterable, List, Optional
 
 from pydantic import BaseModel
+
+# Scheduled event types the environment handles (server/engine/events.py
+# EVENT_HANDLERS has one handler per type).
+EVENT_TYPES = ("employee_unavailable", "task_effort_increase", "add_task", "burnout_check")
 
 
 def _as_dict(item: Any) -> Dict[str, Any]:
     return item.model_dump() if isinstance(item, BaseModel) else dict(item)
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _is_positive_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _is_skill_list(value: Any) -> bool:
+    """A non-empty list (or tuple) of non-empty strings."""
+    return (
+        isinstance(value, (list, tuple))
+        and len(value) > 0
+        and all(isinstance(s, str) and s for s in value)
+    )
+
+
+def _event_field_errors(event: Dict[str, Any]) -> List[str]:
+    """
+    Problems with the type-specific fields of one scheduled event.
+
+    Whether referenced employees and tasks exist is checked separately.
+    """
+    event_type = event.get("type")
+    problems: List[str] = []
+
+    def require(field: str, ok, expected: str, optional: bool = False) -> None:
+        if field not in event:
+            if not optional:
+                problems.append(f"is missing '{field}' ({expected})")
+        elif not ok(event[field]):
+            problems.append(f"has invalid '{field}' {event[field]!r} (expected {expected})")
+
+    if event_type == "employee_unavailable":
+        require("employee_id", lambda v: isinstance(v, str), "an employee id")
+        require("duration", _is_positive_int, "a positive whole number of days")
+    elif event_type == "task_effort_increase":
+        require("task_id", lambda v: isinstance(v, str), "a task id")
+        require("effort_increase", lambda v: _is_number(v) and v > 0, "a positive number")
+    elif event_type == "add_task":
+        require("task", lambda v: isinstance(v, (dict, BaseModel)), "a task")
+    elif event_type == "burnout_check":
+        require("threshold", lambda v: _is_number(v) and 0 <= v <= 1, "a number from 0 to 1")
+        require(
+            "productivity_penalty",
+            lambda v: _is_number(v) and 0 <= v <= 1,
+            "a productivity multiplier from 0 to 1",
+        )
+        require("affected_skills", _is_skill_list, "a non-empty list of skills")
+        require("duration", _is_positive_int, "a positive whole number of days", optional=True)
+    return problems
+
+
+def _dependency_cycles(tasks_by_id: Dict[str, Dict[str, Any]]) -> List[List[str]]:
+    """
+    Dependency cycles among the tasks, each as a closed path of task IDs.
+
+    Each cycle is reported once; dependencies on unknown tasks are ignored
+    (they are reported separately).
+    """
+    cycles: List[List[str]] = []
+    state: Dict[str, str] = {}  # task id -> "visiting" | "done"
+
+    def visit(task_id: str, path: List[str]) -> None:
+        state[task_id] = "visiting"
+        path.append(task_id)
+        for dep in tasks_by_id[task_id].get("dependencies", []):
+            if dep not in tasks_by_id:
+                continue
+            if state.get(dep) == "visiting":
+                cycles.append(path[path.index(dep) :] + [dep])
+            elif dep not in state:
+                visit(dep, path)
+        path.pop()
+        state[task_id] = "done"
+
+    for task_id in tasks_by_id:
+        if task_id not in state:
+            visit(task_id, [])
+    return cycles
 
 
 def validate_scenario(config: Dict[str, Any], contractor_skills: Iterable[str] = ()) -> None:
@@ -38,9 +126,20 @@ def validate_scenario(config: Dict[str, Any], contractor_skills: Iterable[str] =
     employees = [_as_dict(e) for e in config.get("employees", [])]
 
     tasks = [_as_dict(t) for t in config.get("tasks", [])]
-    tasks += [_as_dict(e["task"]) for e in events if e.get("type") == "add_task" and "task" in e]
+    tasks += [
+        _as_dict(e["task"])
+        for e in events
+        if e.get("type") == "add_task" and isinstance(e.get("task"), (dict, BaseModel))
+    ]
 
     errors: List[str] = []
+
+    # The contractor's skills, if the scenario sets them
+    if "contractor_skills" in config and not _is_skill_list(config["contractor_skills"]):
+        errors.append(
+            f"contractor_skills must be a non-empty list of skills, "
+            f"not {config['contractor_skills']!r}"
+        )
 
     # Unique task IDs (including tasks added by events)
     for task_id, count in Counter(t["id"] for t in tasks).items():
@@ -49,7 +148,10 @@ def validate_scenario(config: Dict[str, Any], contractor_skills: Iterable[str] =
 
     tasks_by_id = {t["id"]: t for t in tasks}
     employee_ids = {e["id"] for e in employees}
-    contractor_skills = config.get("contractor_skills", contractor_skills)
+    if "contractor_skills" in config:
+        contractor_skills = config["contractor_skills"]
+        if not _is_skill_list(contractor_skills):
+            contractor_skills = []  # Reported above
     skills = {s for e in employees for s in e.get("skills", [])} | set(contractor_skills)
 
     for task in tasks:
@@ -81,18 +183,28 @@ def validate_scenario(config: Dict[str, Any], contractor_skills: Iterable[str] =
                     f"but '{other_id}' is not mutually exclusive with '{task_id}'"
                 )
 
+    # No dependency cycles (they would block their tasks forever)
+    for cycle in _dependency_cycles(tasks_by_id):
+        errors.append("dependency cycle: " + " -> ".join(cycle))
+
     for event in events:
         day = event.get("day")
-        label = f"{event.get('type', '<untyped>')} event on day {day}"
+        event_type: Optional[str] = event.get("type")
+        label = f"{event_type or '<untyped>'} event on day {day}"
 
         # Working days are 1..total_days; a day-d event fires at the start of day d.
         if not isinstance(day, int) or not 1 <= day <= total_days:
             errors.append(f"{label} is outside the project timeline (days 1..{total_days})")
 
-        if "employee_id" in event and event["employee_id"] not in employee_ids:
+        # Only event types the environment handles, with the fields they need
+        if event_type not in EVENT_TYPES:
+            errors.append(f"{label} has unknown type (known types: {', '.join(EVENT_TYPES)})")
+        errors.extend(f"{label} {problem}" for problem in _event_field_errors(event))
+
+        if isinstance(event.get("employee_id"), str) and event["employee_id"] not in employee_ids:
             errors.append(f"{label} refers to unknown employee '{event['employee_id']}'")
 
-        if "task_id" in event and event["task_id"] not in tasks_by_id:
+        if isinstance(event.get("task_id"), str) and event["task_id"] not in tasks_by_id:
             errors.append(f"{label} refers to unknown task '{event['task_id']}'")
 
     if errors:
