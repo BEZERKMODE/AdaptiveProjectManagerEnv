@@ -1,0 +1,143 @@
+"""The shaped step reward."""
+
+from typing import Dict, List, Optional, Tuple
+
+from .base import EngineState
+
+
+class RewardsMixin(EngineState):
+    """The shaped step reward."""
+
+    def _count_downstream_blocked(self, completed_task_id: str) -> int:
+        """
+        Count how many tasks are transitively blocked by a given task.
+
+        If completing task_1 unblocks task_3, which in turn would unblock task_5,
+        then downstream count for task_1 = 2.
+
+        This drives the critical path bonus: clearing a deep blocker is worth
+        more than completing a leaf task.
+        """
+        ps = self._project_state
+        count = 0
+        queue = [completed_task_id]
+        visited = {completed_task_id}
+
+        while queue:
+            current_id = queue.pop(0)
+            for task in ps.tasks:
+                if task.id in visited:
+                    continue
+                if current_id in task.dependencies and not task.is_resolved:
+                    count += 1
+                    visited.add(task.id)
+                    queue.append(task.id)
+
+        return count
+
+    def _calculate_reward(
+        self,
+        newly_completed: List[str],
+        newly_unblocked: List[str],
+        accepted_assignments: Dict[str, str],
+        prev_assignments: Dict[str, Optional[str]],
+    ) -> Tuple[float, Dict[str, float]]:
+        """
+        Calculate the raw (unscaled) step reward; see _scale_reward.
+
+        Assignment-based terms only look at accepted_assignments (see
+        _process_assignments): rejected and repeated assignments earn nothing,
+        and neither does restating an employee's standing assignment.
+
+        raw_reward = sum of the components (penalties are negative):
+            completion          = 5 * completed critical tasks + 2 * other completed tasks
+            unblock             = 1 * newly unblocked tasks
+            critical_path_bonus = 1.5 * downstream tasks of each completed task
+            skill_match         = 0.5 * accepted exact-skill assignments that change
+                                  the employee's task (prev_assignments)
+            time_cost           = -0.25
+            overdue             = -3 * overdue critical-path tasks (see _is_overdue)
+            burnout             = -(avg_burnout - 0.6) * 2 when avg_burnout > 0.6
+            reassignment        = -0.5 * accepted moves off an in-progress task
+
+        Returns:
+            (raw_reward, breakdown), where breakdown maps every name in
+            REWARD_COMPONENTS to its value and raw_reward is their sum.
+        """
+        ps = self._project_state
+        breakdown = dict.fromkeys(self.REWARD_COMPONENTS, 0.0)
+
+        # Reward for completed tasks, by the scenario's own priority and
+        # critical flag (escalating a task doesn't make it worth more)
+        for task_id in newly_completed:
+            task = next((t for t in ps.tasks if t.id == task_id), None)
+            if task:
+                if task.original_is_critical_path or task.original_priority == "critical":
+                    breakdown["completion"] += self.REWARD_CRITICAL_TASK
+                else:
+                    breakdown["completion"] += self.REWARD_NORMAL_TASK
+
+        # Reward for unblocked tasks (flat per unblock)
+        breakdown["unblock"] = self.REWARD_UNBLOCK * len(newly_unblocked)
+
+        # Critical path bonus: reward completing tasks that unblock downstream work
+        for task_id in newly_completed:
+            downstream = self._count_downstream_blocked(task_id)
+            if downstream > 0:
+                breakdown["critical_path_bonus"] += self.REWARD_CRITICAL_PATH_BONUS * downstream
+
+        # Reward for good skill matches, once per accepted assignment that
+        # changes what the employee works on (a new task, or work for an idle
+        # employee). Restating a standing assignment earns nothing.
+        skill_match_count = 0
+        for emp_id, task_id in accepted_assignments.items():
+            if prev_assignments.get(emp_id) == task_id:
+                continue
+            emp = next((e for e in ps.employees if e.id == emp_id), None)
+            task = next((t for t in ps.tasks if t.id == task_id), None)
+            if emp and task and task.required_skill in emp.skills:
+                skill_match_count += 1
+        breakdown["skill_match"] = self.REWARD_SKILL_MATCH * skill_match_count
+
+        # Base cost per step
+        breakdown["time_cost"] = -self.PENALTY_TIME_COST
+
+        # Penalty for critical-path tasks past their deadline (same rule as the
+        # observation's overdue_tasks)
+        overdue_critical = sum(1 for t in ps.tasks if t.is_critical_path and self._is_overdue(t))
+        breakdown["overdue"] = -self.PENALTY_OVERDUE_CRITICAL * overdue_critical
+
+        # Burnout penalty
+        avg_burnout = (
+            sum(e.burnout for e in ps.employees) / len(ps.employees) if ps.employees else 0
+        )
+        if avg_burnout > self.PENALTY_BURNOUT_THRESHOLD:
+            breakdown["burnout"] = (
+                -(avg_burnout - self.PENALTY_BURNOUT_THRESHOLD) * self.PENALTY_BURNOUT_MULTIPLIER
+            )
+
+        # Reassignment penalty: once per employee whose accepted assignment
+        # moved them off a task that is still in progress
+        reassignment_count = 0
+        for emp_id, task_id in accepted_assignments.items():
+            prev_task = prev_assignments.get(emp_id)
+            if prev_task and prev_task != task_id:
+                # Check if previous task is still in progress
+                prev_task_obj = next((t for t in ps.tasks if t.id == prev_task), None)
+                if prev_task_obj and prev_task_obj.status == "in_progress":
+                    reassignment_count += 1
+        breakdown["reassignment"] = -self.PENALTY_REASSIGNMENT * reassignment_count
+
+        # Normalise -0.0 to 0.0 so the reported breakdown reads cleanly
+        breakdown = {name: value + 0.0 for name, value in breakdown.items()}
+        return sum(breakdown.values()), breakdown
+
+    def _scale_reward(self, raw_reward: float) -> float:
+        """
+        Map a raw step reward to the bounded reward the agent receives.
+
+        reward = clip(raw_reward / REWARD_NORMALIZE_FACTOR, -1, 1). The raw
+        value is also reported (observation.raw_reward) so nothing is lost
+        even if the clip ever fires.
+        """
+        return max(-1.0, min(1.0, raw_reward / self.REWARD_NORMALIZE_FACTOR))

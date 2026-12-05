@@ -236,7 +236,7 @@ The agent receives `R`; the unscaled `R_raw` is reported too, as the observation
 
 Every observation reports the components separately in `reward_breakdown` (also in `metadata["reward_breakdown"]`), keyed `completion`, `unblock`, `critical_path_bonus`, `skill_match`, `time_cost`, `overdue`, `burnout` and `reassignment`. Penalties are negative and the components sum to `raw_reward`.
 
-The values above are the constants in `server/environment.py`. Known loopholes in the current shaping are listed under [Limitations](#limitations).
+The values above are the constants in `server/environment.py` (the reward itself is computed in `server/engine/rewards.py`). Known loopholes in the current shaping are listed under [Limitations](#limitations).
 
 ### Terminal Score (Grader)
 
@@ -430,7 +430,19 @@ All graders verified for bound compliance: scores always in [0.0, 1.0]. Determin
 ├── Dockerfile                       # Container definition
 ├── server/
 │   ├── app.py                       # FastAPI application
-│   ├── environment.py               # Core simulation (transition, reward, termination)
+│   ├── environment.py               # Environment class: constants, reset() and step() orchestration
+│   ├── engine/                      # Simulation mechanics, one mixin per concern
+│   │   ├── assignments.py           #   Assignments and reprioritization
+│   │   ├── work.py                  #   Work progress, productivity, technical debt
+│   │   ├── task_status.py           #   Dependencies, blocked status, deadlines
+│   │   ├── burnout.py               #   Burnout accumulation and recovery
+│   │   ├── budget.py                #   Daily running costs
+│   │   ├── events.py                #   Scheduled events and employee availability
+│   │   ├── contingency.py           #   Contingency actions
+│   │   ├── rewards.py               #   Shaped step reward
+│   │   ├── stakeholders.py          #   Stakeholder satisfaction
+│   │   ├── termination.py           #   End-of-episode checks
+│   │   └── observation.py           #   Observation building
 │   └── custom_gradio_ui.py          # Interactive dashboard
 ├── tasks/
 │   ├── easy.py                      # Web Launch scenario (seed 42)
