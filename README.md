@@ -32,7 +32,7 @@ tags:
 
 ## Abstract
 
-We present the Adaptive Project Manager Environment, a reinforcement learning benchmark that casts software project management as a sequential decision problem under uncertainty. At each step an agent allocates a team to a dependency graph of tasks while facing skill mismatches, effort-estimation error, coordination overhead, cumulative burnout, technical debt and scheduled disruptions such as illness, scope change and production incidents. Episodes are scored by a multi-objective grader that combines delivery, deadline adherence, budget, team health and stakeholder satisfaction. Three scenarios of increasing difficulty separate simple heuristics from long-horizon planning: a heuristic policy that performs well on the easy scenario degrades sharply on the hard one, and an LLM agent (Qwen 2.5-72B) reaches 0.30 on the hard scenario, leaving substantial headroom for learned policies.
+We present the Adaptive Project Manager Environment, a reinforcement learning benchmark that casts software project management as a sequential decision problem under uncertainty. At each step an agent allocates a team to a dependency graph of tasks while facing skill mismatches, effort-estimation error, coordination overhead, cumulative burnout, technical debt and scheduled disruptions such as illness, scope change and production incidents. Episodes are scored by a multi-objective grader that combines delivery, deadline adherence, budget, team health and stakeholder satisfaction. Three scenarios of increasing difficulty separate simple heuristics from long-horizon planning: under the current scoring (version 2) a rule-based heuristic delivers the easy project (0.89) but misses the critical path on the medium (0.63) and hard (0.42) ones, leaving substantial headroom for planning and learned policies. Language-model agents can be evaluated with the included OpenAI-compatible baseline and benchmark scripts.
 
 ---
 
@@ -114,14 +114,24 @@ Each `step()` is one working day. After `reset()` the project is at day 0; the f
 
 ### Baseline Scores
 
+Final scores under `SCORING_VERSION` 2, from `uv run python scripts/evaluate.py` (all policies, all scenarios, `--seeds 10`). The scenarios are fixed, so the deterministic policies give one episode per scenario; the random policy is the mean ± sample standard deviation over seeds 0–9.
+
 | Policy | Easy | Medium | Hard |
 |--------|------|--------|------|
-| Random | 0.15–0.30 | 0.10–0.20 | 0.05–0.15 |
-| Heuristic | 0.80–0.95 | 0.55–0.70 | 0.20–0.35 |
-| LLM Agent (Qwen 2.5-72B) | **0.91** | **0.65** | **0.30** |
-| Strong Agent Target | 0.95+ | 0.75–0.85 | 0.55–0.70 |
+| Random (seeds 0–9) | 0.310 ± 0.184 | 0.200 ± 0.061 | 0.023 ± 0.048 |
+| Idle (never acts) | 0.313 | 0.275 | 0.184 |
+| Heuristic | **0.893** | **0.628** | **0.425** |
+| Strong agent (target, not measured) | 0.95+ | 0.75–0.85 | 0.55–0.70 |
 
-On the hard scenario the LLM agent scores **0.30**, close to the heuristic range. Overlapping disruptions, technical debt and delayed burnout effects reward planning ahead, which neither a reactive heuristic nor a zero-shot LLM agent does reliably. The gap to the strong-agent target is the headroom this benchmark is designed to measure.
+The heuristic delivers everything on easy (5/5 tasks, a day early) but misses the critical path on medium (6/9 tasks) and hard (8/17), so it earns no deadline credit there; on hard its team also ends tired (average burnout 0.43) and stakeholder satisfaction falls to 0.33. Idle shows the floor: doing nothing keeps the budget and the team intact and still scores 0.18–0.31. Random actions do no better than nothing on easy and worse on medium and hard: in 26 of the 30 random episodes the team burns out until it collapses, which ends the project early (the remaining days are settled with no progress) and loses the team-health and satisfaction credit that idling keeps. The gap between the heuristic and the strong-agent target, largest on hard, is the headroom this benchmark is designed to measure.
+
+**LLM agents.** No LLM has been benchmarked under the current scoring yet; [docs/LEADERBOARD.md](docs/LEADERBOARD.md) is where benchmarked agents are listed, and `scripts/benchmark.py` adds models (see [Benchmark models and the leaderboard](#benchmark-models-and-the-leaderboard)). Earlier versions of this README reported one LLM run, kept here for the record:
+
+| Historical, not comparable | Easy | Medium | Hard |
+|--------|------|--------|------|
+| LLM agent (Qwen 2.5-72B, `inference.py`) | 0.91 | 0.65 | 0.30 |
+
+These numbers predate scoring versions (implicitly `SCORING_VERSION` 1, before the reward and grader fixes listed in the [CHANGELOG](CHANGELOG.md)); they were measured with an older prompt that misstated some mechanics, and from before heuristic fallbacks were reported, so an unknown share of those days may have been played by the heuristic. Do not compare them with the table above.
 
 > Full task specifications: [Tasks.md](Tasks.md)
 
@@ -721,7 +731,7 @@ The environment is designed to support questions such as:
 - **Deterministic disruptions.** Risks carry a probability field but always fire on their scheduled day.
 - **Scoring changes.** Reward and grader fixes change scores, so results are only comparable within one `scoring_version` (see [Scoring Version](#scoring-version)); scores published before versioning used the implicit version 1.
 - **Reward shaping gaps.** Known weaknesses of the step reward, such as the lack of a penalty for idle capacity, are listed under [Known Gaps](Reward_Design.md#known-gaps) in Reward_Design.md. None of them affects the final score.
-- **Baselines.** The LLM baseline uses a single model and prompt; heuristic and random ranges are approximate.
+- **Baselines.** The built-in policies' scores are reproducible (`scripts/evaluate.py`, `SCORING_VERSION` 2), but no LLM has been benchmarked under the current scoring; the only LLM numbers (Qwen 2.5-72B) predate scoring versions and are historical. The strong-agent targets are targets, not measurements.
 
 ---
 
