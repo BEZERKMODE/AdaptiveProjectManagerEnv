@@ -32,6 +32,7 @@ def test_tasks_lists_each_scenario_once_with_its_aliases(client):
         "medium": ["startup_mvp_crunch"],
         "hard": ["enterprise_migration_crisis"],
         "mobile_app_launch": ["mobile"],
+        "data_platform_migration": ["data_migration"],
         "generated_easy": [],
         "generated_medium": ["generated"],
         "generated_hard": [],

@@ -4,7 +4,8 @@
     "easy",
     "medium",
     "hard",
-    "mobile_app_launch"
+    "mobile_app_launch",
+    "data_platform_migration"
   ],
   "rows": [
     {
@@ -28,6 +29,11 @@
         },
         "mobile_app_launch": {
           "mean": 0.5512752970885324,
+          "std": 0.0,
+          "episodes": 1
+        },
+        "data_platform_migration": {
+          "mean": 0.5410548676130071,
           "std": 0.0,
           "episodes": 1
         }
@@ -62,6 +68,11 @@
           "mean": 0.18929961452762922,
           "std": 0.032393763622548546,
           "episodes": 10
+        },
+        "data_platform_migration": {
+          "mean": 0.17670167958186483,
+          "std": 0.03300864936326138,
+          "episodes": 10
         }
       },
       "fallbacks": null,
@@ -92,6 +103,11 @@
         },
         "mobile_app_launch": {
           "mean": 0.2692045454545454,
+          "std": 0.0,
+          "episodes": 1
+        },
+        "data_platform_migration": {
+          "mean": 0.26625,
           "std": 0.0,
           "episodes": 1
         }

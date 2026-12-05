@@ -12,6 +12,7 @@ Each scenario is defined as data in `apm_env/tasks/scenarios/<name>.yaml` (forma
 | Medium | `startup_mvp_crunch` | Tradeoff reasoning under moderate uncertainty |
 | Hard | `enterprise_migration_crisis` | Long-horizon planning under interacting disruptions |
 | Medium | `mobile_app_launch` | Criticality vs priority, competing stakeholders |
+| Hard | `data_platform_migration` | Buy vs build, scarce skills at uneven proficiency, hiring ahead of need |
 
 Expected policy ordering is:
 
@@ -361,6 +362,83 @@ Priority is not the same as criticality, and the people paying for the project w
 | Strong agent (target, not measured) | 0.80+ |
 
 The heuristic finishes everything except the store submission: it ranks the low-priority listing last and only gets to it on day 17, so the critical submission can't be finished by the deadline, and it earns no deadline credit.
+
+## Data Platform Migration — `data_platform_migration` (hard)
+
+### Objective
+
+Move the company's analytics from an on-premise warehouse to a cloud data platform, reconcile the two, and switch the old one off.
+
+### Why This Task Exists
+
+It combines a buy-vs-build decision, scarce skills with uneven proficiency, and hiring that takes time:
+
+- the warehouse can be bought (1 day of infrastructure work and 20,000 up front) or built (5 days of the only platform engineer, free); either unblocks the ingestion pipelines;
+- the migration chain (schema → ingestion → backfill → reconciliation → decommission) runs through the migration skill, held at full strength only by Priya, who is out for three days in the middle of it; the junior Lucas works migration at 0.6 speed;
+- a contractor (migration, database, infrastructure) only starts two days after being hired (`sim_config: contractor_lead_time: 2`), so they must be hired ahead of need;
+- a burnout check on day 14 halves migration and database work if the team is tired.
+
+### Configuration
+
+| Property | Value |
+| --- | --- |
+| Employees | 5 (two with skill levels below 1) |
+| Tasks | 13, including the buy-vs-build pair task_3/task_4 (+1 added on day 4) |
+| Deadline | 22 days |
+| Budget | 140,000 (burn 5,000/day) |
+| Max Episode Length | 22 steps |
+| Random Seed | 7331 |
+| Contractor skills | migration, database, infrastructure (2-day lead time) |
+| Grader | base grader |
+
+### Team
+
+| Employee | Skills |
+| --- | --- |
+| Priya | database, migration |
+| Lucas | migration (0.6), database (0.8) |
+| Grace | backend, api |
+| Hiro | devops, infrastructure, documentation |
+| Fatima | security, compliance, qa (0.7) |
+
+### Task List
+
+| Task ID | Description | Skill | Effort | Depends On | Priority | Critical path |
+| --- | --- | --- | --- | --- | --- | --- |
+| task_1 | Data Inventory and Lineage | database | 2 | None | High | Yes |
+| task_2 | Cloud Landing Zone | infrastructure | 3 | None | Critical | Yes |
+| task_3 | Adopt Managed Warehouse (Buy, 20,000) | infrastructure | 1 | task_2 | Critical | Yes |
+| task_4 | Self-Hosted Cluster (Build) | devops | 5 | task_2 | Critical | Yes |
+| task_5 | Schema Translation | database | 3 | task_1 | Critical | Yes |
+| task_6 | Ingestion Pipelines | migration | 4 | task_3 or task_4, task_5 | Critical | Yes |
+| task_7 | Historical Backfill | migration | 3 | task_6 | High | Yes |
+| task_8 | Access Controls and PII Masking | security | 2 | task_5 | Critical | Yes |
+| task_9 | Query API for Consumers | api | 3 | task_6 | High | No |
+| task_10 | Dual-Run Reconciliation | qa | 3 | task_7, task_8 | Critical | Yes |
+| task_11 | Repoint Dashboards | backend | 2 | task_9 | Medium | No |
+| task_12 | Decommission Legacy Warehouse | devops | 1 | task_10 | High | Yes |
+| task_13 | Platform Runbooks | documentation | 1 | task_3 or task_4 | Low | No |
+
+### Scheduled Events
+
+| Day | Event |
+| --- | --- |
+| 4 | Auditors add `task_14` Data Residency Review (compliance, 2, critical, due day 10) |
+| 8 | Priya is out sick for 3 days |
+| 11 | Legacy data is dirtier than profiled: Historical Backfill +3 effort |
+| 14 | Burnout check: if average burnout is above 0.6, migration and database work halves for 3 days |
+| 17 | Hiro is pulled onto a legacy outage for 2 days |
+
+### Baseline Performance
+
+| Policy | Score |
+| --- | --- |
+| Random (seeds 0–9) | 0.177 ± 0.033 |
+| Idle (never acts) | 0.266 |
+| Heuristic baseline | 0.541 |
+| Strong agent (target, not measured) | 0.70+ |
+
+The heuristic buys the warehouse and gets the pipelines done, but never hires the contractor (it only does so for teams under five), so the backfill, grown to 6 days of migration work, falls to a burned-out Priya; reconciliation and decommissioning never start.
 
 ---
 

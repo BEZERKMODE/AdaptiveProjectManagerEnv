@@ -16,6 +16,8 @@ GRADER_REGISTRY = {
     # Hand-authored scenarios without scenario-specific rules (plan #108-#111)
     "mobile_app_launch": compute_final_score,
     "mobile": compute_final_score,
+    "data_platform_migration": compute_final_score,
+    "data_migration": compute_final_score,
     # Generated scenarios (tasks/generator.py) have no scenario-specific
     # rules: the base grader scores them.
     "generated_easy": compute_final_score,
