@@ -1,8 +1,8 @@
 name: release
 
 # Creates the GitHub release for a pushed version tag (vX.Y.Z), with that
-# version's CHANGELOG.md section as the notes. publish.yml (PyPI) runs on the
-# same tag.
+# version's CHANGELOG.md section as the notes. publish.yml (PyPI) and
+# deploy-space.yml (Hugging Face Space) run on the same tag.
 on:
   push:
     tags:

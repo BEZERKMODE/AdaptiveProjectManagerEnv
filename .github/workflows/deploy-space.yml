@@ -1,0 +1,47 @@
+name: deploy-space
+
+# Deploys a pushed version tag (vX.Y.Z) to the Hugging Face Space, which then
+# rebuilds from the Dockerfile. Needs the HF_TOKEN secret; the Space id is the
+# HF_SPACE_ID repository variable, defaulting to the project's Space. Setup in
+# README "Releasing".
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+# One deploy at a time, never cancelled half-way.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy to the Hugging Face Space
+    runs-on: ubuntu-latest
+    environment:
+      name: huggingface
+      url: https://huggingface.co/spaces/${{ vars.HF_SPACE_ID || 'virustechhacks/adaptive-project-management' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.1
+        with:
+          python-version: "3.12"
+
+      # huggingface_hub at the version in uv.lock.
+      - name: Install dependencies
+        run: uv sync --locked
+
+      # Uploads the checkout minus .hfignore in one commit, deletes remote
+      # files that are no longer in it, and sets the Space variable
+      # APM_VERSION (the Docker build's package version) to the tag's version.
+      - name: Deploy
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: ${{ vars.HF_SPACE_ID || 'virustechhacks/adaptive-project-management' }}
+          TAG: ${{ github.ref_name }}
+        run: uv run --no-sync python scripts/deploy_space.py --space-id "$HF_SPACE_ID" --version "${TAG#v}"

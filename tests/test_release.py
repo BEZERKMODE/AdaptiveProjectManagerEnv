@@ -4,6 +4,7 @@ Nothing here talks to PyPI, GitHub or Hugging Face; the workflows only run on
 a pushed v* tag.
 """
 
+import importlib.util
 import re
 import sys
 from pathlib import Path
@@ -12,6 +13,12 @@ import pytest
 import yaml
 
 from apm_env.names import DISTRIBUTION_NAME
+
+_spec = importlib.util.spec_from_file_location(
+    "deploy_space", Path(__file__).resolve().parent.parent / "scripts" / "deploy_space.py"
+)
+deploy_space = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(deploy_space)
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -56,7 +63,7 @@ def test_docker_build_gets_its_version_from_apm_version():
     assert f"ENV {PRETEND_VERSION_VAR}=${{APM_VERSION}}" in builder
 
 
-@pytest.mark.parametrize("name", ["publish.yml", "release.yml"])
+@pytest.mark.parametrize("name", ["publish.yml", "release.yml", "deploy-space.yml"])
 def test_release_workflows_run_only_on_version_tags(name):
     triggers = _workflow(name)["on"]
     assert set(triggers) == {"push"}
@@ -90,3 +97,60 @@ def test_release_workflow_creates_the_release_from_the_changelog():
     script = "\n".join(step.get("run", "") for step in job["steps"])
     assert "scripts/changelog_section.py" in script
     assert "gh release create" in script and "--verify-tag" in script
+
+
+def test_deploy_workflow():
+    workflow = _workflow("deploy-space.yml")
+    assert workflow["permissions"] == {"contents": "read"}
+    job = workflow["jobs"]["deploy"]
+    assert "permissions" not in job
+    deploy = job["steps"][-1]
+    assert deploy["env"]["HF_TOKEN"] == "${{ secrets.HF_TOKEN }}"
+    space = f"${{{{ vars.HF_SPACE_ID || '{deploy_space.DEFAULT_SPACE_ID}' }}}}"
+    assert deploy["env"]["HF_SPACE_ID"] == space
+    assert "scripts/deploy_space.py" in deploy["run"] and '"${TAG#v}"' in deploy["run"]
+
+
+def test_default_space_is_the_projects_space():
+    assert deploy_space.DEFAULT_SPACE_ID == "virustechhacks/adaptive-project-management"
+    assert deploy_space.VERSION_VARIABLE == "APM_VERSION"  # the Dockerfile's build argument
+
+
+def test_hfignore_patterns(tmp_path):
+    assert "tests/" in deploy_space.ignore_patterns(REPO_ROOT / ".hfignore")
+    bad = tmp_path / ".hfignore"
+    bad.write_text("# comment\n\n*.pyc\n!keep.pyc\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="negated"):
+        deploy_space.ignore_patterns(bad)
+
+
+def test_files_to_upload_honours_hfignore(tmp_path):
+    for name in [
+        "README.md",
+        "Dockerfile",
+        "apm_env/tasks/scenarios/easy.yaml",
+        "apm_env/server/static/index.html",
+        "tests/test_x.py",
+        "apm_env/__pycache__/x.cpython-312.pyc",
+        "uv.lock",
+        ".git/HEAD",
+    ]:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    patterns = deploy_space.ignore_patterns(REPO_ROOT / ".hfignore")
+    assert deploy_space.files_to_upload(tmp_path, patterns) == [
+        "Dockerfile",
+        "README.md",
+        "apm_env/server/static/index.html",
+        "apm_env/tasks/scenarios/easy.yaml",
+    ]
+
+
+@pytest.mark.parametrize("version", ["1.2.0", "0.2.0rc1", "10.0.3b2"])
+def test_deploy_accepts_release_versions(version):
+    assert deploy_space.VERSION_RE.fullmatch(version)
+
+
+@pytest.mark.parametrize("version", ["v1.2.0", "1.2", "1.2.0.dev3+g1a2b3c4", "latest"])
+def test_deploy_rejects_other_versions(version):
+    assert not deploy_space.VERSION_RE.fullmatch(version)
