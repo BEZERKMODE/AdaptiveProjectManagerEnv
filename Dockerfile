@@ -26,6 +26,10 @@ RUN apt-get update && \
 ARG BUILD_MODE=in-repo
 ARG ENV_NAME=adaptive-project-manager
 
+# Build the venv on the base image's Python: the runtime stage has only that
+# one, so a Python uv downloaded here would be missing there. Fail instead.
+ENV UV_PYTHON_DOWNLOADS=never
+
 # Copy environment code (always at root of build context)
 COPY . /app/env
 

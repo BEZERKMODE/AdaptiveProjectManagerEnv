@@ -1,15 +1,17 @@
-"""Static checks on the Dockerfile; they don't need Docker (plan #67-#70)."""
+"""Static checks on the Dockerfile and .dockerignore; they don't need Docker (plan #67-#71)."""
 
 import json
 import re
 import subprocess
 import sys
 import threading
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DOCKERFILE = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+DOCKERIGNORE = (REPO_ROOT / ".dockerignore").read_text(encoding="utf-8")
 
 
 def _instructions(dockerfile: str = DOCKERFILE):
@@ -127,3 +129,112 @@ def _run_healthcheck(status):
 def test_healthcheck_passes_on_200_and_fails_otherwise():
     assert _run_healthcheck(200) == 0
     assert _run_healthcheck(503) != 0
+
+
+# .dockerignore -----------------------------------------------------------------
+
+
+def _docker_pattern(pattern: str) -> "re.Pattern[str]":
+    """Docker's .dockerignore matching: from the context root; * stays within a
+    directory, ** crosses directories."""
+    pattern = pattern.strip().strip("/")
+    regex = ""
+    i = 0
+    while i < len(pattern):
+        if pattern.startswith("**/", i):
+            regex, i = regex + "(?:.*/)?", i + 3
+        elif pattern.startswith("**", i):
+            regex, i = regex + ".*", i + 2
+        elif pattern[i] == "*":
+            regex, i = regex + "[^/]*", i + 1
+        elif pattern[i] == "?":
+            regex, i = regex + "[^/]", i + 1
+        elif pattern[i] == "[":
+            close = pattern.index("]", i)
+            regex, i = regex + pattern[i : close + 1], close + 1
+        else:
+            regex, i = regex + re.escape(pattern[i]), i + 1
+    return re.compile(regex + r"\Z")
+
+
+@lru_cache(maxsize=None)
+def _dockerignore_rules():
+    rules = []
+    for line in DOCKERIGNORE.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        negated = line.startswith("!")
+        rules.append((negated, _docker_pattern(line.lstrip("!"))))
+    return rules
+
+
+def _docker_ignores(path: str) -> bool:
+    """Whether .dockerignore leaves path out of the build context. A pattern
+    matching a parent directory matches the path; the last matching rule wins."""
+    parts = path.split("/")
+    prefixes = ["/".join(parts[: i + 1]) for i in range(len(parts))]
+    ignored = False
+    for negated, regex in _dockerignore_rules():
+        if any(regex.match(p) for p in prefixes):
+            ignored = not negated
+    return ignored
+
+
+def test_docker_pattern_matcher():
+    assert _docker_pattern("*.md").match("Tasks.md")
+    assert not _docker_pattern("*.md").match("docs/RESULTS.md")
+    assert _docker_pattern("**/__pycache__/").match("apm_env/server/__pycache__")
+    assert _docker_pattern("**/__pycache__/").match("__pycache__")
+    assert _docker_pattern("**/*.py[cod]").match("apm_env/x.pyc")
+
+
+def _tracked_runtime_files():
+    package = REPO_ROOT / "apm_env"
+    return sorted(
+        p.relative_to(REPO_ROOT).as_posix()
+        for p in package.rglob("*")
+        if p.is_file() and "__pycache__" not in p.parts
+    )
+
+
+def test_dockerignore_keeps_what_the_image_needs():
+    needed = [
+        "pyproject.toml",
+        "uv.lock",
+        "README.md",
+        "openenv.yaml",
+        "LICENSE",
+        "THIRD_PARTY_NOTICES.md",
+        *_tracked_runtime_files(),
+    ]
+    assert "apm_env/tasks/scenarios/easy.yaml" in needed
+    assert "apm_env/server/static/index.html" in needed
+    assert [path for path in needed if _docker_ignores(path)] == []
+
+
+def test_dockerignore_leaves_out_development_files():
+    left_out = [
+        "tests/test_names.py",
+        "tests/golden/easy.json",
+        "docs/RESULTS.md",
+        "scripts/local_verify.py",
+        ".github/workflows/tests.yml",
+        "Architecture.md",
+        "Problem.md",
+        "Reward_Design.md",
+        "State_Actions.md",
+        "Tasks.md",
+        "inference.py",
+        ".python-version",
+        ".venv/bin/python",
+        ".git/HEAD",
+        ".env",
+        "apm_env/server/__pycache__/app.cpython-312.pyc",
+        ".pytest_cache/v/cache/nodeids",
+        ".mypy_cache/3.12/apm_env/models.data.json",
+        ".ruff_cache/CACHEDIR.TAG",
+        ".hypothesis/examples/x",
+        "openenv_adaptive_project_manager.egg-info/PKG-INFO",
+    ]
+    assert [path for path in left_out if not _docker_ignores(path)] == []

@@ -188,20 +188,37 @@ def test_load_scenario_file(tmp_path: Path):
         load_scenario_file(bad)
 
 
-@pytest.mark.parametrize("ignore_file", [".dockerignore", ".hfignore"])
-def test_scenario_files_are_not_ignored_for_deployment(ignore_file):
-    """The Docker image and the HF Space need apm_env/tasks/scenarios/*.yaml."""
-    root = Path(__file__).resolve().parent.parent
-    patterns = [
-        line.strip().rstrip("/")
-        for line in (root / ignore_file).read_text(encoding="utf-8").splitlines()
-        if line.strip() and not line.startswith(("#", "!"))
+def _runtime_files(root):
+    """Files the Docker image and the HF Space can't run without."""
+    return [
+        *SCENARIO_DIR.glob("*.yaml"),
+        *(root / "apm_env" / "server" / "static").glob("*.html"),
+        root / "README.md",  # served through ENV_README_PATH; the Space's card
     ]
-    for path in SCENARIO_DIR.glob("*.yaml"):
+
+
+@pytest.mark.parametrize("ignore_file", [".dockerignore", ".hfignore"])
+def test_runtime_files_are_not_ignored_for_deployment(ignore_file):
+    """The Docker image and the HF Space need the scenarios, the static page and README."""
+    root = Path(__file__).resolve().parent.parent
+    lines = [
+        line.strip()
+        for line in (root / ignore_file).read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    files = _runtime_files(root)
+    assert len(files) > 3
+    for path in files:
         rel = path.relative_to(root).as_posix()
         parts = rel.split("/")
         # Conservative: a pattern matching the path, any component, or any
-        # leading directory counts as excluding the file.
+        # leading directory counts as excluding the file; a later !pattern
+        # matching it re-includes it (last match wins, as in .dockerignore).
         candidates = {rel, *parts, *("/".join(parts[:i]) for i in range(1, len(parts)))}
-        for pattern in patterns:
-            assert not any(fnmatch.fnmatch(c, pattern) for c in candidates), (pattern, rel)
+        excluded_by = None
+        for line in lines:
+            negated = line.startswith("!")
+            pattern = line.lstrip("!").strip("/")
+            if any(fnmatch.fnmatch(c, pattern) for c in candidates):
+                excluded_by = None if negated else line
+        assert excluded_by is None, (excluded_by, rel)

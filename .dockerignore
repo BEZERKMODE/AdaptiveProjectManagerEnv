@@ -1,6 +1,16 @@
 # ==========================================
-# .dockerignore for OpenEnv/Python/FastAPI
+# .dockerignore: what stays out of the image
 # ==========================================
+#
+# The Dockerfile copies the whole build context to /app/env and runs
+# `uv sync` there, so the context needs: pyproject.toml, uv.lock, the apm_env/
+# package (with apm_env/tasks/scenarios/*.yaml and apm_env/server/static/),
+# README.md (served by the web UI through ENV_README_PATH), openenv.yaml and
+# the license files. Everything else (tests, docs, scripts, CI) stays out.
+#
+# Patterns are relative to the context root and, unlike .gitignore, only
+# match there unless they start with **/. tests/test_dockerfile.py and
+# tests/test_scenario_files.py check the important cases.
 
 # Python virtual environments (host-specific)
 .venv/
@@ -9,131 +19,77 @@ env/
 ENV/
 .virtualenv/
 
-# Python cache/artifacts
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-*.py[cod]
-*$py.class
-*.so
-.Python
+# Pin for local development (3.12). The image uses the base image's Python;
+# with this file in the context uv would download a 3.12 the runtime stage
+# doesn't have.
+.python-version
 
-# Testing artifacts
+# Python caches and build artifacts, at any depth
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+**/*.so
+build/
+dist/
+**/*.egg-info/
+*.egg
+.eggs/
+
+# Test, lint and type-check caches
 .pytest_cache/
+.hypothesis/
+.ruff_cache/
+.mypy_cache/
+.dmypy.json
 .tox/
 .nox/
 .coverage
 .coverage.*
 htmlcov/
-*.cover
-.hypothesis/
 
-# Type checking
-.mypy_cache/
-.dmypy.json
-dmyp.json
-.pytype/
+# Tests, docs and development scripts: not needed at runtime
+tests/
+docs/
+scripts/
+debug_scripts/
+outputs/
+inference.py
 
-# Build artifacts
-build/
-dist/
-*.egg-info/
-*.egg
-.eggs/
+# Design and planning documents. Keep README.md (served at runtime) and the
+# third-party license notices.
+*.md
+!README.md
+!THIRD_PARTY_NOTICES.md
 
-# VCS
+# VCS, CI and tooling configuration
 .git/
 .gitignore
 .gitattributes
+.github/
+.pre-commit-config.yaml
+.hfignore
+.dockerignore
+Dockerfile
 
-# IDEs and editors
+# IDEs, editors and OS files
 .vscode/
 .idea/
-*.swp
-*.swo
-*~
-*.sublime-project
-*.sublime-workspace
-.project
-.pydevproject
-
-# OS-specific
-.DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
+**/*.swp
+**/*.swo
+**/*~
+**/.DS_Store
 Thumbs.db
-ehthumbs.db
-Desktop.ini
-$RECYCLE_BIN/
 
-# Environment and secrets (NEVER include in Docker image)
+# Environment files and secrets: never in the image
 .env
-.env.local
-.env.*.local
+.env.*
 *.key
 *.pem
 secrets.yaml
 .secrets/
 
-# Documentation
-*.md
-!README.md
-docs/
-*.txt
-!requirements.txt
-
-# CI/CD
-.github/
-.gitlab-ci.yml
-.travis.yml
-.circleci/
-Jenkinsfile
-
-# Logs
-*.log
+# Logs and scratch space
+**/*.log
 logs/
-*.out
-
-# Jupyter
-.ipynb_checkpoints/
-*.ipynb
-
-# Local development
-.temp/
-.tmp/
-temp/
 tmp/
-scratch/
-
-# Large model files (download at runtime or use volume mounts)
-*.pt
-*.pth
-*.ckpt
-*.h5
-*.safetensors
-models/
-checkpoints/
-
-# Data files (mount as volumes instead)
-data/
-datasets/
-*.csv
-*.parquet
-*.arrow
-
-# Test files
-tests/
-test_*.py
-*_test.py
-
-# Development tools
-Makefile
-docker-compose.yml
-docker-compose.*.yml
-
-# Lock files (include only what's needed)
-# Keep uv.lock if using uv for reproducibility
-# Uncomment to exclude: uv.lock
+.tmp/
