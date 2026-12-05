@@ -6,13 +6,16 @@ added later by ``add_task`` events are validated together with the initial
 tasks, so a duplicate or dangling ID or a dependency cycle anywhere in the
 scenario is caught at reset time instead of silently corrupting an episode.
 Scheduled events are checked against the event types the environment handles
-(EVENT_TYPES) and their fields.
+(EVENT_TYPES) and their fields, and the optional ``sim_config`` overrides
+against SimConfig (tasks/sim_config.py).
 """
 
 from collections import Counter
 from typing import Any, Dict, Iterable, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
+
+from .sim_config import SimConfig
 
 # Scheduled event types the environment handles (server/engine/events.py
 # EVENT_HANDLERS has one handler per type).
@@ -76,6 +79,20 @@ def _event_field_errors(event: Dict[str, Any]) -> List[str]:
     # Every event may carry its own message; without one the handler reports a default.
     require("message", lambda v: isinstance(v, str), "a string", optional=True)
     return problems
+
+
+def _sim_config_errors(sim_config: Any) -> List[str]:
+    """Problems with a scenario's sim_config overrides, one per line."""
+    try:
+        SimConfig.overrides(sim_config)
+    except ValidationError as exc:
+        problems = []
+        for error in exc.errors():
+            where = ".".join(str(part) for part in error["loc"])
+            prefix = f"sim_config.{where}" if where else "sim_config"
+            problems.append(f"{prefix}: {error['msg']}")
+        return problems
+    return []
 
 
 def _dependency_cycles(tasks_by_id: Dict[str, Dict[str, Any]]) -> List[List[str]]:
@@ -142,6 +159,10 @@ def validate_scenario(config: Dict[str, Any], contractor_skills: Iterable[str] =
             f"contractor_skills must be a non-empty list of skills, "
             f"not {config['contractor_skills']!r}"
         )
+
+    # Tuning overrides, if the scenario sets any
+    if "sim_config" in config:
+        errors.extend(_sim_config_errors(config["sim_config"]))
 
     # Unique task IDs (including tasks added by events)
     for task_id, count in Counter(t["id"] for t in tasks).items():

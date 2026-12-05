@@ -29,9 +29,10 @@ class EngineState:
     The episode state every engine mixin works on.
 
     AdaptiveProjectManagerEnv (server/environment.py) initializes these
-    attributes and defines the tuning constants (BURNOUT_WORK_RATE, ...) the
-    mixins read through ``self``, so a constant overridden on the class or an
-    instance applies everywhere. The annotations here only document the
+    attributes and defines the tuning constants (BURNOUT_WORK_RATE, ...; the
+    SimConfig fields, tasks/sim_config.py) the mixins read through ``self``,
+    so a constant overridden on the class or an instance (as a scenario's
+    sim_config does) applies everywhere. The annotations here only document the
     shared state; they assign nothing.
     """
 

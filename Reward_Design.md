@@ -108,7 +108,7 @@ The divisor of 40 comes from measuring $R^{\text{raw}}$ over heuristic, idle and
 - $\gamma$: discount factor (training choice).
 - $\lambda$: final-score weight (training choice).
 
-All coefficients are class constants on `AdaptiveProjectManagerEnv` and are the same for every scenario.
+All coefficients are class constants on `AdaptiveProjectManagerEnv`, whose defaults come from `SimConfig` (`tasks/sim_config.py`). The shipped scenarios all use the defaults; a scenario may override them with a `sim_config` mapping.
 
 ---
 

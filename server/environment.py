@@ -25,6 +25,7 @@ try:
         TaskState,
     )
     from ..tasks import TASK_REGISTRY, validate_scenario
+    from ..tasks.sim_config import SimConfig
 except ImportError:
     from models import (
         EmployeeState,
@@ -35,6 +36,7 @@ except ImportError:
         TaskState,
     )
     from tasks import TASK_REGISTRY, validate_scenario
+    from tasks.sim_config import SimConfig
 
 from .engine import (
     AssignmentsMixin,
@@ -49,6 +51,9 @@ from .engine import (
     TerminationMixin,
     WorkMixin,
 )
+
+# Default tuning values; the class constants below alias them.
+_DEFAULTS = SimConfig()
 
 
 class AdaptiveProjectManagerEnv(
@@ -89,37 +94,43 @@ class AdaptiveProjectManagerEnv(
 
     SUPPORTS_CONCURRENT_SESSIONS: bool = True
 
-    # --- Configurable Constants ---
+    # --- Tuning constants ---
+    # Each is an alias of a SimConfig field (tasks/sim_config.py), with the
+    # field's default value: BURNOUT_WORK_RATE is SimConfig.burnout_work_rate.
+    # The engine mixins read them through ``self``, so a value set on the
+    # class (or an instance) applies everywhere. A scenario's optional
+    # "sim_config" overrides them on the instance for its episodes (see
+    # _apply_sim_config). tests/test_sim_config.py checks that every SimConfig
+    # field has its constant here.
+
     # Burnout mechanics
-    BURNOUT_WORK_RATE = 0.15  # Burnout increase per day of work
-    BURNOUT_RECOVERY_RATE = 0.05  # Burnout decrease per day of rest
-    BURNOUT_OVERTIME_RATE = 0.10  # Additional burnout from overtime
-    BURNOUT_PRODUCTIVITY_THRESHOLD = 0.8  # Burnout level that triggers productivity penalty
-    BURNOUT_PRODUCTIVITY_PENALTY = 0.5  # Productivity multiplier when burned out
-    BURNOUT_COLLAPSE_THRESHOLD = 0.9  # Burnout level considered "collapsed"
+    BURNOUT_WORK_RATE = _DEFAULTS.burnout_work_rate
+    BURNOUT_RECOVERY_RATE = _DEFAULTS.burnout_recovery_rate
+    BURNOUT_OVERTIME_RATE = _DEFAULTS.burnout_overtime_rate
+    BURNOUT_PRODUCTIVITY_THRESHOLD = _DEFAULTS.burnout_productivity_threshold
+    BURNOUT_PRODUCTIVITY_PENALTY = _DEFAULTS.burnout_productivity_penalty
+    BURNOUT_COLLAPSE_THRESHOLD = _DEFAULTS.burnout_collapse_threshold
 
     # Productivity mechanics
-    COORDINATION_OVERHEAD = 0.15  # Per-extra-employee coordination penalty
-    OVERTIME_PRODUCTIVITY_BOOST = 1.2  # Productivity multiplier during overtime
-    OVERTIME_PRODUCTIVITY_CAP = 1.5  # Max productivity modifier from overtime
-    CONTRACTOR_PRODUCTIVITY = 0.8  # Contractor productivity vs full-time
-    # Default contractor skills; a scenario can override them with "contractor_skills"
-    CONTRACTOR_SKILLS = ("frontend", "backend", "testing")
-    RAMP_UP_PENALTY = 0.5  # Productivity multiplier on first day of new task
-    EFFORT_UNCERTAINTY_MIN = 0.8  # Min effort multiplier (task easier than estimated)
-    EFFORT_UNCERTAINTY_MAX = 1.4  # Max effort multiplier (task harder than estimated)
+    COORDINATION_OVERHEAD = _DEFAULTS.coordination_overhead
+    OVERTIME_PRODUCTIVITY_BOOST = _DEFAULTS.overtime_productivity_boost
+    OVERTIME_PRODUCTIVITY_CAP = _DEFAULTS.overtime_productivity_cap
+    CONTRACTOR_PRODUCTIVITY = _DEFAULTS.contractor_productivity
+    RAMP_UP_PENALTY = _DEFAULTS.ramp_up_penalty
+    EFFORT_UNCERTAINTY_MIN = _DEFAULTS.effort_uncertainty_min
+    EFFORT_UNCERTAINTY_MAX = _DEFAULTS.effort_uncertainty_max
 
     # Reward shaping
-    REWARD_CRITICAL_TASK = 5.0
-    REWARD_NORMAL_TASK = 2.0
-    REWARD_UNBLOCK = 1.0
-    REWARD_CRITICAL_PATH_BONUS = 1.5  # Per downstream task unblocked by completing a blocker
-    REWARD_SKILL_MATCH = 0.5
-    PENALTY_TIME_COST = 0.25
-    PENALTY_OVERDUE_CRITICAL = 3.0
-    PENALTY_BURNOUT_THRESHOLD = 0.6
-    PENALTY_BURNOUT_MULTIPLIER = 2.0
-    PENALTY_REASSIGNMENT = 0.5
+    REWARD_CRITICAL_TASK = _DEFAULTS.reward_critical_task
+    REWARD_NORMAL_TASK = _DEFAULTS.reward_normal_task
+    REWARD_UNBLOCK = _DEFAULTS.reward_unblock
+    REWARD_CRITICAL_PATH_BONUS = _DEFAULTS.reward_critical_path_bonus
+    REWARD_SKILL_MATCH = _DEFAULTS.reward_skill_match
+    PENALTY_TIME_COST = _DEFAULTS.penalty_time_cost
+    PENALTY_OVERDUE_CRITICAL = _DEFAULTS.penalty_overdue_critical
+    PENALTY_BURNOUT_THRESHOLD = _DEFAULTS.penalty_burnout_threshold
+    PENALTY_BURNOUT_MULTIPLIER = _DEFAULTS.penalty_burnout_multiplier
+    PENALTY_REASSIGNMENT = _DEFAULTS.penalty_reassignment
     # reward = clip(raw / REWARD_NORMALIZE_FACTOR, -1, 1). Chosen from the raw
     # reward distribution (scripts/reward_distribution.py): over 6,810 steps of
     # heuristic, idle and random rollouts the raw reward ranged from -6.5 to
@@ -127,7 +138,28 @@ class AdaptiveProjectManagerEnv(
     # exactly its big unblocking completions). /40 saturates none and keeps
     # the scaling linear, so returns stay proportional to the raw reward; the
     # clip only guards states no measured rollout reached.
-    REWARD_NORMALIZE_FACTOR = 40.0
+    REWARD_NORMALIZE_FACTOR = _DEFAULTS.reward_normalize_factor
+
+    # Technical debt mechanics (medium/hard only)
+    TECH_DEBT_QUALITY_THRESHOLD = _DEFAULTS.tech_debt_quality_threshold
+    TECH_DEBT_OVERTIME_PENALTY = _DEFAULTS.tech_debt_overtime_penalty
+    TECH_DEBT_BUG_EFFORT_RATIO = _DEFAULTS.tech_debt_bug_effort_ratio
+    TECH_DEBT_MIN_DELAY = _DEFAULTS.tech_debt_min_delay
+    TECH_DEBT_MAX_DELAY = _DEFAULTS.tech_debt_max_delay
+
+    # Emergency funding (one-time per episode)
+    EMERGENCY_FUNDING_AMOUNT = _DEFAULTS.emergency_funding_amount
+    EMERGENCY_FUNDING_SATISFACTION_COST = _DEFAULTS.emergency_funding_satisfaction_cost
+
+    # Escalation: tasks the agent may raise to critical per episode
+    MAX_REPRIORITIZATIONS = _DEFAULTS.max_reprioritizations
+
+    # Scheduled-event effects
+    BURNOUT_CHECK_DEFAULT_DURATION = _DEFAULTS.burnout_check_default_duration
+
+    # --- Other constants (not tunable per scenario) ---
+    # Default contractor skills; a scenario can override them with "contractor_skills"
+    CONTRACTOR_SKILLS = ("frontend", "backend", "testing")
     # Components of the raw step reward, in the order they are reported.
     REWARD_COMPONENTS = (
         "completion",
@@ -139,23 +171,6 @@ class AdaptiveProjectManagerEnv(
         "burnout",
         "reassignment",
     )
-
-    # Technical debt mechanics (medium/hard only)
-    TECH_DEBT_QUALITY_THRESHOLD = 0.5  # Below this, rushed work spawns bugs
-    TECH_DEBT_OVERTIME_PENALTY = 0.7  # Quality multiplier when overtime is active
-    TECH_DEBT_BUG_EFFORT_RATIO = 0.4  # Bug effort as fraction of original task effort
-    TECH_DEBT_MIN_DELAY = 2  # Min days before bug appears
-    TECH_DEBT_MAX_DELAY = 4  # Max days before bug appears
-
-    # Emergency funding (one-time per episode)
-    EMERGENCY_FUNDING_AMOUNT = 20000.0
-    EMERGENCY_FUNDING_SATISFACTION_COST = 0.15
-
-    # Escalation: tasks the agent may raise to critical per episode
-    MAX_REPRIORITIZATIONS = 3
-
-    # Scheduled-event effects
-    BURNOUT_CHECK_DEFAULT_DURATION = 4  # Days a burnout_check penalty lasts if the event omits it
 
     def __init__(self):
         """Initialize the environment."""
@@ -170,6 +185,36 @@ class AdaptiveProjectManagerEnv(
         self._pending_bugs: List[Dict[str, Any]] = []  # Scheduled bug tasks from tech debt
         # Temporary productivity penalties: {"employee_id", "factor", "until_day"}
         self._productivity_penalties: List[Dict[str, Any]] = []
+        # Constants the current scenario's sim_config set on this instance
+        self._sim_config_overrides: Dict[str, Any] = {}
+
+    @property
+    def sim_config(self) -> SimConfig:
+        """The tuning values in effect (class constants plus scenario overrides)."""
+        return SimConfig.model_construct(
+            **{
+                field: getattr(self, SimConfig.constant_name(field))
+                for field in SimConfig.model_fields
+            }
+        )
+
+    def _apply_sim_config(self, sim_config: Optional[Dict[str, Any]]) -> None:
+        """
+        Apply a scenario's sim_config overrides for this instance's episodes.
+
+        Each overridden field is set as an instance attribute, shadowing the
+        class constant the engine reads; fields the scenario leaves out keep
+        following the class constant. The previous scenario's overrides are
+        removed first.
+        """
+        for name in self._sim_config_overrides:
+            self.__dict__.pop(name, None)
+        self._sim_config_overrides = {
+            SimConfig.constant_name(field): value
+            for field, value in SimConfig.overrides(sim_config).items()
+        }
+        for name, value in self._sim_config_overrides.items():
+            setattr(self, name, value)
 
     def reset(
         self,
@@ -210,6 +255,7 @@ class AdaptiveProjectManagerEnv(
 
         self._task_config = TASK_REGISTRY[task_id_normalized]()
         validate_scenario(self._task_config, contractor_skills=self.CONTRACTOR_SKILLS)
+        self._apply_sim_config(self._task_config.get("sim_config"))
 
         # Initialize RNG with task seed for reproducibility
         self._rng = random.Random(self._task_config["seed"])
