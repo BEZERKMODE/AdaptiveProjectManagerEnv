@@ -85,9 +85,10 @@ ENV PYTHONPATH="/app/env"
 
 ENV ENABLE_WEB_INTERFACE=true
 
-# Health check
+# Health check, in Python: the image is not guaranteed to have curl.
+# urlopen raises (non-zero exit) on a connection error or a non-2xx status.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:8000/health || exit 1
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
 
 EXPOSE 8000
 
