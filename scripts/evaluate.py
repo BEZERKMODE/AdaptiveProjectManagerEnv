@@ -16,6 +16,7 @@ Usage (from the repository root):
     python scripts/evaluate.py                                  # all policies, all scenarios, 10 seeds
     python scripts/evaluate.py --policies heuristic random --scenarios easy --seeds 3
     python scripts/evaluate.py --output-dir outputs/eval-v2     # where results.json/.csv go
+    python scripts/evaluate.py --trajectories outputs/traj      # also log every episode as JSONL
 
 Outputs (in --output-dir, default outputs/evaluation/):
     results.json  {"meta": {...}, "summary": [...], "episodes": [...]}
@@ -37,6 +38,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from apm_env.graders import SCORING_VERSION  # noqa: E402
 from apm_env.policies import POLICY_REGISTRY, EpisodeOutcome, make_policy, run_episode  # noqa: E402
 from apm_env.server.info import package_version  # noqa: E402
+from apm_env.trajectories import TrajectoryWriter, trajectory_filename  # noqa: E402
 
 DEFAULT_SCENARIOS = ("easy", "medium", "hard")
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "outputs" / "evaluation"
@@ -68,15 +70,30 @@ def _stats(values: Sequence[float]) -> Dict[str, float]:
     }
 
 
-def evaluate(policies: Sequence[str], scenarios: Sequence[str], seeds: int) -> List[EpisodeOutcome]:
-    """Every episode: each policy on each scenario, once per seed if stochastic."""
+def evaluate(
+    policies: Sequence[str],
+    scenarios: Sequence[str],
+    seeds: int,
+    trajectories: Optional[Path] = None,
+) -> List[EpisodeOutcome]:
+    """
+    Every episode: each policy on each scenario, once per seed if stochastic.
+
+    With ``trajectories``, each episode is also written there as JSONL
+    (<policy>_<scenario>[_<seed>].jsonl; see apm_env.trajectories).
+    """
     episodes = []
     for name in policies:
         policy = make_policy(name)
         policy_seeds: List[Optional[int]] = [None] if policy.deterministic else list(range(seeds))
         for task_id in scenarios:
             for seed in policy_seeds:
-                episodes.append(run_episode(policy, task_id, seed))
+                if trajectories is None:
+                    episodes.append(run_episode(policy, task_id, seed))
+                    continue
+                path = trajectories / trajectory_filename(name, task_id, seed)
+                with TrajectoryWriter(path) as writer:
+                    episodes.append(run_episode(policy, task_id, seed, trajectory=writer))
     return episodes
 
 
@@ -170,11 +187,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         default=DEFAULT_OUTPUT_DIR,
         help="Where to write results.json and results.csv (default: outputs/evaluation)",
     )
+    parser.add_argument(
+        "--trajectories",
+        type=Path,
+        metavar="DIR",
+        help="Also write every episode to DIR as JSONL (docs/TRAJECTORIES.md)",
+    )
     args = parser.parse_args(argv)
     if args.seeds < 1:
         parser.error("--seeds must be at least 1")
 
-    episodes = evaluate(args.policies, args.scenarios, args.seeds)
+    episodes = evaluate(args.policies, args.scenarios, args.seeds, args.trajectories)
     summary = summarize(episodes)
     meta = {
         "policies": args.policies,

@@ -410,6 +410,8 @@ uv run python scripts/evaluate.py --policies random --seeds 20 --output-dir outp
 
 It writes `results.json` (every episode, the summary and the scoring/package versions) and `results.csv` (per policy and scenario: mean, standard deviation, min and max of the final score and the episode length) to `outputs/evaluation/`, and prints the summary. Scenarios are fixed, so seeds only drive stochastic policies (`random`); deterministic ones (`heuristic`, `idle`) run once per scenario.
 
+Both `scripts/evaluate.py` and `inference.py` take `--trajectories DIR` to also write every episode (observations, actions, rewards with their breakdown, final score) as JSONL; the format is in [docs/TRAJECTORIES.md](docs/TRAJECTORIES.md).
+
 ### Run Locally (No Docker)
 
 ```python
@@ -548,6 +550,7 @@ One-time maintainer setup:
 │   ├── models.py                    # Pydantic models (Action, Observation, State)
 │   ├── client.py                    # HTTP/WebSocket environment client
 │   ├── names.py                     # Distribution, import, env and image names (see Names)
+│   ├── trajectories.py              # JSONL episode logs (docs/TRAJECTORIES.md)
 │   ├── server/
 │   │   ├── app.py                   # FastAPI application (`apm_env.server.app:app`)
 │   │   ├── info.py                  # GET /tasks and GET /version
@@ -607,7 +610,8 @@ One-time maintainer setup:
 │   └── validate_deployment.sh/.ps1  # Checks the HF Space, Docker build and `openenv validate`
 ├── tests/                           # pytest suite (`uv run pytest`)
 └── docs/
-    └── RESULTS.md                   # Test results and episode traces
+    ├── RESULTS.md                   # Test results and episode traces
+    └── TRAJECTORIES.md              # JSONL trajectory format (--trajectories)
 ```
 
 The code is one package, `apm_env`; import from it (`from apm_env import AdaptiveProjectManagerEnv, ProjectAction`). The top-level `models.py`, `client.py` and `server/app.py` are thin re-exports kept for older imports and for OpenEnv's tooling; they are not part of the wheel.

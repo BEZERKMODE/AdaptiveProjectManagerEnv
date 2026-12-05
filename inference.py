@@ -17,6 +17,11 @@ Command-line options:
     --keep-going   When an episode fails, score it 0 and go on with the next
                    task, exiting with status 0. Without it the script stops at
                    the first failed episode and exits with status 1.
+    --trajectories DIR
+                   Also write each episode to DIR as JSONL
+                   (llm_<model>_<task>.jsonl; schema in docs/TRAJECTORIES.md).
+                   Each step's "info" says whether the heuristic fallback
+                   chose the action.
 
 STDOUT FORMAT:
     [START] task=<task_name>
@@ -51,6 +56,7 @@ from apm_env.graders import GRADER_REGISTRY
 from apm_env.models import Assignment, EmployeeState, ProjectAction, TaskState
 from apm_env.names import DEFAULT_IMAGE
 from apm_env.policies import heuristic_action
+from apm_env.trajectories import TrajectoryWriter, trajectory_filename
 
 
 def load_local_env_file(path: str = ".env") -> None:
@@ -388,13 +394,16 @@ async def run_task(
     task_id: str,
     allow_fallback: bool = True,
     max_steps: int = MAX_STEPS,
+    trajectory_dir: Optional[Path] = None,
 ) -> EpisodeResult:
     """
     Run a single task and return its result.
 
     Errors are caught, printed as an [ERROR] line and returned in
-    EpisodeResult.error with a score of 0. An episode still running after max_steps is scored by the scenario's
-    grader on its last state (see grade_unfinished_episode).
+    EpisodeResult.error with a score of 0. An episode still running after
+    max_steps is scored by the scenario's grader on its last state (see
+    grade_unfinished_episode). With trajectory_dir, the episode is also
+    written there as JSONL; a failed episode's file has no "end" record.
     """
 
     log_start(task=task_id)
@@ -402,16 +411,24 @@ async def run_task(
     final_score = 0.0
     stats = EpisodeStats()
     error: Optional[str] = None
+    trajectory: Optional[TrajectoryWriter] = None
+    if trajectory_dir is not None:
+        trajectory = TrajectoryWriter(
+            trajectory_dir / trajectory_filename("llm", MODEL_NAME, task_id)
+        )
 
     try:
         result = await env.reset(task_id=task_id)
         obs = result.observation
+        if trajectory is not None:
+            trajectory.start(task_id, policy=f"llm:{MODEL_NAME}", seed=None, observation=obs)
 
         for step in range(1, max_steps + 1):
             if result.done:
                 break
 
             # Get action from LLM or heuristic
+            fallbacks_before = stats.fallbacks
             action = get_model_action(
                 client=client,
                 day=obs.day,
@@ -429,6 +446,13 @@ async def run_task(
             # Execute action
             result = await env.step(action)
             stats.steps += 1
+            if trajectory is not None:
+                trajectory.step(
+                    obs,
+                    action,
+                    result.observation,
+                    info={"fallback": stats.fallbacks > fallbacks_before},
+                )
             obs = result.observation
             reward = result.reward or 0.0
 
@@ -455,11 +479,16 @@ async def run_task(
                 f"scored the day-{obs.day} state with the {task_id} grader",
                 flush=True,
             )
+        if trajectory is not None:
+            trajectory.end(obs, final_score)
 
     except Exception as e:
         error = f"{type(e).__name__}: {e}"
         print(f"[ERROR] task={task_id} {error}", flush=True)
         final_score = 0.0
+    finally:
+        if trajectory is not None:
+            trajectory.close()
 
     # Generate CEO Post-Mortem Email
     if "obs" in locals() and obs is not None:
@@ -499,6 +528,7 @@ async def run_tasks(
     allow_fallback: bool = True,
     keep_going: bool = False,
     max_steps: int = MAX_STEPS,
+    trajectory_dir: Optional[Path] = None,
 ) -> int:
     """
     Run each task in turn, print a [SUMMARY] line and return the exit status.
@@ -509,7 +539,12 @@ async def run_tasks(
     results: List[EpisodeResult] = []
     for task_id in tasks:
         result = await run_task(
-            client, env, task_id, allow_fallback=allow_fallback, max_steps=max_steps
+            client,
+            env,
+            task_id,
+            allow_fallback=allow_fallback,
+            max_steps=max_steps,
+            trajectory_dir=trajectory_dir,
         )
         results.append(result)
         if result.error is not None and not keep_going:
@@ -543,6 +578,12 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         action="store_true",
         help="Score a failed episode 0 and continue with the next task (exit status 0)",
     )
+    parser.add_argument(
+        "--trajectories",
+        type=Path,
+        metavar="DIR",
+        help="Also write each episode to DIR as JSONL (docs/TRAJECTORIES.md)",
+    )
     return parser.parse_args(argv)
 
 
@@ -561,6 +602,7 @@ async def main(argv: Optional[List[str]] = None) -> int:
             TASKS,
             allow_fallback=not args.no_fallback,
             keep_going=args.keep_going,
+            trajectory_dir=args.trajectories,
         )
     finally:
         try:
