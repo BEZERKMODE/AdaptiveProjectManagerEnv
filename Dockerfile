@@ -12,7 +12,7 @@
 # a newer sha-* tag from
 #   https://github.com/orgs/meta-pytorch/packages/container/package/openenv-base
 # or override it per build: docker build --build-arg BASE_IMAGE=<image> .
-ARG BASE_IMAGE=ghcr.io/meta-pytorch/openenv-base:sha-d2099e0
+ARG BASE_IMAGE=ghcr.io/meta-pytorch/openenv-base:sha-d2099e0@sha256:7a72511dd24be408de2b2f5af1d4fa0b2d2882bfd8a9730648968e216b61a819
 FROM ${BASE_IMAGE} AS builder
 
 WORKDIR /app

@@ -1,8 +1,10 @@
 name: release
 
 # Creates the GitHub release for a pushed version tag (vX.Y.Z), with that
-# version's CHANGELOG.md section as the notes. publish.yml (PyPI) and
-# deploy-space.yml (Hugging Face Space) run on the same tag.
+# version's CHANGELOG.md section as the notes, then builds the wheel and sdist,
+# signs build provenance with Sigstore, and attaches the artifacts + bundle to
+# the release. Verify a download with:
+#   gh attestation verify <file> -R VirusHacks/AdaptiveProjectManagerEnv
 on:
   push:
     tags:
@@ -45,3 +47,47 @@ jobs:
           if [[ "$TAG" =~ (a|b|rc)[0-9]+$ ]]; then prerelease=(--prerelease); fi
           gh release create "$TAG" --verify-tag --title "$TAG" \
             --notes-file "$RUNNER_TEMP/notes.md" "${prerelease[@]}"
+
+  attest-and-upload:
+    name: build, attest and attach release artifacts
+    needs: github-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write      # upload assets to the GitHub release
+      id-token: write      # sign provenance with Sigstore OIDC
+      attestations: write  # store the GitHub artifact attestation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: Build wheel and sdist
+        run: uv build
+
+      - name: Smoke-test the wheel in a clean virtual environment
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/wheel-venv"
+          uv pip install --python "$RUNNER_TEMP/wheel-venv/bin/python" dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/wheel-venv/bin/python" -I "$GITHUB_WORKSPACE/scripts/wheel_smoke.py"
+
+      - id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+
+      - name: Upload artifacts and Sigstore bundle to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" dist/provenance.sigstore.json
+          gh release upload "$TAG" dist/* --clobber -R "$GITHUB_REPOSITORY"

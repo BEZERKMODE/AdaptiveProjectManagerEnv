@@ -78,5 +78,11 @@ def test_missing_or_empty_section_is_an_error(version):
         changelog_section.section(SAMPLE, version)
 
 
-def test_unreleased_section_of_the_real_changelog_is_not_empty():
-    assert "### " in changelog_section.section(CHANGELOG, "Unreleased")
+def test_real_changelog_released_sections_are_not_empty():
+    headings = re.findall(r"^## \[([^\]]+)\]", CHANGELOG, re.M)
+    released = headings[1:]
+    if released:
+        for version in released:
+            assert "### " in changelog_section.section(CHANGELOG, version)
+    else:
+        assert "### " in changelog_section.section(CHANGELOG, "Unreleased")

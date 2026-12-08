@@ -12,6 +12,19 @@ that section as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
+### Security
+
+- Pinned all GitHub Actions workflows to immutable commit SHAs, enforced
+  minimal workflow permissions, and pinned the `Dockerfile` base image by
+  SHA-256 digest.
+- Added OpenSSF Scorecard and CodeQL static analysis workflows, enabled
+  Dependabot alerts/auto-merge and private vulnerability reporting, and
+  upgraded locked dependencies in `uv.lock` to patched releases.
+- Added Sigstore build-provenance attestations (`provenance.sigstore.json`)
+  and wheel/sdist uploads to GitHub releases.
+
 ### Scoring
 
 - **`SCORING_VERSION` 2.** Scores are now versioned, and every observation

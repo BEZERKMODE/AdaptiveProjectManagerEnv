@@ -5,6 +5,8 @@ type: software
 authors:
   - name: "VirusHacks"
   - name: "The AdaptiveProjectManagerEnv Contributors"
+version: 0.2.0
+date-released: 2026-12-08
 license: BSD-3-Clause
 repository-code: "https://github.com/VirusHacks/AdaptiveProjectManagerEnv"
 url: "https://huggingface.co/spaces/virustechhacks/adaptive-project-management"

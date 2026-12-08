@@ -45,9 +45,11 @@ def _args():
 
 def test_base_image_is_pinned():
     base = _args()["BASE_IMAGE"]
-    image, _, tag = base.rpartition(":")
+    ref, _, digest = base.partition("@")
+    image, _, tag = ref.rpartition(":")
     assert image == "ghcr.io/meta-pytorch/openenv-base"
     assert tag.startswith("sha-")  # openenv-base has no version tags; never `latest`
+    assert re.fullmatch(r"sha256:[0-9a-f]{64}", digest)  # pinned by immutable digest
 
 
 def test_every_stage_uses_the_base_image_arg():
