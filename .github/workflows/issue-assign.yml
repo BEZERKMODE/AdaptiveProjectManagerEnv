@@ -1,0 +1,47 @@
+name: Claim an issue
+
+# Comment "/take" on an open, unassigned issue to have it assigned to you, so others can see it
+# is being worked on. This avoids two people writing the same pull request.
+on:
+  # Reads only the comment text and assigns the commenter; no code is checked out or run.
+  issue_comment: # zizmor: ignore[dangerous-triggers]
+    types: [created]
+
+permissions: {}
+
+jobs:
+  take:
+    if: >-
+      !github.event.issue.pull_request &&
+      github.event.issue.state == 'open' &&
+      github.event.comment.user.type != 'Bot' &&
+      startsWith(github.event.comment.body, '/take')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const user = context.payload.comment.user.login;
+            const assignees = issue.assignees.map((a) => a.login);
+            let body;
+            if (assignees.includes(user)) {
+              body = `@${user}, this issue is already assigned to you.`;
+            } else if (assignees.length > 0) {
+              body = `@${user}, this issue is already assigned to @${assignees.join(", @")}. ` +
+                "Have a look at other [open issues](../issues?q=is%3Aissue+is%3Aopen+no%3Aassignee), " +
+                "or ask here if you'd like to help with this one.";
+            } else {
+              await github.rest.issues.addAssignees({
+                ...context.repo, issue_number: issue.number, assignees: [user],
+              });
+              body = `Thanks @${user}, this issue is now assigned to you. ` +
+                "Please open a pull request that says `Fixes #" + issue.number + "` when it's ready. " +
+                "If you stop working on it, comment so someone else can pick it up.";
+            }
+            await github.rest.issues.createComment({
+              ...context.repo, issue_number: issue.number, body,
+            });

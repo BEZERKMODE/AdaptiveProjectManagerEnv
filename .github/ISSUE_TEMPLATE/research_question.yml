@@ -1,0 +1,21 @@
+name: Research or benchmark question
+description: Discuss RL experiments, reward shaping, baselines, or scenario difficulty
+labels: ["research"]
+body:
+  - type: textarea
+    id: topic
+    attributes:
+      label: Question or hypothesis
+      description: What RL, planning, or benchmark design question are you investigating?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context & setup
+      description: Scenarios, seeds, algorithm/model, and `SCORING_VERSION` (from `GET /version`).
+  - type: textarea
+    id: findings
+    attributes:
+      label: Initial observations or results (optional)
+      description: Scores, reward curves, or trajectories if you have run an experiment already.

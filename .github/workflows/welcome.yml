@@ -1,0 +1,31 @@
+name: Welcome
+
+# Greets people opening their first issue or pull request in this repository.
+on:
+  issues:
+    types: [opened]
+  # Only posts a comment; it never checks out or runs the pull request's code.
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  welcome:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d # v3.1.0
+        with:
+          issue_message: |
+            Thanks for opening your first issue in AdaptiveProjectManagerEnv! A maintainer will take a look soon. If you'd like to work on it yourself, comment `/take` to claim it.
+          pr_message: |
+            Thanks for your first pull request to AdaptiveProjectManagerEnv!
+            - CI runs once a maintainer approves it, which is normal for first-time contributors.
+            - Before pushing, run `make lint && make typecheck && make test` (or `uv run ruff format . && uv run ruff check . && uv run mypy && uv run pytest`).
+            - Please make sure the description links the issue (e.g. `Fixes #<issue>`) and fills out the scoring-change checklist.
+
+            See [CONTRIBUTING.md](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/blob/main/CONTRIBUTING.md) and [ROADMAP.md](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/blob/main/ROADMAP.md) for more.

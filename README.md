@@ -19,10 +19,14 @@ tags:
 
 **An OpenEnv reinforcement learning environment that simulates software project management under uncertainty.**
 
+[![CI](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/actions/workflows/tests.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/VirusHacks/AdaptiveProjectManagerEnv/badge)](https://scorecard.dev/viewer/?uri=github.com/VirusHacks/AdaptiveProjectManagerEnv)
+[![Docs](https://img.shields.io/badge/Docs-Site-blue)](https://virushacks.github.io/AdaptiveProjectManagerEnv/)
 [![OpenEnv Compatible](https://img.shields.io/badge/OpenEnv-Compatible-blue)](https://github.com/meta-pytorch/OpenEnv)
 [![Python 3.10–3.14](https://img.shields.io/badge/Python-3.10--3.14-blue.svg)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-BSD--3-green.svg)](LICENSE)
 [![HF Space](https://img.shields.io/badge/HuggingFace-Live-yellow)](https://huggingface.co/spaces/virustechhacks/adaptive-project-management)
+[![Good First Issues](https://img.shields.io/github/issues/VirusHacks/AdaptiveProjectManagerEnv/good%20first%20issue?label=good%20first%20issues&color=7057ff)](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 
 [Quick Start](#quick-start) · [How It Works](#how-it-works) · [Tasks](#tasks) · [Reward System](#reward-system) · [API Reference](#api-reference) · [Documentation](#documentation-map) · [Contributing](#contributing) · [Citation](#citation)
 
@@ -948,7 +952,9 @@ The environment is designed to support questions such as:
 
 ## Contributing
 
-Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the checks to run, the golden-trajectory and exploit-test rules and what counts as a scoring change. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md); report security problems as described in [SECURITY.md](SECURITY.md).
+New to reinforcement learning or open source? Start with [`examples/first_policy.ipynb`](examples/first_policy.ipynb), browse the [Roadmap](ROADMAP.md) or open [`good first issue`](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) tickets, and comment `/take` on an unassigned issue to claim it before opening a pull request.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, local checks (`make test`, `make lint`, `make typecheck`), golden-trajectory and exploit-test rules, and what counts as a scoring change. See [MAINTAINERS.md](MAINTAINERS.md) for governance and review areas, and use [GitHub Discussions](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/discussions) for questions or sharing RL experiments. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md); report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ---
 

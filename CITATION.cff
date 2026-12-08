@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use AdaptiveProjectManagerEnv in your research or teaching, please cite it using the metadata below."
+title: "Adaptive Project Manager Environment: An OpenEnv Reinforcement Learning Benchmark for Software Project Management under Uncertainty"
+type: software
+authors:
+  - name: "VirusHacks"
+  - name: "The AdaptiveProjectManagerEnv Contributors"
+license: BSD-3-Clause
+repository-code: "https://github.com/VirusHacks/AdaptiveProjectManagerEnv"
+url: "https://huggingface.co/spaces/virustechhacks/adaptive-project-management"
+abstract: >-
+  AdaptiveProjectManagerEnv is an OpenEnv-compatible reinforcement learning environment that casts
+  software project management as a sequential decision problem under uncertainty. At each daily
+  step an agent allocates engineers across a task dependency graph while managing skill matching,
+  coordination overhead, cumulative burnout, technical debt, budget constraints, and scheduled
+  disruptions. It includes deterministic hand-authored scenarios, a seeded procedural scenario
+  generator with disjoint train/test splits, a four-stage curriculum, a Gymnasium wrapper with
+  action masks, a beam-search solvability planner, and an interactive Mission Control dashboard.
+keywords:
+  - reinforcement learning
+  - project management
+  - sequential decision making
+  - multi-objective optimization
+  - OpenEnv
+  - gymnasium
+  - benchmark
+  - large language models

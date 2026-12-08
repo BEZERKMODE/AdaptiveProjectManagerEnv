@@ -26,10 +26,6 @@ Report it privately with GitHub's private vulnerability reporting:
 Only the maintainers can see the report. Include no secrets or real
 credentials in it.
 
-<!-- MAINTAINER: private vulnerability reporting must be enabled under
-Settings > Code security. Until then the link above does not work; add a
-contact address here if you want one. -->
-
 We aim to acknowledge a report within a few days and to tell you what we plan
 to do; this is a volunteer-run project, so there is no guaranteed response
 time. Please give us a reasonable chance to fix the problem before you disclose

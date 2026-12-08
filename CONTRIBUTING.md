@@ -6,6 +6,20 @@ that protect the benchmark's scores.
 
 By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+## Finding an issue to work on
+
+- **New to RL or this codebase?** Start with
+  [`examples/first_policy.ipynb`](examples/first_policy.ipynb), check
+  [ROADMAP.md](ROADMAP.md), and look through open
+  [`good first issue`](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+  tickets.
+- **Claiming an issue:** comment `/take` on any open, unassigned issue to have
+  it assigned to you automatically. That lets other contributors see it is in
+  progress and avoids duplicate pull requests.
+- **Questions or ideas:** start a thread in
+  [GitHub Discussions](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/discussions).
+- **Governance & review areas:** see [MAINTAINERS.md](MAINTAINERS.md).
+
 ## Setup
 
 The project uses [uv](https://docs.astral.sh/uv/) and is developed on Python
@@ -32,13 +46,15 @@ Combine them with repeated flags, for example `uv sync --extra dev --extra rl`.
 ## Checks to run before opening a pull request
 
 ```bash
-uv run pytest                                  # tests
-uv run ruff check . && uv run ruff format --check .   # lint and formatting
-uv run mypy                                    # strict for apm_env, lenient for the UI and inference.py
-uv run python scripts/local_verify.py          # scenario registry and log format
-uv run python scripts/regen_golden.py          # golden trajectories: every line must say SAME
-uvx pre-commit install                         # optional: ruff and whitespace checks on each commit
+uv run pytest                                  # tests (or: make test)
+uv run ruff check . && uv run ruff format --check .   # lint and formatting (or: make lint)
+uv run mypy                                    # strict for apm_env, lenient for the UI and inference.py (or: make typecheck)
+uv run python scripts/local_verify.py          # scenario registry and log format (or: make verify)
+uv run python scripts/regen_golden.py          # golden trajectories: every line must say SAME (or: make golden)
+uvx pre-commit install                         # optional: ruff and whitespace checks on each commit (or: make hooks)
 ```
+
+Run `make help` to see all available developer shortcuts.
 
 CI runs the same checks (`.github/workflows/`). ruff and mypy are pinned in
 `pyproject.toml`, so local runs and CI agree.

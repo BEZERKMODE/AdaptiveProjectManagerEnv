@@ -9,6 +9,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 FILES = [
     "README.md",
     "CONTRIBUTING.md",
+    "ROADMAP.md",
+    "MAINTAINERS.md",
     "SECURITY.md",
     "CODE_OF_CONDUCT.md",
     "CHANGELOG.md",

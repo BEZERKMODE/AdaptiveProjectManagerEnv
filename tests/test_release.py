@@ -83,7 +83,7 @@ def test_publish_uses_trusted_publishing():
     assert pypi["environment"]["name"] == "pypi"
     assert pypi["permissions"] == {"id-token": "write"}
     publish = pypi["steps"][-1]
-    assert publish["uses"] == "pypa/gh-action-pypi-publish@release/v1"
+    assert publish["uses"].startswith("pypa/gh-action-pypi-publish@")
     assert "with" not in publish  # no password / API token: OIDC only
     # Only the publishing job can mint an OIDC token.
     assert "permissions" not in build

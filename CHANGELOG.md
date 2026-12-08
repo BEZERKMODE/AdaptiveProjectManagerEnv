@@ -167,11 +167,20 @@ that section as the GitHub release notes.
 - Community files (Phase 10): `CONTRIBUTING.md` (setup with uv, checks, the
   golden-trajectory and exploit-suite rules, the `Scoring change: yes` and
   `SCORING_VERSION` policy), issue templates (bug, feature, scenario
-  proposal), a pull request template with a scoring-change checklist,
-  `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md` (GitHub
-  private vulnerability reporting), `.github/CODEOWNERS`, Dependabot for uv and
-  GitHub Actions (weekly, grouped), and label and milestone definitions with a
-  manually dispatched label-sync workflow.
+  proposal, research question), a pull request template with a scoring-change
+  checklist, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md`
+  (GitHub private vulnerability reporting), `ROADMAP.md`, `MAINTAINERS.md`,
+  `CITATION.cff`, `Makefile`, `.github/CODEOWNERS`, Dependabot for uv and
+  GitHub Actions (weekly, grouped, with patch/minor auto-merge), and label and
+  milestone definitions with a manually dispatched label-sync workflow.
+- Security & contributor automation workflows: OpenSSF Scorecard
+  (`.github/workflows/scorecard.yml`), CodeQL static analysis
+  (`.github/workflows/codeql.yml`), first-time contributor welcome
+  (`welcome.yml`), `/take` issue claiming (`issue-assign.yml`), duplicate-PR
+  detection (`pr-duplicates.yml`), Dependabot patch/minor auto-merge
+  (`dependabot-automerge.yml`), Hugging Face Space keepalive
+  (`hf-space-keepalive.yml`), and SHA-pinned GitHub Actions across all
+  workflows.
 - One documentation site: `mkdocs.yml` (mkdocs-material, new `docs` extra) and
   a `docs` workflow that builds it with `--strict` and deploys to GitHub Pages
   from `main` (the maintainer enables Pages first). `docs/API.md` is generated

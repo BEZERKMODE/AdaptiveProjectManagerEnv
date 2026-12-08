@@ -28,6 +28,21 @@
 - name: ci
   color: 5319e7
   description: Workflows and automation
+- name: test
+  color: bfd4f2
+  description: Tests and test coverage
+- name: research
+  color: 5319e7
+  description: RL research, baselines, benchmarks, or ablations
+- name: security
+  color: b60205
+  description: Security, OpenSSF, CodeQL, or supply-chain hardening
+- name: refactor
+  color: c5def5
+  description: Code cleanup or restructuring without behaviour change
+- name: chore
+  color: fef2c0
+  description: Maintenance and repository hygiene
 
 # Scoring
 - name: scoring-change
