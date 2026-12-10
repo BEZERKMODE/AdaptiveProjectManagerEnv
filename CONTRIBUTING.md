@@ -19,6 +19,7 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 - **Questions or ideas:** start a thread in
   [GitHub Discussions](https://github.com/VirusHacks/AdaptiveProjectManagerEnv/discussions).
 - **Governance & review areas:** see [MAINTAINERS.md](MAINTAINERS.md).
+- **Adding a policy, scenario, RL algorithm, or mechanic?** See [`docs/EXTENDING.md`](docs/EXTENDING.md) for step-by-step recipes.
 
 ## Setup
 
