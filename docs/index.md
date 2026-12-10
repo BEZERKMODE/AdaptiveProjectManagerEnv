@@ -12,6 +12,7 @@ quick start, the full list of mechanics and the HTTP API.
 | Page | Contents |
 | --- | --- |
 | [Write your first policy](first_policy.md) | A notebook that builds a small policy and scores it against the baselines |
+| [Extending](EXTENDING.md) | Step-by-step recipes for adding policies, scenarios, RL algorithms, and optional mechanics |
 | [Problem](Problem.md) | Why project management is a sequential decision problem and why fixed rules fail |
 | [Architecture](Architecture.md) | System design, runtime flow, determinism guarantees |
 | [Tasks](Tasks.md) | Scenario specifications, teams, dependencies, scheduled events |
