@@ -35,6 +35,7 @@ nav:
       - Tasks: Tasks.md
   - Tutorial:
       - Write your first policy: first_policy.md
+      - Extending: EXTENDING.md
   - Design:
       - State and actions: State_Actions.md
       - Reward design: Reward_Design.md
